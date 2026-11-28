@@ -42,9 +42,9 @@
     "semantic_hash": "82a20a7b76f4efb16ae203b3420eb1a0"
   },
   "bynat/cleaning/base.py": {
-    "mtime": 1795890383.8280926,
-    "seen": 1795898704.2034187,
-    "ast_hash": "772c7e7c3b4a67d33dbe67a552c53aec",
+    "mtime": 1795904671.744965,
+    "seen": 1795905546.1118512,
+    "ast_hash": "73602d28e13e8aa9b724bbb2d427914a",
     "semantic_hash": ""
   },
   "bynat/cleaning/enrich/__init__.py": {
@@ -600,9 +600,9 @@
     "semantic_hash": "3d62acdd84385e55374a0237da95bdab"
   },
   "bynat/cleaning/_stats.py": {
-    "mtime": 1795882383.7972953,
-    "seen": 1795884455.9997842,
-    "ast_hash": "7299ae94d938c7a7ff9ed8dd28949111",
+    "mtime": 1795904688.4734547,
+    "seen": 1795905546.1118512,
+    "ast_hash": "de9fb149bebc761c14b3c396b2e972ab",
     "semantic_hash": ""
   },
   "bynat/cleaning/_text.py": {
@@ -708,9 +708,9 @@
     "semantic_hash": "bbfd1a2fda9705223add0c56a16ffffa"
   },
   "bynat/profiling/profile.py": {
-    "mtime": 1795882257.6623907,
-    "seen": 1795884455.9997842,
-    "ast_hash": "60fa10b673d665aee02056b930c82e76",
+    "mtime": 1795902068.7603946,
+    "seen": 1795905546.1118512,
+    "ast_hash": "cdfc5123cf10b65b0611477dcb43fc36",
     "semantic_hash": ""
   },
   "bynat/profiling/report.py": {
@@ -1152,8 +1152,8 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_accessor_stub.py": {
-    "mtime": 1795829222.9735649,
-    "seen": 1795876502.6033542,
+    "mtime": 1795905243.9476264,
+    "seen": 1795905546.1118512,
     "ast_hash": "aa58456e2b6654b40b362265ce598188",
     "semantic_hash": ""
   },
@@ -2004,15 +2004,21 @@
     "semantic_hash": ""
   },
   "tools/gen_accessor_stub.py": {
-    "mtime": 1795882792.0513818,
-    "seen": 1795884455.9997842,
-    "ast_hash": "2f9d61b0d86d577b0e0b4e040323dce6",
+    "mtime": 1795904750.4296575,
+    "seen": 1795905546.1118512,
+    "ast_hash": "97c49c8975fcacfd115a8ca24680132f",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_typing_shapes.py": {
     "mtime": 1795890436.377441,
     "seen": 1795898704.2034187,
     "ast_hash": "d5baeb3d3520a23237114339f1d67b47",
+    "semantic_hash": ""
+  },
+  "tests/contracts/api/test_accessor_stub_docstrings.py": {
+    "mtime": 1795905048.2578778,
+    "seen": 1795905546.1118512,
+    "ast_hash": "19641a8598934d6a8289f5e5232c957e",
     "semantic_hash": ""
   }
 }

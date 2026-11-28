@@ -98,13 +98,15 @@ def _with_inplace(
 
 
 def _frame_method(
-    func: Callable, *, inplace: bool = False, stats: bool = False, inplace_before: str | None = None
+    func: Callable, *, inplace: bool = False, stats: bool = False,
+    inplace_before: str | None = None, doc: str | None = None
 ) -> Callable:
     """Expose a shared implementation as an accessor method on the wrapped frame.
 
-    The generated method's `__signature__` and `__doc__` come from the shared
-    function, so `inspect.signature` and `help` show the accessor-facing
-    signature.
+    The generated method's `__signature__` is the accessor-facing signature;
+    its `__doc__` is the supplied accessor docstring when one is given,
+    otherwise the shared function's docstring. `inspect.signature` and `help`
+    therefore show the accessor-facing signature.
 
     Args:
         func (Callable): Shared implementation whose first parameter is the
@@ -116,6 +118,9 @@ def _frame_method(
             Defaults to False.
         inplace_before (str | None): Name of the parameter `inplace` is
             inserted before, matching the `BaseData` method's positional slot.
+            Defaults to None.
+        doc (str | None): Explicit accessor docstring. When given, it replaces
+            the shared function's docstring copied by `functools.wraps`.
             Defaults to None.
 
     Returns:
@@ -182,11 +187,14 @@ def _frame_method(
             return func(self._obj, *args, **kwargs)
 
     method.__signature__ = signature  # type: ignore[attr-defined]
+    if doc is not None:
+        method.__doc__ = doc
     return method
 
 
 def _cached_frame_method(
-    func: Callable, *, inplace: bool = False, inplace_before: str | None = None
+    func: Callable, *, inplace: bool = False, inplace_before: str | None = None,
+    doc: str | None = None
 ) -> Callable:
     """Like `_frame_method`, also passing the accessor's `CacheManager`.
 
@@ -198,6 +206,9 @@ def _cached_frame_method(
         inplace_before (str | None): Name of the parameter `inplace` is
             inserted before, matching the `BaseData` method's positional slot.
             Defaults to None.
+        doc (str | None): Explicit accessor docstring. When given, it replaces
+            the shared function's docstring copied by `functools.wraps`.
+            Defaults to None.
 
     Returns:
         Callable: The accessor method, which passes `self.cache_manager` to
@@ -205,7 +216,8 @@ def _cached_frame_method(
 
     Notes:
         The generated method's `__signature__` omits both the frame and
-        `cache_manager`, and its `__doc__` comes from the shared function.
+        `cache_manager`; its `__doc__` is the supplied accessor docstring when
+        one is given, otherwise the shared function's docstring.
     """
     signature = _method_signature(func)
     keyword_only = True
@@ -258,4 +270,6 @@ def _cached_frame_method(
             return func(self._obj, *args, cache_manager = self.cache_manager, **kwargs)
 
     method.__signature__ = signature  # type: ignore[attr-defined]
+    if doc is not None:
+        method.__doc__ = doc
     return method

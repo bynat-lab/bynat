@@ -403,7 +403,7 @@ ARCH-024 exceptions remains exactly five.
 | Function identity | `bynat.read_csv is bynat.cleaning.io.read_csv`; likewise `read_json` | ARCH-010 |
 | `cleaning.io._dedupe_key` | `is bynat._internal.dedupe_key` | ARCH-010 |
 | Accessor wrapped identity | `BynatAccessor.<method>.__wrapped__ is <functional module>.<func>` for `columns`, `text`, `stats` | ARCH-010, ARCH-011 |
-| Accessor signature and docstring | `functools.wraps` in `bynat/_accessors/_binding.py` preserves `__signature__` and `__doc__` from the shared functions | ARCH-010, ARCH-075 |
+| Accessor signature and docstring | `functools.wraps` in `bynat/_accessors/_binding.py` preserves `__wrapped__` and the accessor-facing `__signature__` from the shared functions; `__doc__` is the explicit `doc=` literal declared beside each binding in `bynat/_accessors/dataframe.py` | ARCH-010, ARCH-075 |
 | Documented path | `bynat.cleaning.io` is documented and pinned | ARCH-009 |
 | Package attributes | `from bynat.cleaning import columns, io, stats, text`; `from bynat.cleaning.enrich import providers` | ARCH-011 |
 
@@ -572,7 +572,7 @@ explicit disposition.
 
 | # | Finding | Disposition |
 |---|---|---|
-| 1 | `BaseData` methods carry literal docstrings in `bynat/cleaning/base.py` (1,569 of 2,128 lines), and accessor methods inherit shared-function docstrings through `functools.wraps` in `_accessors/_binding.py`, so docstring edits must keep those two surfaces consistent. | Behavioral/maintenance cost, not an ownership defect. Retain; drift is caught by the doc-contract tests. |
+| 1 | `BaseData` methods carry literal docstrings in `bynat/cleaning/base.py` (1,569 of 2,128 lines), and accessor methods carry literal accessor-facing docstrings in `_accessors/dataframe.py`; the shared summaries and parameter descriptions remain the source for both. | Behavioral/maintenance cost, not an ownership defect. Retain; drift is caught by the doc-contract tests. |
 | 2 | `BaseData._finish_with_stats` and `bynat._accessors._binding._frame_method(stats=True)` (with the accessor methods it generates) independently implement the same `inplace` + statistics return semantics; parity is pinned by tests, but a semantic change could satisfy one side silently. | Parity pinned; a future contract change must update both. Retain (no structural change now). |
 | 3 | `is_basedata_type` identifies `BaseData` by MRO string matching on `__name__ == 'BaseData'` and `__module__ == 'bynat.cleaning.base'`; renaming or relocating the class silently disables `BaseData` profile output adaptation. | Intentional (avoids a lower-level-to-facade import). Retain; recorded as a **relocation hazard**. |
 | 4 | `shared_cache_manager` constructs a throwaway `CacheManager` probe on every call and registers managers by absolute path in a dict with no eviction; long-lived processes accumulate manager instances. | Intentional lifecycle; process-wide registry. Retain. |
@@ -587,7 +587,7 @@ explicit disposition.
 
 **Component assessments marked `Adjust` — decisions.** `BaseData`, `bynat._accessors._binding._frame_method`, and
 `bynat._accessors._binding._cached_frame_method` (dual inplace/stats contract): **Deferred**, no structural change now; if the contract
-changes, extract one shared contract helper and pin parity. `BaseData` literal docstrings and accessor `functools.wraps` doc inheritance: **Retain**, drift already fails
+changes, extract one shared contract helper and pin parity. `BaseData` literal docstrings and accessor literal docstrings: **Retain**, summary and shared parameter-description drift is pinned by
 the doc-contract tests. `import_optional`: **Deferred** behavioral follow-up. `cache_value_key`,
 `cache_has_value`, `cache_lookup_value`: **Implemented**, covered by the alias normalization. `is_basedata_type`:
 **Retain**, documented relocation hazard. `shared_cache_manager`: **Retain**, intentional lifecycle.
@@ -904,7 +904,7 @@ by the conversion. Option A remains compatible with ARCH-102 when `io/__init__.p
 contract (signatures, docstrings, delegation) while the substantive implementations stay in internal modules
 (ARCH-102). If a thin `__init__` is preferred, Option B is the alternative, but it is **not
 behavior-neutral**: it requires an explicit `__module__` assignment on each public function and a
-change to the accessor doc-contract tests, which compare generated methods' `__doc__` with the shared functions. Option B therefore
+change to the accessor doc-contract tests, which pin accessor summaries and shared parameter descriptions. Option B therefore
 requires explicit approval; it must not be introduced silently. Option C is rejected because it weakens the
 pinned contract.
 
@@ -915,8 +915,8 @@ pinned contract.
 | `bynat.cleaning.io` | 4 (documented) | root `__init__`; `base.py` docstrings; accessor doc contract; structural contract checks | `read_csv.__module__ == "bynat.cleaning.io"`; `read_json.__module__ == "bynat.cleaning.io"`; `io._dedupe_key is _internal.dedupe_key`; `bynat.read_csv is io.read_csv` | M2 → `io/` | `io/__init__.py` declares/exposes `read_csv`, `read_json`, `save_to_json`, `save_to_sql`, `IfExists`, `JsonOrient`, `_dedupe_key` and delegates substantive behavior to internal implementation submodules (ARCH-102); the public functions keep `__module__ == "bynat.cleaning.io"` (§3.7) |
 | `bynat.cleaning.columns` | 3 | `base.py`; `_accessors/dataframe.py`; property/equivalence checks | `BynatAccessor.<method>.__wrapped__ is columns.<func>`; 9 column functions accessed as attributes | M2 → `columns/` | `columns/__init__.py` re-exports the 9 functions; each submodule has `__all__` |
 | `bynat.cleaning.text` | 3 | `base.py`; `_accessors/dataframe.py`; property/equivalence checks | `BynatAccessor.<method>.__wrapped__ is text.<func>`; 3 text functions | M2 → `text/` | `text/__init__.py` re-exports the 3 functions; each submodule has `__all__` |
-| `bynat.cleaning.stats` | 3 | `base.py`; `_accessors/dataframe.py`; doc-sync; outlier equivalence checks | `BynatAccessor.<method>.__wrapped__ is stats.<func>`; `stats.fill_missing.__doc__` equality; 5 statistics functions | M2 → `stats/` | `stats/__init__.py` re-exports the 5 functions; each submodule has `__all__` |
-| `bynat.cleaning.enrich.providers` | 3 | `base.py`; `enrich/__init__.py`; accessor doc contract | `enrich.__all__` re-exports 6 provider symbols; accessor methods expose provider docstrings | M2 → `providers/` | `providers/__init__.py` re-exports the 6 provider symbols; each submodule has `__all__` |
+| `bynat.cleaning.stats` | 3 | `base.py`; `_accessors/dataframe.py`; doc-sync; outlier equivalence checks | `BynatAccessor.<method>.__wrapped__ is stats.<func>`; accessor summary and shared parameter descriptions pinned for `fill_missing`; 5 statistics functions | M2 → `stats/` | `stats/__init__.py` re-exports the 5 functions; each submodule has `__all__` |
+| `bynat.cleaning.enrich.providers` | 3 | `base.py`; `enrich/__init__.py`; accessor doc contract | `enrich.__all__` re-exports 6 provider symbols; accessor methods carry accessor-facing literal docstrings with provider-derived descriptions | M2 → `providers/` | `providers/__init__.py` re-exports the 6 provider symbols; each submodule has `__all__` |
 
 ### 3.9 Deliberately not proposed
 

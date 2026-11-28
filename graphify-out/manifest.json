@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "docs/TESTING_STANDARDS.md": {
-    "mtime": 1795880213.648173,
-    "seen": 1795884455.9997842,
-    "ast_hash": "58ffc98bbcbb3536872decbc52533efb",
+    "mtime": 1795908694.8781576,
+    "seen": 1795909128.1681051,
+    "ast_hash": "b59d0b7aa33a669176347ba9fb55120d",
     "semantic_hash": ""
   },
   "tests/shared/__init__.py": {
@@ -426,15 +426,15 @@
     "semantic_hash": "f71c88c090c1b161dc884f9bd903e7fb"
   },
   "bynat/_accessors/_binding.py": {
-    "mtime": 1795820005.8801877,
-    "seen": 1795876502.6033542,
-    "ast_hash": "df77ea62871d2bb4764e5c9b5756b8e1",
-    "semantic_hash": "df77ea62871d2bb4764e5c9b5756b8e1"
+    "mtime": 1795907892.1430817,
+    "seen": 1795909128.1681051,
+    "ast_hash": "aee85bf0b872e4b845010e768e546e9d",
+    "semantic_hash": ""
   },
   "bynat/_accessors/dataframe.py": {
-    "mtime": 1795890373.1676478,
-    "seen": 1795898704.2034187,
-    "ast_hash": "17a7b7d8ab65d4d68b6ad6eb2f6decff",
+    "mtime": 1795908060.2449622,
+    "seen": 1795909128.1681051,
+    "ast_hash": "489e91a18e7a192587f7d23aacc00f50",
     "semantic_hash": ""
   },
   "bynat/_internal/__init__.py": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": "6b4d1f9d2b3287b2354fa7ca6e6f035e"
   },
   "docs/ARCHITECTURE_CONSTITUTION.md": {
-    "mtime": 1795883500.8289907,
-    "seen": 1795884455.9997842,
-    "ast_hash": "9db9fec9ba00e22e18732996aa3e0cbc",
+    "mtime": 1795908790.6990418,
+    "seen": 1795909128.1681051,
+    "ast_hash": "ed4600623e9e2b851ee59a5a9b66b965",
     "semantic_hash": ""
   },
   "bynat/pandas_typing.py": {
@@ -1170,9 +1170,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_docstring_and_signature_drift.py": {
-    "mtime": 1795820005.9148397,
-    "seen": 1795876502.6033542,
-    "ast_hash": "60850dac6a7483ecb811d2c536fd1319",
+    "mtime": 1795908404.2201855,
+    "seen": 1795909128.1681051,
+    "ast_hash": "3f477a09a06a7c36f2f240c2fc657456",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_profiling_api.py": {
@@ -2016,9 +2016,15 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_accessor_stub_docstrings.py": {
-    "mtime": 1795905048.2578778,
-    "seen": 1795905546.1118512,
+    "mtime": 1795908465.0751421,
+    "seen": 1795909128.1681051,
     "ast_hash": "19641a8598934d6a8289f5e5232c957e",
+    "semantic_hash": ""
+  },
+  "tests/contracts/api/test_accessor_docstring_contract.py": {
+    "mtime": 1795908567.0304823,
+    "seen": 1795909128.1681051,
+    "ast_hash": "f127fe7c8998ea40099f9b70babf0e67",
     "semantic_hash": ""
   }
 }

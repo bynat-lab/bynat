@@ -114,12 +114,13 @@ class BynatAccessor:
         `df` is returned rather than `df` itself.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             substring (str): The text to search for; any column containing this
                 string will be removed.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe without the matching columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe without the matching columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -129,7 +130,7 @@ class BynatAccessor:
                 'created_at'      ->  'created_at' (kept)
 
             Usage:
-                df.drop_by_substring("user")
+                df.bynat.drop_by_substring("user")
         ```
         """
         ...
@@ -138,14 +139,15 @@ class BynatAccessor:
         r"""
         Drop all columns that contain the substring "__CLASS__" from the data.
 
-        Equivalent to `drop_by_substring(df, "__CLASS__")`; the marker is matched
+        Equivalent to `df.bynat.drop_by_substring("__CLASS__")`; the marker is matched
         literally.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe without the matching columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe without the matching columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -155,7 +157,7 @@ class BynatAccessor:
                 'user_name'           ->  'user_name' (kept)
 
             Usage:
-                df.drop_CLASS_columns()
+                df.bynat.drop_CLASS_columns()
         ```
         """
         ...
@@ -165,15 +167,15 @@ class BynatAccessor:
         Rename columns by replacing a specific substring with a new one.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             old_substring (str): The text to search for within the column names.
                 Matched literally and replaced everywhere it occurs.
             new_substring (str): The text to replace the old substring with.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe with renamed columns; the input is not modified. Columns
-            without the substring are kept unchanged, and when no column name
-            contains `old_substring` a copy of the input is returned.
+            With `inplace=False` (default), a new dataframe with renamed columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            Columns without the substring are kept unchanged, and when no column name contains `old_substring` a copy of the input is returned.
 
         Example:
         ```
@@ -183,7 +185,7 @@ class BynatAccessor:
                 'created_at'         ->  'created_at' (unchanged)
 
             Usage:
-                df.rename_by_substring("display_name", "name")
+                df.bynat.rename_by_substring("display_name", "name")
         ```
         """
         ...
@@ -193,13 +195,14 @@ class BynatAccessor:
         Replace dots in column names with a unified separator.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             unified_separator (str): The new string to replace dots with.
                 Defaults to "_".
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe with renamed columns; the input is not modified. Column
-            names without a dot are kept unchanged.
+            With `inplace=False` (default), a new dataframe with renamed columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            Column names without a dot are kept unchanged.
 
         Example:
         ```
@@ -209,7 +212,7 @@ class BynatAccessor:
                 'status'                 ->  'status' (unchanged)
 
             Usage:
-                df.rename_all_DOTS(unified_separator = "_")
+                df.bynat.rename_all_DOTS(unified_separator = "_")
         ```
         """
         ...
@@ -222,28 +225,24 @@ class BynatAccessor:
         preserving their original relative order.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             first_cols (tuple): Column names that should appear first. Names that
                 are not present in `df.columns` are ignored.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe with reordered columns; the input is not modified.
-            Unlisted columns keep their relative order at the end, and when none of
-            `first_cols` exist a copy of the input is returned.
+            With `inplace=False` (default), a new dataframe with reordered columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            Unlisted columns keep their relative order at the end, and when none of `first_cols` exist a copy of the input is returned.
 
         Example:
         ```
             Initial Columns: ['C', 'A', 'D', 'B']
 
-            Operation: reorder_columns('A', 'B')
+            Operation: df.bynat.reorder_columns('A', 'B')
             Result:    ['A', 'B', 'C', 'D']
 
             Usage:
-                df.reorder_columns("id", "timestamp")
+                df.bynat.reorder_columns("id", "timestamp")
         ```
         """
         ...
@@ -262,10 +261,9 @@ class BynatAccessor:
             Use `pivot_index` and `pivot_columns` only when you want a different
             pivot layout from the melted dataframe.
 
-            The standalone function never modifies `df`.
+            With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             id_vars (list | str): Column(s) to use as identifier variables.
             value_vars (list | str | None): Column(s) to unpivot. If None, uses all columns
                 that are not set as `id_vars`.
@@ -284,14 +282,12 @@ class BynatAccessor:
             pivot_columns (list | str | None): Column(s) from the melted
                 dataframe to use as pivot columns. Allowed columns are `id_vars`
                 and `var_name`. Defaults to `var_name`.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             **kwargs: Additional keyword arguments to pass to `transform_func`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new, reshaped dataframe; the input is not modified.
+            With `inplace=False` (default), a new, reshaped dataframe; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             TypeError: If a column argument has an invalid type, if `aggfunc`
@@ -307,7 +303,7 @@ class BynatAccessor:
         Example:
         ```
             # Bulk clean 3 columns simultaneously by making them uppercase
-            df.melt_transform_pivot(
+            df.bynat.melt_transform_pivot(
                 id_vars="user_id",
                 value_vars=["col1", "col2", "col3"],
                 transform_func=lambda s: s.str.upper()
@@ -321,15 +317,16 @@ class BynatAccessor:
         Move a specific column to a new position relative to a target column.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             col_to_move (str): The name of the column you want to relocate.
             col_target (str): The reference column where the move will happen.
             position (str): Whether to place the column "after" or "before" the
                 target column. Defaults to "after".
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe with the column moved; the input is not modified. If
-            either column is absent, an unchanged copy is returned.
+            With `inplace=False` (default), a new dataframe with the column moved; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            If either column is absent, an unchanged copy is returned.
 
         Raises:
             ValueError: If the `position` argument is not 'after' or 'before'.
@@ -340,11 +337,11 @@ class BynatAccessor:
         ```
             Initial Columns: ['A', 'B', 'C', 'D']
 
-            Operation: move_column(col_to_move='A', col_target='C', position='after')
+            Operation: df.bynat.move_column(col_to_move='A', col_target='C', position='after')
             Result:    ['B', 'C', 'A', 'D']
 
             Usage:
-                df.move_column("user_id", "user_name", position="before")
+                df.bynat.move_column("user_id", "user_name", position="before")
         ```
         """
         ...
@@ -359,12 +356,11 @@ class BynatAccessor:
         (e.g., 'lat' or 'LONG'), the alignment will not occur.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
 
         Returns:
-            A new dataframe with aligned coordinate columns; the input is not
-            modified, and when either column is absent an unchanged copy is
-            returned.
+            With `inplace=False` (default), a new dataframe with aligned coordinate columns; the input is not modified, and when either column is absent an unchanged copy is returned; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -372,7 +368,7 @@ class BynatAccessor:
                 ['longitude', 'id', 'latitude']  ->  ['id', 'latitude', 'longitude']
 
             Usage:
-                df.align_lat_lng()
+                df.bynat.align_lat_lng()
         ```
         """
         ...
@@ -398,11 +394,10 @@ class BynatAccessor:
             - **Sentinel Values**: An index of `None` or `'all'` copies the whole
               source list into the target column.
             - Exploding rows changes the row count and resets the index.
-            - The standalone function never modifies `df`. A missing `source_col` returns an
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
               unchanged copy.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             source_col (str): The name of the column containing list-like objects.
             remove_source_col (bool): If True, deletes the original source column after
                 extraction. Defaults to False.
@@ -411,16 +406,14 @@ class BynatAccessor:
                 columns it explodes `source_col` itself. Defaults to False.
             cartesian_explode (bool): If True and multiple target columns are exploded,
                 performs a sequential explode resulting in a cartesian product. Defaults to False.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             **target_cols_and_indices: Keyword arguments where the key is the new
                 column name and the value is the index (int), the sentinel `None` or
                 `'all'`, or a list of indices (list) to extract from the source list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with the extracted columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe with the extracted columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -437,13 +430,13 @@ class BynatAccessor:
 
             Usage:
                 # Extract index 0 and 1 into 2 new columns 'lat' and 'long'
-                df.split_list_objects("coordinates", remove_source_col=True, lat=[0], long=[1])
+                df.bynat.split_list_objects("coordinates", remove_source_col=True, lat=[0], long=[1])
 
                 # Extract and explode in parallel
-                df.split_list_objects("skills", explode_rows=True, tech=[0, 1], soft=[2, 3])
+                df.bynat.split_list_objects("skills", explode_rows=True, tech=[0, 1], soft=[2, 3])
 
                 # Extract and explode generating all combinations (Cartesian Product)
-                df.split_list_objects("attributes", explode_rows=True, cartesian_explode=True, colors=[0, 1], sizes=[2, 3])
+                df.bynat.split_list_objects("attributes", explode_rows=True, cartesian_explode=True, colors=[0, 1], sizes=[2, 3])
         ```
         """
         ...
@@ -474,12 +467,12 @@ class BynatAccessor:
               neither raises when the dependency is missing.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *source_cols: Variable number of column names to search within. Column
                 names that do not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             remove_extracted (bool): If True, removes the matched keywords from the
                 original source columns to clean the text. Defaults to False.
             use_regex (bool): If True, treats the input strings in **target_cols_and_keywords
@@ -487,13 +480,10 @@ class BynatAccessor:
             **target_cols_and_keywords: Keyword arguments where the key is the new
                 column name and the value is a list of strings to search for. A
                 single string is treated as a one-item list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with the extracted columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe with the extracted columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -508,7 +498,7 @@ class BynatAccessor:
                 'colors':      ["Blue", "Red"]
 
             Usage:
-                df.extract_keywords("comments", "tags", categories=["urgent", "review"])
+                df.bynat.extract_keywords("comments", "tags", categories=["urgent", "review"])
         ```
         """
         ...
@@ -523,19 +513,16 @@ class BynatAccessor:
         keyword arguments an unchanged copy of `df` is returned.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             regex (bool): Passed to `pandas.Series.str.split`. When True,
                 substring values are interpreted as regular expressions.
                 Defaults to True.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             **target_cols_and_substrings: Keyword arguments where the key is the column
                 name and the value is a string or a list of strings at which to cut off the text.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with truncated columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe with truncated columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Example:
         ```
@@ -544,7 +531,8 @@ class BynatAccessor:
                 'company': ['Tech Corp, LLC', 'Data Inc.']
 
             Operation:
-                df.truncate_after_substring(
+                df.bynat.truncate_after_substring(
+                    regex=False,
                     title=['-', '('],
                     company=','
                 )
@@ -580,25 +568,22 @@ class BynatAccessor:
               every row.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *source_cols (str): Source columns containing the raw text to search.
                 Names that do not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             target_col (str): The new or existing column where categories will be saved.
             reference (dict): A dictionary where keys are category names and values
                 are lists of keywords to search for. A non-list value is treated as
                 a one-item list, and a non-dictionary value is treated as empty.
             default_category (str): The fallback value if no keywords are matched.
                 Defaults to 'Other'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with the category column; the input is not modified.
+            With `inplace=False` (default), a new dataframe with the category column; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ImportError: If the optional `pyahocorasick` dependency is not
@@ -612,7 +597,7 @@ class BynatAccessor:
                 "Software": ["python developer", "backend engineer"]
             }
 
-            jobs.categorize_by_reference(
+            jobs.bynat.categorize_by_reference(
                 "title",
                 "description",
                 target_col = "field_label",
@@ -640,12 +625,12 @@ class BynatAccessor:
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 the values are returned unchanged.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *target_cols: Numeric columns to evaluate for outliers. Names that do
                 not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
             min_samples (int): Minimum number of non-null rows required for a group
@@ -654,14 +639,11 @@ class BynatAccessor:
                 statistics computed from the original data before outliers are
                 replaced. The default `median` strategy is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new cleaned dataframe, or `(cleaned_dataframe, statistics)` when
-            `get_hierarchical_stats=True`; the input is not modified.
+            With `inplace=False` (default), a new cleaned dataframe, or `(cleaned_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.
         """
         ...
     @overload
@@ -691,12 +673,12 @@ class BynatAccessor:
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 no rows are dropped.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *target_cols: Numeric columns to inspect for outliers. Names that do
                 not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
             min_samples (int): Minimum number of non-null rows required for a group
@@ -705,14 +687,11 @@ class BynatAccessor:
                 statistics computed from the original data before outlier rows are
                 dropped. The default `median` strategy is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new filtered dataframe, or `(filtered_dataframe, statistics)` when
-            `get_hierarchical_stats=True`; the input is not modified.
+            With `inplace=False` (default), a new filtered dataframe, or `(filtered_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.
         """
         ...
     @overload
@@ -743,13 +722,13 @@ class BynatAccessor:
                 Hierarchy columns that are not present in `df` are ignored.
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned.
-            - The standalone function never modifies `df`. Statistics always come from `df`
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *target_cols: Columns whose missing values should be filled. Names that
                 do not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
                 validation. Defaults to `median`.
@@ -770,14 +749,11 @@ class BynatAccessor:
                 hierarchical statistics computed from the original data before
                 imputation. The requested `strategy` is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new imputed dataframe, or `(imputed_dataframe, statistics)` when
-            `get_hierarchical_stats=True`; the input is not modified.
+            With `inplace=False` (default), a new imputed dataframe, or `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.
 
         Raises:
             ValueError: If `strategy` is not one of the supported values, or if
@@ -786,7 +762,7 @@ class BynatAccessor:
 
         Example:
         ```
-            df.fill_missing(
+            df.bynat.fill_missing(
                 "salary_min",
                 "salary_max",
                 strategy="median",
@@ -841,14 +817,14 @@ class BynatAccessor:
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned. Hierarchy
                 columns must exist in both `df` and `dataset`.
-            - The standalone function never modifies `df`, and `dataset` is never modified.
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
                 imputation statistics. Must not be empty and is never modified.
             *target_cols: Columns in `df` whose missing values should be filled.
                 May also be supplied via the `targets` keyword argument.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             match_cols (dict[str, str] | None, optional): Mapping of column names
                 from target `df` to reference `dataset` in the format
                 `{target_col: reference_col}`. Applied to both target columns
@@ -871,14 +847,12 @@ class BynatAccessor:
                 Defaults to False.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from `dataset`. Defaults to False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new imputed dataframe, or `(imputed_dataframe, statistics)` when
-            `get_hierarchical_stats=True`; neither `df` nor `dataset` is modified.
+            With `inplace=False` (default), a new imputed dataframe, or `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
+            The reference `dataset` is never modified in either mode.
+            With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.
 
         Raises:
             ValueError: If `dataset` is missing or empty, contains duplicate column
@@ -957,7 +931,6 @@ class BynatAccessor:
         Null hierarchy values remain valid grouping keys.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             *target_cols: Target columns from which statistics are extracted.
                 Columns that are not present are ignored; if none are valid,
                 an empty result is returned.
@@ -992,17 +965,17 @@ class BynatAccessor:
 
         Examples:
         ```
-            default_stats = df.get_hierarchical_stats(
+            default_stats = df.bynat.get_hierarchical_stats(
                 "salary_min",
                 hierarchy_cols=["country", "title", "company_name"],
             )
-            dataframe_stats = df.get_hierarchical_stats(
+            dataframe_stats = df.bynat.get_hierarchical_stats(
                 "salary_min",
                 strategy="mean",
                 hierarchy_cols="country",
                 output_type=pd.DataFrame,
             )
-            dict_stats = df.get_hierarchical_stats(
+            dict_stats = df.bynat.get_hierarchical_stats(
                 "salary_min",
                 hierarchy_cols="country",
                 output_type=dict,
@@ -1029,7 +1002,7 @@ class BynatAccessor:
         count/proportion, uniqueness flag, and kind-specific descriptive statistics).
 
         Notes:
-            - This function never mutates the input DataFrame ``df``.
+            - This method never mutates the wrapped DataFrame.
             - Duplicate rows are counted using ``keep='first'`` semantics: the first
               occurrence of a unique row is not counted, and each subsequent identical
               row is counted as a duplicate.
@@ -1043,7 +1016,6 @@ class BynatAccessor:
               whole frame.
 
         Args:
-            df (pd.DataFrame): The DataFrame (or ``BaseData`` instance) to profile.
             *columns: Optional column name(s) to restrict profiling to a subset of
                 columns. Can be passed as positional arguments
                 (``profile(df, 'col1', 'col2')``) or as a single collection
@@ -1115,7 +1087,6 @@ class BynatAccessor:
               so `orient` changes the shape of every row mapping.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             x_col (str): Categorical column to aggregate.
             top_n (int | None): Optional limit for top categories. Defaults to
                 None (no limit).
@@ -1134,13 +1105,12 @@ class BynatAccessor:
             dict[str, Any]: Response object with a `"data"` key containing the
             serialized distribution rows, plus any `kwargs` entries.
 
-
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.
 
         Example:
         ```
-            analyzer.get_categorical_distribution(
+            df.bynat.get_categorical_distribution(
                 x_col="country",
                 top_n=10,
                 filters={"contract_type": "Permanent"}
@@ -1170,7 +1140,6 @@ class BynatAccessor:
               the recomputed `"Others"` value.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             x_col (str): Grouping column.
             y_col (str): Numeric column to aggregate.
             agg_func (str): Aggregation function name (for example: `mean`,
@@ -1193,8 +1162,6 @@ class BynatAccessor:
         Returns:
             dict[str, Any]: Response object with a `"data"` key containing the
             serialized aggregation rows, plus any `kwargs` entries.
-
-
 
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.
@@ -1226,7 +1193,6 @@ class BynatAccessor:
             returns `{"data": []}` and is logged as a warning.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             date_col (str): Source datetime/date column used for time bucketing.
             time_period (str): Time bucket granularity. Defaults to `"M"`.
             num_col (str | None): Optional numeric column for non-count
@@ -1244,8 +1210,6 @@ class BynatAccessor:
         Returns:
             dict[str, Any]: Response object with a `"data"` key containing the
             serialized time-series rows, plus any `kwargs` entries.
-
-
 
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.
@@ -1265,7 +1229,6 @@ class BynatAccessor:
         non-zero, and other numeric values are converted to `int`.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             column (str): Source column used when `agg_func` is not `count`.
                 Also the default card title.
             agg_func (str): Aggregation function name; `count` uses row count.
@@ -1282,8 +1245,6 @@ class BynatAccessor:
         Returns:
             dict[str, Any]: KPI payload containing `"data"`, `"title"`, and
             any additional metadata.
-
-
 
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.
@@ -1306,7 +1267,6 @@ class BynatAccessor:
               is logged as a warning.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             col (str): Numeric source column.
             bins (int): Number of histogram bins. Defaults to 10.
             filters (dict[str, Any] | None): Optional filters applied before binning.
@@ -1320,8 +1280,6 @@ class BynatAccessor:
         Returns:
             dict[str, Any]: Response object with a `"data"` key containing the
             serialized histogram rows, plus any `kwargs` entries.
-
-
 
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.
@@ -1341,23 +1299,20 @@ class BynatAccessor:
                 3. Auto-Generation: If no valid translation is found, it generates a fallback name by title-casing the reference column.
             - **Deterministic Output**:
                 The `langdetect` seed is fixed to 0 to ensure consistent results across multiple runs.
-            - The standalone function never modifies `df`. A missing `reference_col` or a
+            - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
                 target column that is not present in `df` is skipped, and a frame
                 with no valid target column is returned unchanged.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             reference_col (str): The column used as a key (e.g., 'category_slug').
             *target_cols: One or more columns to be updated/imputed (e.g., 'category_name').
                 Names that do not exist in `df` are skipped.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             target_lang (str): The ISO 639-1 language code to prefer. Defaults to 'en'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with imputed columns; the input is not modified.
+            With `inplace=False` (default), a new dataframe with imputed columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ImportError: If the optional `langdetect` dependency is not
@@ -1370,13 +1325,13 @@ class BynatAccessor:
                 'name': [NaN,         'Red Apple', 'Pear (FR)']
 
             Operation:
-                df.impute_by_language('slug', 'name', target_lang='en')
+                df.bynat.impute_by_language('slug', 'name', target_lang='en')
 
             Result:
                 'name': ['Red Apple', 'Red Apple', 'Green Pear']
 
             Usage:
-                df.impute_by_language("city_id", "city_name", target_lang="ar")
+                df.bynat.impute_by_language("city_id", "city_name", target_lang="ar")
         ```
         """
         ...
@@ -1393,12 +1348,10 @@ class BynatAccessor:
         A partition is skipped when it has no detectable text, and its rows keep
         their original values. A translated value is Title-Cased, and a value
         that came back empty or as an error string is left untranslated and
-        uncached. The standalone function never modifies `df`; when any of the three
+        uncached. With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place; when any of the three
         required columns is missing an unchanged copy is returned.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
-            cache_manager: Optional `CacheManager`; a shared manager is resolved when omitted.
             partition_col (str): The column used to group or partition the data (e.g., 'category' or 'group_id').
             detect_col (str): The column used to sample text for language detection.
             target_col (str): The column containing the values that need translation.
@@ -1410,6 +1363,7 @@ class BynatAccessor:
                 Defaults to 0.5.
             save_every (int): Cache checkpoint frequency while translating.
                 Defaults to 1000.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             random_state (int | numpy.random.Generator | numpy.random.RandomState | None):
                 Seed or generator for partition sampling. One generator is drawn
                 from for every sample, so repeated samples differ while repeated
@@ -1419,7 +1373,8 @@ class BynatAccessor:
                 Google Translate through `deep-translator`.
 
         Returns:
-            A new dataframe with translated values; the input is not modified.
+            With `inplace=False` (default), a new dataframe with translated values; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ValueError: If `threshold` is not between 0.0 and 1.0.
@@ -1436,7 +1391,7 @@ class BynatAccessor:
                 is not primarily in English.
 
             Usage:
-                df.translate_conditional_column(
+                df.bynat.translate_conditional_column(
                     partition_col="group_id",
                     detect_col="description",
                     target_col="category_name",
@@ -1458,23 +1413,23 @@ class BynatAccessor:
         Notes:
             Cache keys are stored as strings so non-string categories remain
             reusable after the cache is saved and loaded again.
-            The standalone function never modifies `df`. A missing `target_col` or a column
+            With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
             with no non-null values returns an unchanged copy, and a translation
             that came back empty is left untranslated and uncached.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
-            cache_manager: Optional `CacheManager`; a shared manager is resolved when omitted.
             target_col (str): The name of the column containing categorical text to translate.
             target_lang (str): The ISO language code for the target language.
                 Defaults to 'en'.
             save_every (int): Cache checkpoint frequency while translating.
                 Defaults to 1000.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             provider (Translator | None): Translation provider. Defaults to
                 Google Translate through `deep-translator`.
 
         Returns:
-            A new dataframe with translated values; the input is not modified.
+            With `inplace=False` (default), a new dataframe with translated values; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ValueError: If `save_every` is not a positive integer.
@@ -1493,7 +1448,7 @@ class BynatAccessor:
                 'status': ["Completed", "Pending", "Completed"]
 
             Usage:
-                df.translate_categorical_column("product_category", target_lang="fr")
+                df.bynat.translate_categorical_column("product_category", target_lang="fr")
         ```
         """
         ...
@@ -1518,15 +1473,14 @@ class BynatAccessor:
             values. A failed query drops its leftmost comma-separated part and is
             retried until it resolves or runs out of parts.
 
-            The standalone function never modifies `df`. A missing coordinate column or no
+            With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
             usable fallback column returns an unchanged copy; an internal helper
             query column is always removed before returning.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
-            cache_manager: Optional `CacheManager`; a shared manager is resolved when omitted.
             *fallback_cols: Ordered columns used to build the geocoding query.
                 Names that do not exist in `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             lat_col (str): Latitude column name.
             long_col (str): Longitude column name.
             save_every (int): Cache checkpoint frequency while geocoding.
@@ -1539,14 +1493,10 @@ class BynatAccessor:
             provider (Geocoder | None): Geocoding provider. Defaults to
                 Nominatim through `geopy`, rate-limited to one request per
                 second.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with completed coordinates; the input is not modified
-            and existing valid coordinates are preserved.
+            With `inplace=False` (default), a new dataframe with completed coordinates; the input is not modified and existing valid coordinates are preserved; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ValueError: If `save_every` is not a positive integer.
@@ -1574,15 +1524,14 @@ class BynatAccessor:
             value. Conversion divides the value by the rate, so the rate is the
             amount of local currency per one USD.
 
-            The standalone function never modifies `df`. Missing `country_col` or `year_col`,
+            With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
             no valid target column, or an empty frame returns an unchanged copy
             (a warning is logged for the first two).
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
-            cache_manager: Optional `CacheManager`; a shared manager is resolved when omitted.
             *target_cols: Numeric columns to convert. Names that do not exist in
                 `df` are ignored.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             country_col (str): Column containing the country name used to infer
                 the local currency.
             year_col (str): Column containing the reference year for historical
@@ -1593,13 +1542,10 @@ class BynatAccessor:
                 round the converted values to. Defaults to None.
             provider (RateSource | None): Exchange-rate provider. Defaults to
                 Yahoo Finance through `yfinance`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with converted values; the input is not modified.
+            With `inplace=False` (default), a new dataframe with converted values; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ImportError: If the optional `pycountry` or `Babel` dependency is not
@@ -1645,9 +1591,8 @@ class BynatAccessor:
             continues.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
-            cache_manager: Optional `CacheManager`; a shared manager is resolved when omitted.
             *source_cols: Text columns whose combined content will be searched.
+            inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame. With True, mutate the wrapped DataFrame in place and return None.
             lexicon_source (str | os.PathLike | dict): Path to a lexicon JSON
                 file or a preloaded dictionary with equivalent structure.
             spacy_model (str): Installed spaCy model name or model path.
@@ -1670,14 +1615,10 @@ class BynatAccessor:
             **target_cols_and_json_keys: Mapping where each key is an output
                 column name and each value is a lexicon key or list of keys to
                 collect terms from.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
 
         Returns:
-            A new dataframe with extracted entity-list columns; the input is not
-            modified.
+            With `inplace=False` (default), a new dataframe with extracted entity-list columns; the wrapped DataFrame is not modified.
+            With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
 
         Raises:
             ValueError: If `disable` contains a required spaCy component, a
@@ -1692,7 +1633,7 @@ class BynatAccessor:
 
         Example:
         ```
-            search_dataframe.extract_entities_nlp(
+            search_dataframe.bynat.extract_entities_nlp(
                 "title",
                 "description",
                 lexicon_source="skills_lexicon.json",
@@ -1715,14 +1656,13 @@ class BynatAccessor:
             Paths without a directory component, such as `output.json`, are
             written to the current working directory.
 
-            The input `df` is never modified; datetime values are reformatted on
+            The wrapped DataFrame is never modified; datetime values are reformatted on
             an internal copy. An existing file that cannot be read for comparison
             is overwritten, except with `append=True`, where an unreadable file
             raises instead of being destroyed. Missing parent directories are
             created.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             file_path (str | os.PathLike): Destination JSON file path.
             orient (str): JSON orientation passed to `pandas.DataFrame.to_json`.
                 Defaults to `"records"`.
@@ -1757,7 +1697,6 @@ class BynatAccessor:
             is disposed of after the write, whether it succeeds or fails.
 
         Args:
-            df: The source dataframe. The standalone function never modifies it.
             table_name (str): The name of the SQL table to write to.
             database_type (str): SQLAlchemy dialect/driver, for example
                 `"postgresql+psycopg2"`, `"mysql+pymysql"`, `"mssql+pyodbc"`,
@@ -1792,7 +1731,7 @@ class BynatAccessor:
 
         Example:
         ```
-            df.save_to_sql(
+            df.bynat.save_to_sql(
                 table_name="cleaned_search_data",
                 database_type="postgresql+psycopg2",
                 database_user="postgres",

@@ -623,7 +623,47 @@ class BynatAccessor:
         ...
 
     @overload
-    def handle_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame: ...
+    def handle_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+        r"""
+        Replace outlier values with missing values using hierarchical IQR rules.
+
+        Notes:
+            - The method starts with the full grouping hierarchy and progressively
+                relaxes it by removing the last grouping column at each pass. Within
+                every valid group, values outside the 1.5 IQR bounds are converted
+                to `NaN`. Values replaced at one level are excluded from the
+                quartiles of later levels.
+            - A row is judged only at the most specific level where its group has
+                at least `min_samples` non-null values. Groups that are too small
+                fall through to the next coarser level.
+            - Target columns that are not present in `df` are ignored.
+            - `min_samples` is not validated; it is compared against group sizes
+                as given. When `hierarchy_cols` is empty a warning is logged and
+                the values are returned unchanged.
+            - The standalone function never modifies `df`.
+
+        Args:
+            df: The source dataframe. The standalone function never modifies it.
+            *target_cols: Numeric columns to evaluate for outliers. Names that do
+                not exist in `df` are ignored.
+            hierarchy_cols (list): Ordered grouping columns used to define peer
+                groups. A single string is treated as a one-item list.
+            min_samples (int): Minimum number of non-null rows required for a group
+                to be considered valid. Defaults to 5.
+            get_hierarchical_stats (bool): If True, also return the hierarchical
+                statistics computed from the original data before outliers are
+                replaced. The default `median` strategy is used. Defaults to
+                False.
+            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
+                standalone function has no such parameter and always returns a new
+                frame. When True, the receiver is mutated in place. Defaults to
+                False.
+
+        Returns:
+            A new cleaned dataframe, or `(cleaned_dataframe, statistics)` when
+            `get_hierarchical_stats=True`; the input is not modified.
+        """
+        ...
     @overload
     def handle_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
@@ -635,7 +675,46 @@ class BynatAccessor:
 
 
     @overload
-    def drop_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame: ...
+    def drop_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+        r"""
+        Remove rows that contain outlier values based on hierarchical IQR rules.
+
+        Notes:
+            - This method shares the same grouping logic as `handle_outliers`, but
+                instead of replacing detected outliers with `NaN`, it drops the
+                affected rows after scanning all requested target columns. Rows are
+                dropped by position, so a duplicated index label never removes its
+                twin row.
+            - Outliers are accumulated across every target column, so a row is
+                dropped when any requested column flags it.
+            - Target columns that are not present in `df` are ignored.
+            - `min_samples` is not validated; it is compared against group sizes
+                as given. When `hierarchy_cols` is empty a warning is logged and
+                no rows are dropped.
+            - The standalone function never modifies `df`.
+
+        Args:
+            df: The source dataframe. The standalone function never modifies it.
+            *target_cols: Numeric columns to inspect for outliers. Names that do
+                not exist in `df` are ignored.
+            hierarchy_cols (list): Ordered grouping columns used to define peer
+                groups. A single string is treated as a one-item list.
+            min_samples (int): Minimum number of non-null rows required for a group
+                to be considered valid. Defaults to 5.
+            get_hierarchical_stats (bool): If True, also return the hierarchical
+                statistics computed from the original data before outlier rows are
+                dropped. The default `median` strategy is used. Defaults to
+                False.
+            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
+                standalone function has no such parameter and always returns a new
+                frame. When True, the receiver is mutated in place. Defaults to
+                False.
+
+        Returns:
+            A new filtered dataframe, or `(filtered_dataframe, statistics)` when
+            `get_hierarchical_stats=True`; the input is not modified.
+        """
+        ...
     @overload
     def drop_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
@@ -647,7 +726,75 @@ class BynatAccessor:
 
 
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+        r"""
+        Impute missing values by progressively relaxing a grouping hierarchy.
+
+        Notes:
+            - Supported strategies are `median`, `mean`, and `mode`. The method
+                attempts imputation using the full hierarchy first, then removes the
+                last grouping column one level at a time until no grouping columns
+                remain or the column is fully imputed. The `mod` alias is
+                normalized to `mode`.
+            - Unfilled values remain `NaN` by default unless `fallback_global=True`
+                is set, in which case any remaining `NaN` values after exhausting the
+                hierarchy are filled using the column-wide statistic.
+            - A single string `hierarchy_cols` is treated as a one-item list.
+                Hierarchy columns that are not present in `df` are ignored.
+            - Target columns that are not present in `df` are ignored; when none are
+                valid a warning is logged and an unchanged copy is returned.
+            - The standalone function never modifies `df`. Statistics always come from `df`
+                itself, so this method does not prevent leakage from a test set.
+
+        Args:
+            df: The source dataframe. The standalone function never modifies it.
+            *target_cols: Columns whose missing values should be filled. Names that
+                do not exist in `df` are ignored.
+            strategy (str): Aggregation strategy to use. Supported values are
+                `median`, `mean`, `mode`, and `mod`. The value is lowercased before
+                validation. Defaults to `median`.
+            hierarchy_cols (list | str, optional): Grouping columns that define
+                the imputation hierarchy. A single string is treated as a
+                one-item list, and missing columns are ignored. Defaults to None,
+                which skips the hierarchy and only imputes when
+                `fallback_global=True`.
+            min_samples (int): Minimum number of non-null observations required
+                for a group to supply an imputation statistic. Groups with fewer
+                observations fall through to coarser hierarchy levels. Defaults
+                to 1.
+            fallback_global (bool): If True, fill remaining missing values using
+                the column-wide statistic after the hierarchy is exhausted, or
+                perform column-wide imputation when `hierarchy_cols=None`.
+                Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the existing
+                hierarchical statistics computed from the original data before
+                imputation. The requested `strategy` is used. Defaults to
+                False.
+            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
+                standalone function has no such parameter and always returns a new
+                frame. When True, the receiver is mutated in place. Defaults to
+                False.
+
+        Returns:
+            A new imputed dataframe, or `(imputed_dataframe, statistics)` when
+            `get_hierarchical_stats=True`; the input is not modified.
+
+        Raises:
+            ValueError: If `strategy` is not one of the supported values, or if
+                `min_samples` is not an integer greater than or equal to 1
+                (booleans are rejected).
+
+        Example:
+        ```
+            df.fill_missing(
+                "salary_min",
+                "salary_max",
+                strategy="median",
+                hierarchy_cols=["country", "title", "company_name"]
+            )
+        ```
+        """
+        ...
     @overload
     def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
@@ -659,7 +806,111 @@ class BynatAccessor:
 
 
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+        r"""
+        Impute missing values using statistics calculated from a reference dataset.
+
+        Statistics are computed exclusively from `dataset` to avoid statistical
+        leakage from `df`, making this suitable for train/test workflows. The
+        reference dataset is never modified, and the target DataFrame's index,
+        row order, and un-imputed values are preserved.
+
+        Notes:
+            - Supported strategies are `median`, `mean`, and `mode` (with alias `mod`).
+                When `hierarchy_cols` are specified, imputation evaluates the most
+                specific grouping level first, then progressively drops grouping columns
+                until the column is fully imputed or the hierarchy is exhausted.
+            - Groups in `dataset` with fewer than `min_samples` non-null observations
+                do not supply an imputation statistic, falling through to coarser levels.
+                If a group exists in `df` but has no matching rows (or insufficient samples)
+                in `dataset`, it falls through to coarser levels.
+            - Unfilled values remain `NaN` by default unless `fallback_global=True` is
+                specified, in which case any remaining `NaN` values after exhausting the
+                hierarchy are filled using the reference dataset's column-wide statistic.
+                When `hierarchy_cols=None` and `fallback_global=True`, plain column-wide
+                imputation is performed using reference statistics.
+            - `target_cols` accepts individual names and nested lists/tuples/sets,
+                which are flattened. Duplicates are removed in first-seen order. The
+                `targets` keyword accepts a single name or an iterable and is combined
+                with `*target_cols`.
+            - `match_cols` maps target column names to reference column names and
+                applies to both target and hierarchy columns. When omitted, identical
+                column names are used. When `get_hierarchical_stats=True`, the
+                returned statistics report target and hierarchy column names in the
+                target `df` spelling.
+            - Target columns that are not present in `df` are ignored; when none are
+                valid a warning is logged and an unchanged copy is returned. Hierarchy
+                columns must exist in both `df` and `dataset`.
+            - The standalone function never modifies `df`, and `dataset` is never modified.
+
+        Args:
+            df: The source dataframe. The standalone function never modifies it.
+            dataset (pd.DataFrame | BaseData): Reference dataset used to compute
+                imputation statistics. Must not be empty and is never modified.
+            *target_cols: Columns in `df` whose missing values should be filled.
+                May also be supplied via the `targets` keyword argument.
+            match_cols (dict[str, str] | None, optional): Mapping of column names
+                from target `df` to reference `dataset` in the format
+                `{target_col: reference_col}`. Applied to both target columns
+                and hierarchy columns. When omitted, identical column names are used.
+                Defaults to None.
+            targets (Any, optional): Alternative way to specify target columns
+                (e.g., a single column name or iterable of column names). Defaults to None.
+            strategy (str): Aggregation strategy to use. Supported values are
+                `median`, `mean`, `mode`, and `mod`. The value is lowercased before
+                validation. Defaults to `median`.
+            hierarchy_cols (list | str, optional): Grouping columns that define
+                the imputation hierarchy in `df`. A single string is treated as a
+                one-item list.
+            min_samples (int): Minimum number of non-null observations required
+                in `dataset` for a reference group to supply an imputation
+                statistic. Defaults to 1.
+            fallback_global (bool): If True, fill remaining missing values using
+                the column-wide reference statistic after the hierarchy is
+                exhausted, or perform column-wide imputation when `hierarchy_cols=None`.
+                Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the hierarchical
+                statistics computed from `dataset`. Defaults to False.
+            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
+                standalone function has no such parameter and always returns a new
+                frame. When True, the receiver is mutated in place. Defaults to
+                False.
+
+        Returns:
+            A new imputed dataframe, or `(imputed_dataframe, statistics)` when
+            `get_hierarchical_stats=True`; neither `df` nor `dataset` is modified.
+
+        Raises:
+            ValueError: If `dataset` is missing or empty, contains duplicate column
+                names, if `df` contains duplicate column names, if specified
+                columns are missing from either dataset, if target and hierarchy
+                columns overlap, or if `min_samples < 1`.
+            TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
+                dict or contains non-string keys/values, or if columns have
+                incompatible data types for numeric strategies.
+
+        Examples:
+        ```
+            # Impute test data using median statistics from train data
+            test_imputed = test_df.bynat.fill_missing_from(
+                train_df,
+                "salary",
+                strategy="median",
+                hierarchy_cols=["country", "title"],
+                fallback_global=True,
+            )
+
+            # Impute when schemas use different column names
+            test_imputed = test_df.bynat.fill_missing_from(
+                train_df,
+                "salary",
+                match_cols={"salary": "wage", "country": "nation"},
+                strategy="mean",
+                hierarchy_cols=["country"],
+            )
+        ```
+        """
+        ...
     @overload
     def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
@@ -671,19 +922,172 @@ class BynatAccessor:
 
 
     @overload
-    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: None = None) -> pd.DataFrame: ...
+    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type[pd.DataFrame] | None = None) -> pd.DataFrame:
+        r"""
+        Extract statistics for each progressively relaxed hierarchy level.
+
+        The full valid hierarchy is aggregated first, then its last grouping
+        column is removed for each subsequent level. No global level is added,
+        matching :meth:`fill_missing`. ``group_key`` is always a tuple,
+        including for one-column hierarchies. The source object is not modified.
+
+        ``strategy`` accepts one string or an iterable of strings. Supported
+        values are ``median``, ``mean``, ``mode``, and the ``mod`` alias for
+        ``mode``. Requested strategies are normalized to canonical values,
+        deduplicated in first-seen order, and emitted in strategy-then-target-
+        then-hierarchy order. Every emitted row has one unique logical key:
+        ``(hierarchy_level, hierarchy_columns, group_key, target_column,
+        strategy)``.
+
+        By default, ``output_type`` is ``None`` and the result uses the same
+        ``BaseData``-family type as ``df`` when its constructor signature can
+        bind ``data=``. A signature-incompatible default subclass falls back to
+        a plain ``pandas.DataFrame``. If the signature accepts ``data=`` but the
+        constructor raises, that original constructor exception propagates.
+        Explicit output types propagate construction errors directly. Supported
+        explicit types are ``pandas.DataFrame``, ``dict``, and BaseData-family
+        classes. Dict conversion derives keys from the actual dataframe columns.
+
+        Missing target values are ignored by ``mean`` and ``median``; groups
+        containing only null targets still produce a row with a null statistic.
+        ``mode`` excludes null target values and performs one grouped count per
+        target and hierarchy level, avoiding an N*T melt intermediate at the
+        cost of additional groupby operations. Groups without a non-null target
+        have no mode row, and ties use deterministic group-count ordering.
+        Null hierarchy values remain valid grouping keys.
+
+        Args:
+            df: The source dataframe. The standalone function never modifies it.
+            *target_cols: Target columns from which statistics are extracted.
+                Columns that are not present are ignored; if none are valid,
+                an empty result is returned.
+            strategy (str | iterable[str]): One strategy or an ordered iterable
+                of strategies. ``mod`` is normalized to ``mode`` and repeated
+                canonical values are emitted once. Defaults to ``median``.
+            hierarchy_cols (list | str, optional): Grouping columns defining
+                the hierarchy. A single string is normalized to a one-item
+                list, and missing columns are ignored. Duplicate valid names
+                are removed while preserving their first-seen order. Each
+                successive level removes the last remaining grouping column.
+                Target columns may not overlap the valid hierarchy columns.
+            output_type (type | None, optional): Result type. ``None`` uses
+                the type of ``df`` when supported, with a plain DataFrame
+                fallback. ``pandas.DataFrame``, ``dict``, and BaseData-family
+                classes are supported. Defaults to ``None``.
+
+        Returns:
+            pandas.DataFrame | BaseData | dict: Statistics in the requested
+            output schema. Empty and invalid-result cases use the requested
+            output type whenever possible.
+
+        Raises:
+            TypeError: If `strategy` is neither a string nor an iterable of
+                strings, or if `output_type` is not a supported type.
+            ValueError: If a requested strategy is not supported, if a strategy
+                iterable is empty, or if a target column overlaps a valid
+                hierarchy column. Construction errors from an explicitly
+                requested `output_type` propagate unchanged.
+
+            AssertionError: If emitted statistics contain duplicate logical keys.
+
+        Examples:
+        ```
+            default_stats = df.get_hierarchical_stats(
+                "salary_min",
+                hierarchy_cols=["country", "title", "company_name"],
+            )
+            dataframe_stats = df.get_hierarchical_stats(
+                "salary_min",
+                strategy="mean",
+                hierarchy_cols="country",
+                output_type=pd.DataFrame,
+            )
+            dict_stats = df.get_hierarchical_stats(
+                "salary_min",
+                hierarchy_cols="country",
+                output_type=dict,
+            )
+        ```
+        """
+        ...
     @overload
     def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type[dict]) -> HierarchicalStatsDict: ...
-    @overload
-    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type[pd.DataFrame]) -> pd.DataFrame: ...
     @overload
     def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type | None = None) -> pd.DataFrame | HierarchicalStatsDict: ...
 
 
     @overload
-    def profile(self, *columns: Any, output_type: None = None) -> ProfileReport: ...
-    @overload
-    def profile(self, *columns: Any, output_type: type[ProfileReport]) -> ProfileReport: ...
+    def profile(self, *columns: Any, output_type: type[ProfileReport] | None = None) -> ProfileReport:
+        r"""
+        Generate a structured data quality profile for a DataFrame.
+
+        Computes dataset-wide metrics (row count, column count, total cells, missing
+        cell count and proportion, duplicate row count and proportion using
+        ``keep='first'`` semantics, empty column count, memory usage, and dtype
+        distribution) alongside per-column profiles (declared dtype, inferred type,
+        analytical kind, non-null count, missing count/proportion, distinct
+        count/proportion, uniqueness flag, and kind-specific descriptive statistics).
+
+        Notes:
+            - This function never mutates the input DataFrame ``df``.
+            - Duplicate rows are counted using ``keep='first'`` semantics: the first
+              occurrence of a unique row is not counted, and each subsequent identical
+              row is counted as a duplicate.
+            - Columns containing unhashable values (e.g., ``list``, ``dict``, ``set``)
+              are handled safely via deterministic key normalization.
+            - Unavailable or inapplicable statistics (such as ``std`` for a single
+              observation or ``outliers_count`` when ``count < 5``) are represented
+              as ``None``.
+            - Column metrics are always computed over the selected columns, so
+              proportions are relative to the profiled subset rather than the
+              whole frame.
+
+        Args:
+            df (pd.DataFrame): The DataFrame (or ``BaseData`` instance) to profile.
+            *columns: Optional column name(s) to restrict profiling to a subset of
+                columns. Can be passed as positional arguments
+                (``profile(df, 'col1', 'col2')``) or as a single collection
+                (``profile(df, ['col1', 'col2'])``). When omitted, all columns in
+                ``df`` are profiled.
+            output_type (type | None, optional): Desired return type for the report:
+                - ``None`` (default) or :class:`ProfileReport`: returns a
+                  :class:`ProfileReport` instance.
+                - ``dict``: returns ``report.to_dict()`` (nested Python ``dict``).
+                - ``pandas.DataFrame``: returns ``report.to_dataframe()`` (one row
+                  per profiled column).
+                - :class:`~bynat.cleaning.base.BaseData` (or subclass): returns the
+                  summary DataFrame wrapped in that ``BaseData`` class.
+
+        Returns:
+            ProfileReport | ProfileReportDict | pd.DataFrame | BaseData: The generated
+            data quality report in the requested ``output_type``.
+
+        Raises:
+            TypeError: If ``df`` is not a ``pandas.DataFrame`` or if ``output_type``
+                is not one of the supported types.
+            KeyError: If any column specified in ``*columns`` does not exist in ``df``.
+
+        Example:
+        ```
+            import bynat
+            import pandas as pd
+
+            df = pd.DataFrame({
+                "age": [25, 30, None, 40, 30],
+                "city": ["Cairo", "Alex", "Cairo", "Giza", "Alex"],
+            })
+
+            # Via pandas accessor
+            report = df.bynat.profile()
+            print(report.dataset.missing_count)
+            print(report.columns["age"].stats["median"])
+
+            # Export as a summary DataFrame or dictionary
+            summary_df = df.bynat.profile(output_type=pd.DataFrame)
+            summary_dict = df.bynat.profile("age", output_type=dict)
+        ```
+        """
+        ...
     @overload
     def profile(self, *columns: Any, output_type: type[dict]) -> ProfileReportDict: ...
     @overload

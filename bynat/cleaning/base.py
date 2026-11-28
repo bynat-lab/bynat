@@ -1679,7 +1679,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
-        output_type: None = None
+        output_type: type[pd.DataFrame] | None = None
     ) -> pd.DataFrame: ...
     @overload
     def get_hierarchical_stats(
@@ -1689,14 +1689,6 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         output_type: type[dict]
     ) -> _stats.HierarchicalStatsDict: ...
-    @overload
-    def get_hierarchical_stats(
-        self,
-        *target_cols,
-        strategy: str | Iterable[str] = 'median',
-        hierarchy_cols: list | str | None = None,
-        output_type: type[pd.DataFrame]
-    ) -> pd.DataFrame: ...
     @overload
     def get_hierarchical_stats(
         self,
@@ -1807,13 +1799,7 @@ class BaseData(pd.DataFrame):
     def profile(
         self,
         *columns: Any,
-        output_type: None = None
-    ) -> ProfileReport: ...
-    @overload
-    def profile(
-        self,
-        *columns: Any,
-        output_type: type[ProfileReport]
+        output_type: type[ProfileReport] | None = None
     ) -> ProfileReport: ...
     @overload
     def profile(

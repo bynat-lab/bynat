@@ -43,16 +43,14 @@ _FRAME_UNION = pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None
 # the implementation signature remains introspected from the accessor.
 _OVERLOADS: dict[str, list[tuple[dict[str, tuple[Any, Any]], Any]]] = {
     "profile": [
-        ({"output_type": (None, None)}, ProfileReport),
-        ({"output_type": (type[ProfileReport], _EMPTY)}, ProfileReport),
+        ({"output_type": (type[ProfileReport] | None, None)}, ProfileReport),
         ({"output_type": (type[dict], _EMPTY)}, ProfileReportDict),
         ({"output_type": (type[pd.DataFrame], _EMPTY)}, pd.DataFrame),
         ({"output_type": (type | None, None)}, ProfileReport | ProfileReportDict | pd.DataFrame),
     ],
     "get_hierarchical_stats": [
-        ({"output_type": (None, None)}, pd.DataFrame),
+        ({"output_type": (type[pd.DataFrame] | None, None)}, pd.DataFrame),
         ({"output_type": (type[dict], _EMPTY)}, HierarchicalStatsDict),
-        ({"output_type": (type[pd.DataFrame], _EMPTY)}, pd.DataFrame),
         ({"output_type": (type | None, None)}, pd.DataFrame | HierarchicalStatsDict),
     ],
 }
@@ -89,6 +87,8 @@ for _method in ("handle_outliers", "drop_outliers", "fill_missing", "fill_missin
         ({}, _FRAME_UNION),
     ]
 
+# A stub cannot carry an implementation for an overloaded function (mypy [misc]),
+# so every overloaded method puts its real docstring on the first overload.
 # Overloads are emitted for methods whose return depends on literal flags. The
 # declarations below are rendered from the runtime signature, so parameter
 # names, kinds, and defaults stay derived from the accessor implementation.
@@ -273,7 +273,7 @@ def _render_docstring(doc: str | None, indent: int) -> str:
 
 
 def _render_overloads(
-    name: str, signature: inspect.Signature, imports: _Imports
+    name: str, signature: inspect.Signature, imports: _Imports, doc: str | None = None
 ) -> list[str]:
     """Render the literal-flag overloads declared for one accessor method."""
     specs = _OVERLOADS.get(name)
@@ -281,7 +281,7 @@ def _render_overloads(
         return []
     imports.name("typing", "overload")
     rendered: list[str] = []
-    for overrides, return_annotation in specs:
+    for index, (overrides, return_annotation) in enumerate(specs):
         parameters = [
             parameter.replace(
                 annotation=overrides[parameter.name][0],
@@ -292,11 +292,17 @@ def _render_overloads(
             for parameter in signature.parameters.values()
         ]
         variant = signature.replace(parameters=parameters)
-        rendered.append(
+        head = (
             "    @overload\n"
             f"    def {name}({_render_parameters(variant, imports)}) -> "
-            f"{_render_annotation(return_annotation, imports)}: ...\n"
+            f"{_render_annotation(return_annotation, imports)}"
         )
+        if index == 0 and doc:
+            rendered.append(
+                head + ":\n" + f"{_render_docstring(doc, 8)}\n" + "        ...\n"
+            )
+        else:
+            rendered.append(head + ": ...\n")
     return rendered
 
 
@@ -317,7 +323,9 @@ def render_stub(cls: type) -> str:
         parameters = _render_parameters(signature, imports)
         returns = _render_return(signature, imports)
         decorator = "    @property\n" if is_property else ""
-        overloads = "".join(_render_overloads(name, signature, imports))
+        overloads = "".join(_render_overloads(name, signature, imports, doc))
+        if overloads and not (doc and doc.strip()):
+            raise ValueError(f"Overloaded accessor method {name} has no docstring")
         rendered_members.append(
             overloads
             if overloads

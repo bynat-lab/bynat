@@ -837,7 +837,7 @@ def get_hierarchical_stats(
     *target_cols: Any,
     strategy: str | Iterable[str] = 'median',
     hierarchy_cols: list | str | None = None,
-    output_type: None = None
+    output_type: type[pd.DataFrame] | None = None
 ) -> pd.DataFrame: ...
 @overload
 def get_hierarchical_stats(
@@ -847,14 +847,6 @@ def get_hierarchical_stats(
     hierarchy_cols: list | str | None = None,
     output_type: type[dict]
 ) -> HierarchicalStatsDict: ...
-@overload
-def get_hierarchical_stats(
-    df: pd.DataFrame,
-    *target_cols: Any,
-    strategy: str | Iterable[str] = 'median',
-    hierarchy_cols: list | str | None = None,
-    output_type: type[pd.DataFrame]
-) -> pd.DataFrame: ...
 @overload
 def get_hierarchical_stats(
     df: pd.DataFrame,

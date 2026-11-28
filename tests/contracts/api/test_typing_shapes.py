@@ -1,11 +1,16 @@
 """Contract tests for public TypedDict shapes and unchanged runtime mappings."""
 
+from typing import get_type_hints
+
 import pandas as pd
 import pytest
 
+from bynat._accessors.dataframe import BynatAccessor
+from bynat.caching.manager import CacheManager
 from bynat.cleaning import BaseData
 from bynat.cleaning._stats import HierarchicalStatsDict
-from bynat.profiling import profile
+from bynat.cleaning.base import CsvFile, JsonFile
+from bynat.profiling import ColumnProfile, DatasetProfile, ProfileReport, profile
 from bynat.profiling.report import (
     ColumnProfileDict,
     DatasetProfileDict,
@@ -74,3 +79,35 @@ def test_report_getitem_runtime_contract_is_unchanged():
         getattr(report.dataset, "__getitem__")("missing")
     with pytest.raises(KeyError):
         getattr(report.columns["value"], "__getitem__")("missing")
+
+
+def _public_by_callables() -> list[tuple[str, object]]:
+    """Collect bynat-defined public methods and functions that carry annotations."""
+    classes = (
+        BynatAccessor, BaseData, JsonFile, CsvFile,
+        ProfileReport, DatasetProfile, ColumnProfile, CacheManager,
+    )
+    callables: list[tuple[str, object]] = []
+    for cls in classes:
+        for name, member in sorted(vars(cls).items()):
+            if name.startswith('_') and name != '__init__':
+                continue
+            target = member.fget if isinstance(member, property) else member
+            if callable(target) and getattr(target, '__module__', '').startswith('bynat'):
+                callables.append((f'{cls.__name__}.{name}', target))
+    callables.append(('profile', profile))
+    return callables
+
+
+_PUBLIC_CALLABLES = _public_by_callables()
+
+
+@pytest.mark.parametrize(
+    ('label', 'target'),
+    _PUBLIC_CALLABLES,
+    ids=[label for label, _ in _PUBLIC_CALLABLES],
+)
+def test_public_callable_annotations_resolve_at_runtime(label: str, target: object) -> None:
+    """Public annotations must resolve without an explicit namespace or locals."""
+    hints = get_type_hints(target)
+    assert isinstance(hints, dict), label

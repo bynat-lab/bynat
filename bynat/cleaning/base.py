@@ -8,7 +8,7 @@ support it, and `JsonFile` / `CsvFile` load data directly from disk.
 
 import os
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any, Literal, Self, overload
+from typing import TYPE_CHECKING, Any, Literal, Self, get_type_hints, overload
 
 import numpy as np
 import pandas as pd
@@ -18,6 +18,10 @@ from bynat.profiling import ProfileReport, profile
 
 if TYPE_CHECKING:
     from bynat.profiling.report import ProfileReportDict
+else:
+    # Keep the public profiling import above; bind the TypedDict from its
+    # owner model so annotations resolve at runtime without a deep import.
+    ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 from . import _columns, _stats, _text, io
 from ._internal import is_basedata_type

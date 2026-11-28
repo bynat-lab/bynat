@@ -7,7 +7,7 @@ no domain algorithm lives here.
 """
 
 import os
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, cast, get_type_hints
 
 import pandas as pd
 
@@ -33,6 +33,11 @@ if TYPE_CHECKING:
     from bynat.profiling.report import ProfileReportDict
 else:
     from bynat.caching._registry import CacheManager
+    # R2 forbids importing the public bynat.profiling.report module here.
+    # Bind the same TypedDict from the already-imported ProfileReport model so
+    # string annotations resolve under get_type_hints(); static checkers use
+    # the TYPE_CHECKING import above and keep the precise type.
+    ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 __all__ = ['BynatAccessor']
 

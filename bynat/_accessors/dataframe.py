@@ -7,7 +7,7 @@ no domain algorithm lives here.
 """
 
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
@@ -19,13 +19,19 @@ from bynat.analytics._insights import (
     build_numerical_aggregation,
     build_time_series,
 )
-from bynat.caching._registry import CacheManager, resolve_cache_manager
+from bynat.caching._registry import resolve_cache_manager
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning._writers import IfExists, JsonOrient, write_json, write_sql
 from bynat.cleaning.enrich import _currency, _geocode, _nlp, _translate
 from bynat.profiling._builders import ProfileReport, build_report
 
 from ._binding import _cached_frame_method, _frame_method
+
+if TYPE_CHECKING:
+    # The registry declares CacheManager as Any; the public module owns the class.
+    from bynat.caching import CacheManager
+else:
+    from bynat.caching._registry import CacheManager
 
 __all__ = ['BynatAccessor']
 
@@ -665,18 +671,19 @@ def _save_to_sql(
 class BynatAccessor:
     """bynat cleaning, enrichment, and export methods for any `pandas.DataFrame`.
 
-    Every transformation returns a new DataFrame and leaves the original
-    untouched by default. The in-place capable transformations accept
-    `inplace` with the same calling convention as the corresponding
-    `BaseData` method (same parameter kind and positional slot);
-    `inplace=True` mutates the wrapped DataFrame in place and returns `None`
-    (or the hierarchical statistics DataFrame for `handle_outliers`,
-    `drop_outliers`, `fill_missing`, and `fill_missing_from` when
-    `get_hierarchical_stats=True`), while `inplace=False` leaves the original
-    untouched. Cached methods (translation,
-    geocoding, currency conversion, and NLP) use one shared `CacheManager` per
-    cache directory: the `BYNAT_CACHE_DIR` environment variable or the default
-    directory, unless `with_cache(...)` selects another one.
+    Notes:
+        Every transformation returns a new DataFrame and leaves the original
+        untouched by default. The in-place capable transformations accept
+        `inplace` with the same calling convention as the corresponding
+        `BaseData` method (same parameter kind and positional slot);
+        `inplace=True` mutates the wrapped DataFrame in place and returns `None`
+        (or the hierarchical statistics DataFrame for `handle_outliers`,
+        `drop_outliers`, `fill_missing`, and `fill_missing_from` when
+        `get_hierarchical_stats=True`), while `inplace=False` leaves the
+        original untouched. Cached methods (translation, geocoding, currency
+        conversion, and NLP) use one shared `CacheManager` per cache directory:
+        the `BYNAT_CACHE_DIR` environment variable or the default directory,
+        unless `with_cache(...)` selects another one.
 
     Example:
     ```
@@ -693,9 +700,11 @@ class BynatAccessor:
     def __init__(self, pandas_obj: pd.DataFrame, cache_manager: CacheManager | None = None) -> None:
         """Bind the accessor to a frame and an optional cache manager.
 
-        pandas constructs the accessor with only the frame; the cache manager
-        is supplied by `with_cache(...)`. A None manager is resolved lazily to
-        the shared manager for the default directory on first cached call.
+        Notes:
+            pandas constructs the accessor with only the frame; the cache
+            manager is supplied by `with_cache(...)`. A None manager is
+            resolved lazily to the shared manager for the default directory on
+            first cached call.
 
         Args:
             pandas_obj (pd.DataFrame): Frame the accessor wraps. It is stored
@@ -708,7 +717,16 @@ class BynatAccessor:
 
     @property
     def cache_manager(self) -> CacheManager:
-        """The `CacheManager` used by cached methods, created on first use."""
+        """The `CacheManager` used by cached methods, created on first use.
+
+        The manager is stored on the accessor, so every cached method bound to
+        this frame shares it. `with_cache(...)` supplies an explicit manager or
+        a cache directory; otherwise the shared manager for the default
+        directory is resolved on first access.
+
+        Returns:
+            CacheManager: The manager for this accessor's cache directory.
+        """
         if self._cache_manager is None:
             self._cache_manager = resolve_cache_manager(None)
 

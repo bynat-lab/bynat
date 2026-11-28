@@ -161,7 +161,7 @@ There are three supported ways to import bynat. None is required; use whichever 
 | --- | --- | --- |
 | Module imports | `import bynat.cleaning as cl`<br>`import bynat.caching as ch` | You prefer a module namespace, such as `cl.BaseData` or `ch.CacheManager`. |
 | Direct imports | `from bynat.cleaning import BaseData` | You want specific objects under their own names. |
-| pandas accessor | `import pandas as pd`<br>`import bynat as by` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
+| pandas accessor | `import pandas as pd`<br>`import bynat` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
 
 The accessor is always called `bynat` (`df.bynat...`), whatever alias you give the module. Importing `bynat` or any of its submodules registers it.
 
@@ -237,6 +237,26 @@ The accessor is an optional extra way to use bynat on ordinary DataFrames. It do
 - `df.bynat.with_cache(...)` returns an accessor that caches in another directory or in an explicit `CacheManager`.
 - `bynat.read_csv` and `bynat.read_json` (also available from `bynat.cleaning.io`) return plain DataFrames that you can use the accessor on right away.
 - `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the wrapped DataFrame, so they do not accept `inplace`.
+
+### Editor autocomplete: what to expect
+
+`df.bynat` always works when you run your code. Your editor (VS Code, Pylance, etc.) is a bit pickier, because it reads your code without running it.
+
+**Autocomplete works when your DataFrame comes from bynat:**
+
+- You load data with `bynat.read_csv()` or `bynat.read_json()`.
+- You type your DataFrame as `bynat.pandas_typing.DataFrame`.
+
+```python
+import bynat
+
+df = bynat.read_csv("data.csv")
+df.bynat.   # methods and signatures show up here
+```
+
+**Easy workaround:** load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+
+Using a DataFrame from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`? Your code still runs fine, but your editor might not show suggestions. See [Limitations](#limitations-and-operational-notes) for why and what to do.
 
 ### The same job in both styles
 
@@ -968,6 +988,15 @@ Read these before you rely on bynat in a pipeline.
 ### Optional integrations
 
 Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A method that needs an absent integration raises a clear `ImportError` when called.
+
+### Editor autocomplete
+
+Editors don't run your code. They only know about `df.bynat` (The Accessor) when they can tell your DataFrame came from bynat.
+
+- Suggestions might not show up when your DataFrame comes from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`. Your code still runs fine. Your editor just can't see the `bynat` accessor on those frames.
+- Why? A package can't change how another package (pandas) is described to editors, so we can't fix this from our side.
+- Easy workaround: load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+- The accessor name is always `bynat`. Writing `import bynat as x` does not create `df.x`.
 
 ### External services
 

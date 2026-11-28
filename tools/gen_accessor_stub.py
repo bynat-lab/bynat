@@ -16,7 +16,11 @@ import typing
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from bynat._accessors.dataframe import BynatAccessor
+from bynat.cleaning._stats import HierarchicalStatsDict
+from bynat.profiling.report import ProfileReport, ProfileReportDict
 
 ROOT = Path(__file__).resolve().parent.parent
 STUB_PATH = ROOT / "bynat" / "_accessors" / "dataframe.pyi"
@@ -27,10 +31,67 @@ HEADER = (
     "regenerate.\n"
 )
 
-# Overloads are deliberately not generated: the union fallback covers the
-# inplace copy/mutate split, and combining it with the keyword-only/variadic
-# `inplace` slots and the conditional statistics return makes overload sets
-# error-prone and hard to keep in sync with the runtime signature.
+# The accessor references this return union through a string annotation so it
+# can import the type from its public owner without crossing the R2 boundary.
+PROFILE_RETURN = 'ProfileReport | ProfileReportDict | pd.DataFrame'
+
+_EMPTY = inspect.Parameter.empty
+_FRAME_UNION = pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None
+
+# (parameter overrides, return annotation) for each literal-flag variant.
+# Overrides replace the runtime annotation/default only in the overload text;
+# the implementation signature remains introspected from the accessor.
+_OVERLOADS: dict[str, list[tuple[dict[str, tuple[Any, Any]], Any]]] = {
+    "profile": [
+        ({"output_type": (None, None)}, ProfileReport),
+        ({"output_type": (type[ProfileReport], _EMPTY)}, ProfileReport),
+        ({"output_type": (type[dict], _EMPTY)}, ProfileReportDict),
+        ({"output_type": (type[pd.DataFrame], _EMPTY)}, pd.DataFrame),
+        ({"output_type": (type | None, None)}, ProfileReport | ProfileReportDict | pd.DataFrame),
+    ],
+    "get_hierarchical_stats": [
+        ({"output_type": (None, None)}, pd.DataFrame),
+        ({"output_type": (type[dict], _EMPTY)}, HierarchicalStatsDict),
+        ({"output_type": (type[pd.DataFrame], _EMPTY)}, pd.DataFrame),
+        ({"output_type": (type | None, None)}, pd.DataFrame | HierarchicalStatsDict),
+    ],
+}
+for _method in ("handle_outliers", "drop_outliers", "fill_missing", "fill_missing_from"):
+    _OVERLOADS[_method] = [
+        (
+            {
+                "inplace": (typing.Literal[False], False),
+                "get_hierarchical_stats": (typing.Literal[False], False),
+            },
+            pd.DataFrame,
+        ),
+        (
+            {
+                "inplace": (typing.Literal[False], False),
+                "get_hierarchical_stats": (typing.Literal[True], _EMPTY),
+            },
+            tuple[pd.DataFrame, pd.DataFrame],
+        ),
+        (
+            {
+                "inplace": (typing.Literal[True], _EMPTY),
+                "get_hierarchical_stats": (typing.Literal[False], False),
+            },
+            None,
+        ),
+        (
+            {
+                "inplace": (typing.Literal[True], _EMPTY),
+                "get_hierarchical_stats": (typing.Literal[True], _EMPTY),
+            },
+            pd.DataFrame,
+        ),
+        ({}, _FRAME_UNION),
+    ]
+
+# Overloads are emitted for methods whose return depends on literal flags. The
+# declarations below are rendered from the runtime signature, so parameter
+# names, kinds, and defaults stay derived from the accessor implementation.
 
 
 class _Imports:
@@ -88,10 +149,14 @@ def _render_default(value: Any) -> str:
     return repr(value)
 
 
-def _render_forward_ref(name: str) -> str:
-    if name != "BynatAccessor":
-        raise ValueError(f"Unsupported forward reference: {name!r}")
-    return name
+def _render_forward_ref(name: str, imports: _Imports) -> str:
+    if name == "BynatAccessor":
+        return name
+    if name == PROFILE_RETURN:
+        imports.name("bynat.profiling.report", "ProfileReport")
+        imports.name("bynat.profiling.report", "ProfileReportDict")
+        return name
+    raise ValueError(f"Unsupported forward reference: {name!r}")
 
 
 def _render_class(annotation: type, imports: _Imports) -> str:
@@ -119,9 +184,9 @@ def _render_annotation(annotation: Any, imports: _Imports) -> str:
         imports.module("pandas", "import pandas as pd")
         return "pd.DataFrame"
     if isinstance(annotation, typing.ForwardRef):
-        return _render_forward_ref(annotation.__forward_arg__)
+        return _render_forward_ref(annotation.__forward_arg__, imports)
     if isinstance(annotation, str):
-        return _render_forward_ref(annotation)
+        return _render_forward_ref(annotation, imports)
 
     origin = typing.get_origin(annotation)
     arguments = typing.get_args(annotation)
@@ -151,7 +216,7 @@ def _render_parameter(parameter: inspect.Parameter, imports: _Imports) -> str:
         prefix = ""
 
     annotation = parameter.annotation
-    if parameter.name == "inplace":
+    if parameter.name == "inplace" and annotation in (bool, inspect.Parameter.empty):
         if parameter.default is not False:
             raise ValueError(f"inplace default must be False, got {parameter.default!r}")
         annotation = bool
@@ -185,10 +250,9 @@ def _render_parameters(signature: inspect.Signature, imports: _Imports) -> str:
 def _render_return(signature: inspect.Signature, imports: _Imports) -> str:
     parameters = signature.parameters
     if "inplace" in parameters:
-        if "get_hierarchical_stats" in parameters:
-            imports.name("typing", "Any")
-            return "Any"
         imports.module("pandas", "import pandas as pd")
+        if "get_hierarchical_stats" in parameters:
+            return "pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None"
         return "pd.DataFrame | None"
     return _render_annotation(signature.return_annotation, imports)
 
@@ -208,6 +272,34 @@ def _render_docstring(doc: str | None, indent: int) -> str:
     return "\n".join(lines)
 
 
+def _render_overloads(
+    name: str, signature: inspect.Signature, imports: _Imports
+) -> list[str]:
+    """Render the literal-flag overloads declared for one accessor method."""
+    specs = _OVERLOADS.get(name)
+    if not specs:
+        return []
+    imports.name("typing", "overload")
+    rendered: list[str] = []
+    for overrides, return_annotation in specs:
+        parameters = [
+            parameter.replace(
+                annotation=overrides[parameter.name][0],
+                default=overrides[parameter.name][1],
+            )
+            if parameter.name in overrides
+            else parameter
+            for parameter in signature.parameters.values()
+        ]
+        variant = signature.replace(parameters=parameters)
+        rendered.append(
+            "    @overload\n"
+            f"    def {name}({_render_parameters(variant, imports)}) -> "
+            f"{_render_annotation(return_annotation, imports)}: ...\n"
+        )
+    return rendered
+
+
 def render_stub(cls: type) -> str:
     """Render the `.pyi` text for `cls` and its public members."""
     imports = _Imports()
@@ -225,10 +317,15 @@ def render_stub(cls: type) -> str:
         parameters = _render_parameters(signature, imports)
         returns = _render_return(signature, imports)
         decorator = "    @property\n" if is_property else ""
+        overloads = "".join(_render_overloads(name, signature, imports))
         rendered_members.append(
-            f"{decorator}    def {name}({parameters}) -> {returns}:\n"
-            f"{_render_docstring(doc, 8)}\n"
-            "        ..."
+            overloads
+            if overloads
+            else (
+                f"{decorator}    def {name}({parameters}) -> {returns}:\n"
+                f"{_render_docstring(doc, 8)}\n"
+                "        ..."
+            )
         )
 
     class_block = (

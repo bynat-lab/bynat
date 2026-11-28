@@ -1,8 +1,8 @@
 """Hierarchical outlier handling, imputation, and statistics helpers."""
 
 import logging
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Callable, Iterable
+from typing import Any, Literal, TypedDict, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -29,13 +29,48 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
+class HierarchicalStatsDict(TypedDict):
+    """Column-oriented dict form of the hierarchical statistics frame."""
+
+    hierarchy_level: list[int]
+    hierarchy_columns: list[tuple[str, ...]]
+    group_key: list[tuple[Any, ...]]
+    target_column: list[str]
+    strategy: list[str]
+    statistic: list[Any]
+
+
+@overload
+def handle_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: Literal[False] = False
+) -> FrameT: ...
+@overload
+def handle_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: Literal[True]
+) -> tuple[FrameT, pd.DataFrame]: ...
+@overload
 def handle_outliers(
     df: FrameT,
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
     get_hierarchical_stats: bool = False
-) -> Any:
+) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
+def handle_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: bool = False
+) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Replace outlier values with missing values using hierarchical IQR rules.
 
     Notes:
@@ -98,17 +133,41 @@ def handle_outliers(
                 result.loc[outliers, target_col] = np.nan
 
     if get_hierarchical_stats:
-        return result, hierarchical_stats
+        return result, cast(pd.DataFrame, hierarchical_stats)
     return result
 
 
+@overload
+def drop_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: Literal[False] = False
+) -> FrameT: ...
+@overload
+def drop_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: Literal[True]
+) -> tuple[FrameT, pd.DataFrame]: ...
+@overload
 def drop_outliers(
     df: FrameT,
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
     get_hierarchical_stats: bool = False
-) -> Any:
+) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
+def drop_outliers(
+    df: FrameT,
+    *target_cols: Any,
+    hierarchy_cols: list,
+    min_samples: int = 5,
+    get_hierarchical_stats: bool = False
+) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Remove rows that contain outlier values based on hierarchical IQR rules.
 
     Notes:
@@ -173,10 +232,31 @@ def drop_outliers(
             result = result.iloc[np.flatnonzero(~drop_mask)]
 
     if get_hierarchical_stats:
-        return result, hierarchical_stats
+        return result, cast(pd.DataFrame, hierarchical_stats)
     return result
 
 
+@overload
+def fill_missing(
+    df: FrameT,
+    *target_cols: Any,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: Literal[False] = False
+) -> FrameT: ...
+@overload
+def fill_missing(
+    df: FrameT,
+    *target_cols: Any,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: Literal[True]
+) -> tuple[FrameT, pd.DataFrame]: ...
+@overload
 def fill_missing(
     df: FrameT,
     *target_cols: Any,
@@ -185,7 +265,16 @@ def fill_missing(
     min_samples: int = 1,
     fallback_global: bool = False,
     get_hierarchical_stats: bool = False
-) -> Any:
+) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
+def fill_missing(
+    df: FrameT,
+    *target_cols: Any,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: bool = False
+) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Impute missing values by progressively relaxing a grouping hierarchy.
 
     Notes:
@@ -262,13 +351,13 @@ def fill_missing(
     if not valid_cols:
         logger.warning("No valid target columns found for imputation.")
         if get_hierarchical_stats:
-            hierarchical_stats = _compute_hierarchical_stats(
+            hierarchical_stats: pd.DataFrame | None = _compute_hierarchical_stats(
                 df,
                 *target_cols,
                 strategy=strategy,
                 hierarchy_cols=hierarchy_cols,
             )
-            return result, hierarchical_stats
+            return result, cast(pd.DataFrame, hierarchical_stats)
         return result
 
     strategy = str(strategy).lower()
@@ -366,10 +455,49 @@ def fill_missing(
                     result[col] = result[col].fillna(global_val)
 
     if get_hierarchical_stats:
-        return result, hierarchical_stats
+        return result, cast(pd.DataFrame, hierarchical_stats)
     return result
 
 
+@overload
+def fill_missing_from(
+    df: FrameT,
+    dataset: Any,
+    *target_cols: Any,
+    match_cols: dict[str, str] | None = None,
+    targets: Any = None,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: Literal[False] = False
+) -> FrameT: ...
+@overload
+def fill_missing_from(
+    df: FrameT,
+    dataset: Any,
+    *target_cols: Any,
+    match_cols: dict[str, str] | None = None,
+    targets: Any = None,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: Literal[True]
+) -> tuple[FrameT, pd.DataFrame]: ...
+@overload
+def fill_missing_from(
+    df: FrameT,
+    dataset: Any,
+    *target_cols: Any,
+    match_cols: dict[str, str] | None = None,
+    targets: Any = None,
+    strategy: str = 'median',
+    hierarchy_cols: list | str | None = None,
+    min_samples: int = 1,
+    fallback_global: bool = False,
+    get_hierarchical_stats: bool = False
+) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
 def fill_missing_from(
     df: FrameT,
     dataset: Any,
@@ -381,7 +509,7 @@ def fill_missing_from(
     min_samples: int = 1,
     fallback_global: bool = False,
     get_hierarchical_stats: bool = False,
-) -> Any:
+) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Impute missing values using statistics calculated from a reference dataset.
 
     Statistics are computed exclusively from `dataset` to avoid statistical
@@ -592,7 +720,7 @@ def fill_missing_from(
                     f"Target column '{col}' must have a numeric dtype for strategy '{strategy}', got {result[col].dtype}."
                 )
 
-    hierarchical_stats = None
+    hierarchical_stats: Any = None
     if get_hierarchical_stats:
         ref_valid_cols = [match_cols.get(c, c) if match_cols else c for c in valid_cols]
         ref_norm_hierarchy = [match_cols.get(c, c) if match_cols else c for c in norm_hierarchy]
@@ -613,7 +741,7 @@ def fill_missing_from(
 
     if result.empty:
         if get_hierarchical_stats:
-            return result, hierarchical_stats
+            return result, cast(pd.DataFrame, hierarchical_stats)
         return result
 
     for col in valid_cols:
@@ -700,16 +828,48 @@ def fill_missing_from(
                     result[col] = result[col].fillna(global_val)
 
     if get_hierarchical_stats:
-        return result, hierarchical_stats
+        return result, cast(pd.DataFrame, hierarchical_stats)
     return result
 
+@overload
+def get_hierarchical_stats(
+    df: pd.DataFrame,
+    *target_cols: Any,
+    strategy: str | Iterable[str] = 'median',
+    hierarchy_cols: list | str | None = None,
+    output_type: None = None
+) -> pd.DataFrame: ...
+@overload
+def get_hierarchical_stats(
+    df: pd.DataFrame,
+    *target_cols: Any,
+    strategy: str | Iterable[str] = 'median',
+    hierarchy_cols: list | str | None = None,
+    output_type: type[dict]
+) -> HierarchicalStatsDict: ...
+@overload
+def get_hierarchical_stats(
+    df: pd.DataFrame,
+    *target_cols: Any,
+    strategy: str | Iterable[str] = 'median',
+    hierarchy_cols: list | str | None = None,
+    output_type: type[pd.DataFrame]
+) -> pd.DataFrame: ...
+@overload
+def get_hierarchical_stats(
+    df: pd.DataFrame,
+    *target_cols: Any,
+    strategy: str | Iterable[str] = 'median',
+    hierarchy_cols: list | str | None = None,
+    output_type: type | None = None
+) -> pd.DataFrame | HierarchicalStatsDict: ...
 def get_hierarchical_stats(
     df: pd.DataFrame,
     *target_cols: Any,
     strategy: str | Iterable[str] = 'median',
     hierarchy_cols: list | str | None = None,
     output_type: Any = None,
-) -> Any:
+) -> pd.DataFrame | HierarchicalStatsDict:
     """Extract statistics for each progressively relaxed hierarchy level.
 
     The full valid hierarchy is aggregated first, then its last grouping
@@ -966,4 +1126,9 @@ def get_hierarchical_stats(
 
 # The hierarchy methods take a `get_hierarchical_stats` flag that shadows the
 # function name inside their bodies.
-_compute_hierarchical_stats = get_hierarchical_stats
+# The hierarchy methods never pass output_type, so their statistics are
+# always frames even though get_hierarchical_stats can also emit a dict.
+_compute_hierarchical_stats = cast(
+    Callable[..., pd.DataFrame],
+    get_hierarchical_stats,
+)

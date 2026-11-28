@@ -8,13 +8,16 @@ support it, and `JsonFile` / `CsvFile` load data directly from disk.
 
 import os
 from collections.abc import Callable, Iterable
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Literal, Self, overload
 
 import numpy as np
 import pandas as pd
 
 from bynat.caching import CacheManager
-from bynat.profiling import profile
+from bynat.profiling import ProfileReport, profile
+
+if TYPE_CHECKING:
+    from bynat.profiling.report import ProfileReportDict
 
 from . import _columns, _stats, _text, io
 from ._internal import is_basedata_type
@@ -1113,6 +1116,43 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
     def handle_outliers(
         self,
         *target_cols,
@@ -1120,7 +1160,15 @@ class BaseData(pd.DataFrame):
         min_samples: int = 5,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Replace outlier values with missing values using hierarchical IQR rules.
 
         Notes:
@@ -1171,6 +1219,43 @@ class BaseData(pd.DataFrame):
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
 
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
     def drop_outliers(
         self,
         *target_cols,
@@ -1178,7 +1263,15 @@ class BaseData(pd.DataFrame):
         min_samples: int = 5,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Remove rows that contain outlier values based on hierarchical IQR rules.
 
         Notes:
@@ -1228,6 +1321,51 @@ class BaseData(pd.DataFrame):
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
 
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
     def fill_missing(
         self,
         *target_cols,
@@ -1237,7 +1375,17 @@ class BaseData(pd.DataFrame):
         fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Impute missing values by progressively relaxing a grouping hierarchy.
 
         Notes:
@@ -1319,6 +1467,76 @@ class BaseData(pd.DataFrame):
 
 
 
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: str = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
     def fill_missing_from(
         self,
         dataset: Any,
@@ -1331,7 +1549,7 @@ class BaseData(pd.DataFrame):
         fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False,
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Impute missing values using statistics calculated from a reference dataset.
 
         Statistics are computed exclusively from `dataset` to avoid statistical
@@ -1451,13 +1669,45 @@ class BaseData(pd.DataFrame):
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: None = None
+    ) -> pd.DataFrame: ...
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type[dict]
+    ) -> _stats.HierarchicalStatsDict: ...
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type[pd.DataFrame]
+    ) -> pd.DataFrame: ...
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type | None = None
+    ) -> _stats.HierarchicalStatsDict | pd.DataFrame: ...
     def get_hierarchical_stats(
         self,
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
         output_type = None,
-    ) -> Any:
+    ) -> _stats.HierarchicalStatsDict | pd.DataFrame:
         """Extract statistics for each progressively relaxed hierarchy level.
 
         The full valid hierarchy is aggregated first, then its last grouping
@@ -1549,11 +1799,41 @@ class BaseData(pd.DataFrame):
         )
 
 
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: None = None
+    ) -> ProfileReport: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[ProfileReport]
+    ) -> ProfileReport: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[dict]
+    ) -> ProfileReportDict: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[pd.DataFrame]
+    ) -> pd.DataFrame: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type | None = None
+    ) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
     def profile(
         self,
         *columns: Any,
         output_type = None,
-    ) -> Any:
+    ) -> 'ProfileReport | ProfileReportDict | pd.DataFrame':
         """Generate a structured data quality profile for a DataFrame.
 
         Computes dataset-wide metrics (row count, column count, total cells, missing

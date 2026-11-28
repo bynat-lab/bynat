@@ -414,9 +414,9 @@
     "semantic_hash": "98f3c10fc143f5343e6e686690adff03"
   },
   ".pre-commit-config.yaml": {
-    "mtime": 1795820005.8736882,
-    "seen": 1795876502.6033542,
-    "ast_hash": "c71a7a3878bde6fc4a517e557b21b902",
+    "mtime": 1795876623.561888,
+    "seen": 1795876986.4269774,
+    "ast_hash": "18cb6c4b9d000a8b90b4b6546c679d26",
     "semantic_hash": ""
   },
   "bynat/_accessors/__init__.py": {
@@ -792,10 +792,10 @@
     "semantic_hash": "440bdac8626b4a65b07e4db63a47b491"
   },
   ".agents/skills/bynat-documentation-conventions/SKILL.md": {
-    "mtime": 1795820005.8736882,
-    "seen": 1795876502.6033542,
-    "ast_hash": "a0f87803ca622c4e992483a5763bf3dc",
-    "semantic_hash": "a0f87803ca622c4e992483a5763bf3dc"
+    "mtime": 1795877721.8214817,
+    "seen": 1795877772.6267588,
+    "ast_hash": "76307d58c0e5b8620e2e25254a1fb70e",
+    "semantic_hash": ""
   },
   ".agents/skills/bynat-documentation-conventions/references/accessor-inplace.md": {
     "mtime": 1795820005.8736882,

@@ -7,7 +7,7 @@ no domain algorithm lives here.
 """
 
 import os
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 
@@ -30,13 +30,18 @@ from ._binding import _cached_frame_method, _frame_method
 if TYPE_CHECKING:
     # The registry declares CacheManager as Any; the public module owns the class.
     from bynat.caching import CacheManager
+    from bynat.profiling.report import ProfileReportDict
 else:
     from bynat.caching._registry import CacheManager
 
 __all__ = ['BynatAccessor']
 
 
-def profile(df: pd.DataFrame, *columns: Any, output_type: Any = None) -> Any:
+def profile(
+    df: pd.DataFrame,
+    *columns: Any,
+    output_type: Any = None,
+) -> 'ProfileReport | ProfileReportDict | pd.DataFrame':
     """Generate a structured data quality profile for a DataFrame.
 
     Computes dataset-wide metrics (row count, column count, total cells, missing
@@ -77,7 +82,7 @@ def profile(df: pd.DataFrame, *columns: Any, output_type: Any = None) -> Any:
               summary DataFrame wrapped in that ``BaseData`` class.
 
     Returns:
-        ProfileReport | dict[str, Any] | pd.DataFrame | BaseData: The generated
+        ProfileReport | ProfileReportDict | pd.DataFrame | BaseData: The generated
         data quality report in the requested ``output_type``.
 
     Raises:
@@ -119,7 +124,7 @@ def profile(df: pd.DataFrame, *columns: Any, output_type: Any = None) -> Any:
     report = build_report(df, columns)
 
     if is_basedata:
-        return output_type(data = report.to_dataframe())
+        return cast(pd.DataFrame, output_type(data = report.to_dataframe()))
     if output_type is dict:
         return report.to_dict()
     if output_type is pd.DataFrame:

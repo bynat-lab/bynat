@@ -9,11 +9,49 @@ serialize to native Python primitives.
 
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Literal, TypedDict, cast, overload
 
 import pandas as pd
 
 __all__ = ["ProfileReport", "DatasetProfile", "ColumnProfile"]
+
+
+class DatasetProfileDict(TypedDict):
+    """Plain-dict form of :class:`DatasetProfile` returned by ``to_dict``."""
+
+    row_count: int
+    column_count: int
+    total_cells: int
+    missing_count: int
+    missing_proportion: float
+    duplicate_rows: int
+    duplicate_proportion: float
+    empty_column_count: int
+    memory_bytes: int
+    dtype_counts: dict[str, int]
+
+
+class ColumnProfileDict(TypedDict):
+    """Plain-dict form of :class:`ColumnProfile` returned by ``to_dict``."""
+
+    name: Any
+    dtype: str
+    inferred_type: str
+    kind: str
+    count: int
+    missing_count: int
+    missing_proportion: float
+    distinct_count: int
+    distinct_proportion: float
+    is_unique: bool
+    stats: dict[str, Any]
+
+
+class ProfileReportDict(TypedDict):
+    """Plain-dict form of :class:`ProfileReport` returned by ``to_dict``."""
+
+    dataset: DatasetProfileDict
+    columns: dict[Any, ColumnProfileDict]
 
 
 @dataclass
@@ -61,14 +99,21 @@ class DatasetProfile(Mapping[str, Any]):
     memory_bytes: int
     dtype_counts: dict[str, int]
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> DatasetProfileDict:
         """Convert the dataset profile into a plain Python dictionary.
 
         Returns:
-            dict[str, Any]: Dictionary containing all :class:`DatasetProfile`
+            DatasetProfileDict: Dictionary containing all :class:`DatasetProfile`
             attributes mapped to native Python types.
         """
-        return asdict(self)
+        return cast(DatasetProfileDict, asdict(self))
+
+    @overload  # type: ignore[override]
+    def __getitem__(self, item: Literal['row_count', 'column_count', 'total_cells', 'missing_count', 'duplicate_rows', 'empty_column_count', 'memory_bytes']) -> int: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['missing_proportion', 'duplicate_proportion']) -> float: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['dtype_counts']) -> dict[str, int]: ...  # noqa: D418
 
     def __getitem__(self, item: str) -> Any:
         """Retrieve a dataset metric by its field name.
@@ -162,14 +207,27 @@ class ColumnProfile(Mapping[str, Any]):
     is_unique: bool
     stats: dict[str, Any]
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> ColumnProfileDict:
         """Convert the column profile into a plain Python dictionary.
 
         Returns:
-            dict[str, Any]: Dictionary containing all :class:`ColumnProfile`
+            ColumnProfileDict: Dictionary containing all :class:`ColumnProfile`
             attributes and nested ``stats`` mapped to native Python types.
         """
-        return asdict(self)
+        return cast(ColumnProfileDict, asdict(self))
+
+    @overload  # type: ignore[override]
+    def __getitem__(self, item: Literal['name']) -> Any: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['dtype', 'inferred_type', 'kind']) -> str: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['count', 'missing_count', 'distinct_count']) -> int: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['missing_proportion', 'distinct_proportion']) -> float: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['is_unique']) -> bool: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: Literal['stats']) -> dict[str, Any]: ...  # noqa: D418
 
     def __getitem__(self, item: str) -> Any:
         """Retrieve a column profile field by its attribute name.
@@ -236,14 +294,15 @@ class ProfileReport(Mapping[str, Any]):
     columns: dict[Any, ColumnProfile]
     column_list: list[ColumnProfile] = field(default_factory=list)
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> ProfileReportDict:
         """Serialize the full profile report to a nested dictionary of Python primitives.
 
         Returns:
-            dict[str, Any]: A dictionary with two top-level keys:
-                - ``'dataset'`` (dict[str, Any]): Output of ``self.dataset.to_dict()``.
-                - ``'columns'`` (dict[Any, dict[str, Any]]): Mapping of column
-                  names to ``col_profile.to_dict()``.
+            ProfileReportDict: A dictionary with two top-level keys:
+                - ``'dataset'`` (:class:`DatasetProfileDict`): Output of
+                  ``self.dataset.to_dict()``.
+                - ``'columns'`` (``dict[Any, ColumnProfileDict]``): Mapping of
+                  column names to ``col_profile.to_dict()``.
         """
         return {
             "dataset": self.dataset.to_dict(),
@@ -282,6 +341,11 @@ class ProfileReport(Mapping[str, Any]):
                 row[f"stat_{stat_k}"] = stat_v
             rows.append(row)
         return pd.DataFrame(rows)
+
+    @overload  # type: ignore[override]
+    def __getitem__(self, key: Literal['dataset']) -> DatasetProfile: ...  # noqa: D418
+    @overload
+    def __getitem__(self, key: Literal['columns']) -> dict[Any, ColumnProfile]: ...  # noqa: D418
 
     def __getitem__(self, key: str) -> Any:
         """Retrieve a top-level report section by key.

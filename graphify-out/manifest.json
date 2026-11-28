@@ -792,10 +792,10 @@
     "semantic_hash": "440bdac8626b4a65b07e4db63a47b491"
   },
   ".agents/skills/bynat-documentation-conventions/SKILL.md": {
-    "mtime": 1795820005.8736882,
-    "seen": 1795876502.6033542,
-    "ast_hash": "a0f87803ca622c4e992483a5763bf3dc",
-    "semantic_hash": "a0f87803ca622c4e992483a5763bf3dc"
+    "mtime": 1795877721.8214817,
+    "seen": 1795877772.6267588,
+    "ast_hash": "76307d58c0e5b8620e2e25254a1fb70e",
+    "semantic_hash": ""
   },
   ".agents/skills/bynat-documentation-conventions/references/accessor-inplace.md": {
     "mtime": 1795820005.8736882,

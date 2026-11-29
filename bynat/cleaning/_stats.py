@@ -7,6 +7,8 @@ from typing import Any, Literal, TypedDict, cast, overload
 import numpy as np
 import pandas as pd
 
+from bynat._internal.suggestions import suggest_closest
+
 from ._internal import (
     HIERARCHICAL_STATS_COLUMNS,
     FrameT,
@@ -19,12 +21,15 @@ from ._internal import (
 )
 
 __all__ = [
+    "FillStrategy",
     "drop_outliers",
     "fill_missing",
     "fill_missing_from",
     "get_hierarchical_stats",
     "handle_outliers",
 ]
+
+FillStrategy = Literal['median', 'mean', 'mode', 'mod']
 
 logger = logging.getLogger(__name__)
 
@@ -240,7 +245,7 @@ def drop_outliers(
 def fill_missing(
     df: FrameT,
     *target_cols: Any,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -250,7 +255,7 @@ def fill_missing(
 def fill_missing(
     df: FrameT,
     *target_cols: Any,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -260,7 +265,7 @@ def fill_missing(
 def fill_missing(
     df: FrameT,
     *target_cols: Any,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -269,7 +274,7 @@ def fill_missing(
 def fill_missing(
     df: FrameT,
     *target_cols: Any,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -360,7 +365,7 @@ def fill_missing(
             return result, cast(pd.DataFrame, hierarchical_stats)
         return result
 
-    strategy = str(strategy).lower()
+    strategy = cast(FillStrategy, str(strategy).lower())
     if strategy not in ['median', 'mean', 'mode', 'mod']:
         raise ValueError(
             f"Invalid strategy '{strategy}'. Use 'median', 'mean', or 'mode'."
@@ -466,7 +471,7 @@ def fill_missing_from(
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
     targets: Any = None,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -479,7 +484,7 @@ def fill_missing_from(
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
     targets: Any = None,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -492,7 +497,7 @@ def fill_missing_from(
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
     targets: Any = None,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -504,7 +509,7 @@ def fill_missing_from(
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
     targets: Any = None,
-    strategy: str = 'median',
+    strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
     fallback_global: bool = False,
@@ -638,13 +643,15 @@ def fill_missing_from(
             if tgt_col not in df.columns:
                 raise ValueError(
                     f"Target column '{tgt_col}' specified in match_cols does not exist in target dataframe."
+                    + suggest_closest(tgt_col, df.columns)
                 )
             if ref_col not in dataset.columns:
                 raise ValueError(
                     f"Reference column '{ref_col}' specified in match_cols does not exist in reference dataset."
+                    + suggest_closest(ref_col, dataset.columns)
                 )
 
-    strategy = str(strategy).lower()
+    strategy = cast(FillStrategy, str(strategy).lower())
     if strategy not in ['median', 'mean', 'mode', 'mod']:
         raise ValueError(
             f"Invalid strategy '{strategy}'. Use 'median', 'mean', or 'mode'."
@@ -692,16 +699,21 @@ def fill_missing_from(
         if ref_col not in dataset.columns:
             raise ValueError(
                 f"Reference column '{ref_col}' for target '{col}' does not exist in reference dataset."
+                + suggest_closest(ref_col, dataset.columns)
             )
 
     norm_hierarchy = normalize_hierarchy(hierarchy_cols)
     for h_col in norm_hierarchy:
         if h_col not in result.columns:
-            raise ValueError(f"Hierarchy column '{h_col}' does not exist in target dataframe.")
+            raise ValueError(
+                f"Hierarchy column '{h_col}' does not exist in target dataframe."
+                + suggest_closest(h_col, result.columns)
+            )
         ref_h_col = match_cols[h_col] if (match_cols and h_col in match_cols) else h_col
         if ref_h_col not in dataset.columns:
             raise ValueError(
                 f"Hierarchy column '{ref_h_col}' (mapped from '{h_col}') does not exist in reference dataset."
+                + suggest_closest(ref_h_col, dataset.columns)
             )
 
     overlapping = sorted(set(valid_cols) & set(norm_hierarchy))

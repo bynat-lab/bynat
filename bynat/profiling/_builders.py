@@ -16,6 +16,8 @@ from typing import Any
 
 import pandas as pd
 
+from bynat._internal.suggestions import suggest_closest
+
 from ._internal import (
     compute_boolean_stats,
     compute_categorical_stats,
@@ -73,7 +75,10 @@ def resolve_columns(df: pd.DataFrame, columns: Sequence[Any]) -> list[Any]:
 
     for col in target_cols:
         if col not in df.columns:
-            raise KeyError(f"Column '{col}' not found in DataFrame.")
+            raise KeyError(
+                f"Column '{col}' not found in DataFrame."
+                + suggest_closest(col, df.columns)
+            )
     return target_cols
 
 

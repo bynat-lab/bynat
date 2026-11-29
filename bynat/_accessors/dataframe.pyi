@@ -349,7 +349,7 @@ class BynatAccessor:
 
 
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: Literal[False] = False) -> pd.DataFrame:
+    def move_column(self, col_to_move: str, col_target: str, position: Literal['before', 'after'] = 'after', inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Move a specific column to a new position relative to a target column.
 
@@ -383,9 +383,9 @@ class BynatAccessor:
         """
         ...
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: Literal[True] = True) -> None: ...
+    def move_column(self, col_to_move: str, col_target: str, position: Literal['before', 'after'] = 'after', inplace: Literal[True] = True) -> None: ...
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: bool = False) -> pd.DataFrame | None: ...
+    def move_column(self, col_to_move: str, col_target: str, position: Literal['before', 'after'] = 'after', inplace: bool = False) -> pd.DataFrame | None: ...
 
 
     @overload
@@ -498,7 +498,7 @@ class BynatAccessor:
     @overload
     def extract_keywords(self, *source_cols: Any, inplace: Literal[False] = False, remove_extracted: bool = False, use_regex: bool = False, **target_cols_and_keywords: Any) -> pd.DataFrame:
         r"""
-        Extract case-insensitive keyword matches into Title Case columns.
+        Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
         Notes:
             - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -613,7 +613,7 @@ class BynatAccessor:
     @overload
     def categorize_by_reference(self, *source_cols: str, inplace: Literal[False] = False, target_col: str, reference: dict, default_category: str = 'Other') -> pd.DataFrame:
         r"""
-        Categorize text into broader groups using a reference lexicon.
+        Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
         This method scans one or more source text columns for specific keywords defined in a
         lexicon dictionary. If a match is found, the dictionary's key (the category)
@@ -777,7 +777,7 @@ class BynatAccessor:
 
 
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
         r"""
         Impute missing values by progressively relaxing a grouping hierarchy.
 
@@ -844,17 +844,17 @@ class BynatAccessor:
         """
         ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: bool = False, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
+    def fill_missing(self, *target_cols: Any, inplace: bool = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
 
 
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
         r"""
         Impute missing values using statistics calculated from a reference dataset.
 
@@ -958,13 +958,13 @@ class BynatAccessor:
         """
         ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: bool = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: str = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: bool = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
 
 
     @overload
@@ -1140,7 +1140,7 @@ class BynatAccessor:
     def profile(self, *columns: Any, output_type: type | None = None) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 
 
-    def get_categorical_distribution(self, x_col: str, top_n: int | None = None, show_others: bool = False, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: str = 'records', **kwargs: Any) -> dict[str, Any]:
+    def get_categorical_distribution(self, x_col: str, top_n: int | None = None, show_others: bool = False, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index'] = 'records', **kwargs: Any) -> dict[str, Any]:
         r"""
         Return distribution counts for a categorical column.
 
@@ -1191,7 +1191,7 @@ class BynatAccessor:
         """
         ...
 
-    def get_numerical_aggregation(self, x_col: str, y_col: str, agg_func: str = 'mean', round_value: int = 2, top_n: int | None = None, show_others: bool = False, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: str = 'records', **kwargs: Any) -> dict[str, Any]:
+    def get_numerical_aggregation(self, x_col: str, y_col: str, agg_func: str = 'mean', round_value: int = 2, top_n: int | None = None, show_others: bool = False, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index'] = 'records', **kwargs: Any) -> dict[str, Any]:
         r"""
         Aggregate a numeric column by category.
 
@@ -1214,8 +1214,7 @@ class BynatAccessor:
         Args:
             x_col (str): Grouping column.
             y_col (str): Numeric column to aggregate.
-            agg_func (str): Aggregation function name (for example: `mean`,
-                `sum`, `median`, `max`). Defaults to `"mean"`.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to `"mean"`.
             round_value (int): Decimal places used when the aggregated value is
                 numeric. Defaults to 2.
             top_n (int | None): Optional cap for highest `y` rows. Defaults to
@@ -1240,7 +1239,7 @@ class BynatAccessor:
         """
         ...
 
-    def get_time_series(self, date_col: str, time_period: str = 'M', num_col: str | None = None, agg_func: str = 'count', filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: str = 'records', **kwargs: Any) -> dict[str, Any]:
+    def get_time_series(self, date_col: str, time_period: str = 'M', num_col: str | None = None, agg_func: str = 'count', filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index'] = 'records', **kwargs: Any) -> dict[str, Any]:
         r"""
         Build a time-series aggregation from a date/datetime column.
 
@@ -1269,7 +1268,7 @@ class BynatAccessor:
             time_period (str): Time bucket granularity. Defaults to `"M"`.
             num_col (str | None): Optional numeric column for non-count
                 aggregation. Defaults to None (count rows).
-            agg_func (str): Aggregation function for `num_col`. Defaults to
+            agg_func (str): Aggregation function for `num_col` (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to
                 `"count"`.
             filters (dict[str, Any] | None): Optional filters applied before aggregation.
                 Defaults to None.
@@ -1303,7 +1302,7 @@ class BynatAccessor:
         Args:
             column (str): Source column used when `agg_func` is not `count`.
                 Also the default card title.
-            agg_func (str): Aggregation function name; `count` uses row count.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`); `count` uses row count.
                 Defaults to `"count"`.
             round_value (int): Decimal places used when the KPI result is a
                 floating-point value. A value of 0 skips rounding. Defaults
@@ -1323,7 +1322,7 @@ class BynatAccessor:
         """
         ...
 
-    def get_bins(self, col: str, bins: int = 10, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: str = 'records', **kwargs: Any) -> dict[str, Any]:
+    def get_bins(self, col: str, bins: int = 10, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index'] = 'records', **kwargs: Any) -> dict[str, Any]:
         r"""
         Create histogram bins for a numeric column.
 
@@ -1361,7 +1360,7 @@ class BynatAccessor:
     @overload
     def impute_by_language(self, reference_col: str, *target_cols: Any, inplace: Literal[False] = False, target_lang: str = 'en') -> pd.DataFrame:
         r"""
-        Impute target values from a reference column and preferred language.
+        Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         Notes:
             - **Dependencies**: This method requires the `langdetect` library.
@@ -1417,7 +1416,7 @@ class BynatAccessor:
     @overload
     def translate_conditional_column(self, partition_col: str, detect_col: str, target_col: str, target_lang: str = 'en', sample_size: int = 10, number_of_samples: int = 3, threshold: float = 0.5, save_every: int = 1000, inplace: Literal[False] = False, random_state: int | np.random.Generator | np.random.RandomState | None = 0, *, provider: Translator | None = None) -> pd.DataFrame:
         r"""
-        Translate a target column when sampled text is in another language.
+        Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method groups data by `partition_col`, samples text from `detect_col` to determine
         if the language matches `target_lang`. If the percentage of matches is below the
@@ -1489,7 +1488,7 @@ class BynatAccessor:
     @overload
     def translate_categorical_column(self, target_col: str, target_lang: str = 'en', save_every: int = 1000, inplace: Literal[False] = False, *, provider: Translator | None = None) -> pd.DataFrame:
         r"""
-        Translate all unique categories in one column automatically.
+        Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method optimizes performance and API usage by translating only unique
         values (categories) and utilizing a caching mechanism to avoid re-translating
@@ -1546,7 +1545,7 @@ class BynatAccessor:
     @overload
     def fill_missing_coordinates(self, *fallback_cols: str, inplace: Literal[False] = False, lat_col: str, long_col: str, save_every: int = 1000, user_agent: str = 'data_cleaning_core_geocoder', retry_not_found: bool = False, provider: Geocoder | None = None) -> pd.DataFrame:
         r"""
-        Fill missing latitude and longitude values by geocoding fallback location text.
+        Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
         Notes:
             The method builds a location query from the supplied fallback
@@ -1604,7 +1603,7 @@ class BynatAccessor:
     @overload
     def convert_to_usd(self, *target_cols: Any, inplace: Literal[False] = False, country_col: str, year_col: str, new_cols: bool = True, round_decimals: int | None = None, provider: RateSource | None = None) -> pd.DataFrame:
         r"""
-        Convert salary-like columns to USD using country and year rates.
+        Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
         Notes:
             Currency codes and exchange rates are cached to reduce repeated
@@ -1659,7 +1658,7 @@ class BynatAccessor:
     @overload
     def extract_entities_nlp(self, *source_cols: Any, inplace: Literal[False] = False, lexicon_source: str | PathLike | dict, spacy_model: str = 'en_core_web_sm', exclude_pos: set | list | tuple | str | None = None, disable: Iterable[str] | str | None = ('parser', 'ner'), save_every: int = 1000, noisy_terms: set | None = None, **target_cols_and_json_keys: Any) -> pd.DataFrame:
         r"""
-        Extract cached lexicon entities from text with spaCy lemmatization.
+        Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
         Notes:
             Terms are loaded from a JSON file or dictionary, grouped by target
@@ -1791,7 +1790,7 @@ class BynatAccessor:
 
     def save_to_sql(self, table_name: str, database_type: str, database_user: str, database_password: str, database_host: str, database_port: str, database_name: str, database_driver: str | None = None, columns_types: dict | None = None, chunk_size: int | None = None, fast_executemany: bool = False, if_exists: Literal['fail', 'replace', 'append'] = 'append', index: bool = False) -> None:
         r"""
-        Save the dataframe to a SQL database table using SQLAlchemy.
+        Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:
             The method supports standard SQLAlchemy URL styles and includes

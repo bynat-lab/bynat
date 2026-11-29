@@ -49,6 +49,15 @@ jobs:
       - name: Type check
         run: python -m mypy
 
+      - name: Install Pyright
+        run: python -m pip install pyright==1.1.414
+
+      - name: Check generated accessor stub is current
+        run: python tools/gen_accessor_stub.py --check
+
+      - name: Type check typing samples with Pyright
+        run: python -m pyright tests/contracts/api/typing_samples/
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:

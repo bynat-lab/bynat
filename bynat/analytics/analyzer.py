@@ -5,6 +5,7 @@ from typing import Any
 import pandas as pd
 
 from ._insights import (
+    AnalyticsOrient,
     build_bins,
     build_categorical_distribution,
     build_kpi_value,
@@ -58,7 +59,7 @@ class Analyzer:
         show_others: bool = False,
         filters: dict[str, Any] | None = None,
         rules: list[dict[str, Any]] | None = None,
-        orient: str = "records",
+        orient: AnalyticsOrient = "records",
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Return distribution counts for a categorical column.
@@ -126,7 +127,7 @@ class Analyzer:
         show_others: bool = False,
         filters: dict[str, Any] | None = None,
         rules: list[dict[str, Any]] | None = None,
-        orient: str = "records",
+        orient: AnalyticsOrient = "records",
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Aggregate a numeric column by category.
@@ -150,8 +151,7 @@ class Analyzer:
         Args:
             x_col (str): Grouping column.
             y_col (str): Numeric column to aggregate.
-            agg_func (str): Aggregation function name (for example: `mean`,
-                `sum`, `median`, `max`). Defaults to `"mean"`.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to `"mean"`.
             round_value (int): Decimal places used when the aggregated value is
                 numeric. Defaults to 2.
             top_n (int | None): Optional cap for highest `y` rows. Defaults to
@@ -193,7 +193,7 @@ class Analyzer:
         agg_func: str = "count",
         filters: dict[str, Any] | None = None,
         rules: list[dict[str, Any]] | None = None,
-        orient: str = "records",
+        orient: AnalyticsOrient = "records",
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Build a time-series aggregation from a date/datetime column.
@@ -223,8 +223,7 @@ class Analyzer:
             time_period (str): Time bucket granularity. Defaults to `"M"`.
             num_col (str | None): Optional numeric column for non-count
                 aggregation. Defaults to None (count rows).
-            agg_func (str): Aggregation function for `num_col`. Defaults to
-                `"count"`.
+            agg_func (str): Aggregation function for `num_col` (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to `"count"`.
             filters (dict[str, Any] | None): Optional filters applied before aggregation.
                 Defaults to None.
             rules (list[dict[str, Any]] | None): Optional computed rules on output rows.
@@ -270,7 +269,7 @@ class Analyzer:
         Args:
             column (str): Source column used when `agg_func` is not `count`.
                 Also the default card title.
-            agg_func (str): Aggregation function name; `count` uses row count.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`); `count` uses row count.
                 Defaults to `"count"`.
             round_value (int): Decimal places used when the KPI result is a
                 floating-point value. A value of 0 skips rounding. Defaults
@@ -300,7 +299,7 @@ class Analyzer:
         bins: int = 10,
         filters: dict[str, Any] | None = None,
         rules: list[dict[str, Any]] | None = None,
-        orient: str = "records",
+        orient: AnalyticsOrient = "records",
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Create histogram bins for a numeric column.

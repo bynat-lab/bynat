@@ -7,7 +7,7 @@ parameter types while the runtime alias remains plain pandas.
 
 from __future__ import annotations
 
-from typing import assert_type
+from typing import Any, assert_type, reveal_type
 
 import pandas as pd
 
@@ -46,3 +46,27 @@ _ = cleaned.shape
 # Negative checks: with warn_unused_ignores each ignore must be required.
 frame.bynat.drop_by_substring(123)  # type: ignore[call-overload]
 frame.bynat.drop_by_substring('unused', bogus=True)  # type: ignore[call-overload]
+
+# --- Fixed-choice literals and inplace on the accessor surface ---
+assert_type(frame.bynat.fill_missing("value", strategy="mean"), pd.DataFrame)
+assert_type(frame.bynat.fill_missing("value", strategy="mod", inplace=True), None)
+assert_type(frame.bynat.move_column("value", "country", position="before"), pd.DataFrame)
+assert_type(
+    frame.bynat.get_categorical_distribution("country", orient="records"), dict[str, Any]
+)
+reveal_type(frame.bynat.fill_missing("value", strategy="median"))
+
+# --- The same contracts on the BaseData surface ---
+from bynat.cleaning import BaseData  # noqa: E402
+
+base = BaseData(frame)
+assert_type(base.fill_missing("value", strategy="mean"), BaseData)
+assert_type(base.fill_missing("value", strategy="mean", inplace=True), None)
+assert_type(base.move_column("value", "country", position="after"), BaseData)
+assert_type(base.drop_by_substring("unused", False), BaseData)
+assert_type(base.drop_by_substring("unused", True), None)
+
+# --- A submodule-level function with the same Literal alias ---
+from bynat.cleaning import _stats  # noqa: E402
+
+assert_type(_stats.fill_missing(frame, "value", strategy="median"), DataFrame)

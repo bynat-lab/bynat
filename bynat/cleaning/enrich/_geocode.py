@@ -27,7 +27,7 @@ def fill_missing_coordinates(
     provider: Geocoder | None = None,
     cache_manager: CacheManager,
 ) -> FrameT:
-    """Fill missing latitude and longitude values by geocoding fallback location text.
+    """Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
     Notes:
         The method builds a location query from the supplied fallback

@@ -83,16 +83,18 @@ python -m pip install -e .
 
 ### Optional integrations
 
-Features that call outside libraries are grouped into optional extras in `pyproject.toml`:
+Core cleaning, profiling, and analytics run on just `numpy` and `pandas`. Anything that calls an outside library lives in an optional extra declared in `pyproject.toml`, and it is imported only when a method actually uses it. If the extra is missing, bynat raises an `ImportError` that names it and prints the exact install command, so the fix is one copy-paste away.
 
-| Extra | Installs | Used for |
+| Extra | Enables | Install |
 | --- | --- | --- |
-| `translation` | `deep-translator`, `langdetect` | Translation and language detection |
-| `geocoding` | `geopy` | Geocoding |
-| `currency` | `Babel`, `pycountry`, `yfinance` | Currency conversion |
-| `categorization` | `pyahocorasick` (imported as `ahocorasick`) | Keyword matching |
-| `nlp` | `spacy` | Entity extraction |
-| `sql` | `SQLAlchemy` | Saving to SQL |
+| `translation` | `impute_by_language`, `translate_conditional_column`, `translate_categorical_column` (`deep-translator`, `langdetect`) | `pip install 'bynat[translation]'` |
+| `geocoding` | `fill_missing_coordinates` when rows need geocoding (`geopy`) | `pip install 'bynat[geocoding]'` |
+| `currency` | `convert_to_usd` (`Babel`, `pycountry`, `yfinance`) | `pip install 'bynat[currency]'` |
+| `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
+| `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
+| `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
+
+Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.
 
 Install an extra when you need it:
 
@@ -559,7 +561,7 @@ dist = analyzer.get_categorical_distribution("region", top_n=2, show_others=True
 Other things to know:
 
 - Both routes support optional `filters` and post-aggregation `rules`.
-- Both need only `pandas` and `numpy`, with no optional extras.
+- Both routes need only `pandas` and `numpy`, with no optional extras.
 - Both stay independent of Power BI and other application-specific integrations.
 
 What happens when something goes wrong:
@@ -987,7 +989,7 @@ Read these before you rely on bynat in a pipeline.
 
 ### Optional integrations
 
-Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A method that needs an absent integration raises a clear `ImportError` when called.
+Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A feature that needs an absent extra raises an `ImportError` with the exact `pip install 'bynat[...]'` command, as listed in [Optional integrations](#optional-integrations).
 
 ### Editor autocomplete
 

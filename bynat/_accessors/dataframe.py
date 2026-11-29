@@ -13,6 +13,7 @@ import pandas as pd
 
 from bynat._internal import is_named_type_from_module
 from bynat.analytics._insights import (
+    AnalyticsOrient,
     build_bins,
     build_categorical_distribution,
     build_kpi_value,
@@ -159,7 +160,7 @@ def _get_categorical_distribution(
     show_others: bool = False,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Return distribution counts for a categorical column.
@@ -239,7 +240,7 @@ def _get_numerical_aggregation(
     show_others: bool = False,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Aggregate a numeric column by category.
@@ -264,8 +265,7 @@ def _get_numerical_aggregation(
         df: The source dataframe. The standalone function never modifies it.
         x_col (str): Grouping column.
         y_col (str): Numeric column to aggregate.
-        agg_func (str): Aggregation function name (for example: `mean`,
-            `sum`, `median`, `max`). Defaults to `"mean"`.
+        agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to `"mean"`.
         round_value (int): Decimal places used when the aggregated value is
             numeric. Defaults to 2.
         top_n (int | None): Optional cap for highest `y` rows. Defaults to
@@ -318,7 +318,7 @@ def _get_time_series(
     agg_func: str = "count",
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Build a time-series aggregation from a date/datetime column.
@@ -349,7 +349,7 @@ def _get_time_series(
         time_period (str): Time bucket granularity. Defaults to `"M"`.
         num_col (str | None): Optional numeric column for non-count
             aggregation. Defaults to None (count rows).
-        agg_func (str): Aggregation function for `num_col`. Defaults to
+        agg_func (str): Aggregation function for `num_col` (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to
             `"count"`.
         filters (dict[str, Any] | None): Optional filters applied before aggregation.
             Defaults to None.
@@ -408,7 +408,7 @@ def _get_kpi_value(
         df: The source dataframe. The standalone function never modifies it.
         column (str): Source column used when `agg_func` is not `count`.
             Also the default card title.
-        agg_func (str): Aggregation function name; `count` uses row count.
+        agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`); `count` uses row count.
             Defaults to `"count"`.
         round_value (int): Decimal places used when the KPI result is a
             floating-point value. A value of 0 skips rounding. Defaults
@@ -449,7 +449,7 @@ def _get_bins(
     bins: int = 10,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Create histogram bins for a numeric column.
@@ -578,7 +578,7 @@ def _save_to_sql(
     if_exists: IfExists = 'append',
     index: bool = False,
 ) -> None:
-    """Save the dataframe to a SQL database table using SQLAlchemy.
+    """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
     Notes:
         The method supports standard SQLAlchemy URL styles and includes
@@ -1087,7 +1087,7 @@ class BynatAccessor:
 
     extract_keywords = _frame_method(
         _text.extract_keywords, inplace = True,
-        doc = """Extract case-insensitive keyword matches into Title Case columns.
+        doc = """Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
         Notes:
             - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -1186,7 +1186,7 @@ class BynatAccessor:
     )
     categorize_by_reference = _frame_method(
         _text.categorize_by_reference, inplace = True,
-        doc = """Categorize text into broader groups using a reference lexicon.
+        doc = """Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
         This method scans one or more source text columns for specific keywords defined in a
         lexicon dictionary. If a match is found, the dictionary's key (the category)
@@ -1714,8 +1714,7 @@ class BynatAccessor:
         Args:
             x_col (str): Grouping column.
             y_col (str): Numeric column to aggregate.
-            agg_func (str): Aggregation function name (for example: `mean`,
-                `sum`, `median`, `max`). Defaults to `"mean"`.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to `"mean"`.
             round_value (int): Decimal places used when the aggregated value is
                 numeric. Defaults to 2.
             top_n (int | None): Optional cap for highest `y` rows. Defaults to
@@ -1767,7 +1766,7 @@ class BynatAccessor:
             time_period (str): Time bucket granularity. Defaults to `"M"`.
             num_col (str | None): Optional numeric column for non-count
                 aggregation. Defaults to None (count rows).
-            agg_func (str): Aggregation function for `num_col`. Defaults to
+            agg_func (str): Aggregation function for `num_col` (common values: `mean`, `sum`, `median`, `min`, `max`, `count`). Defaults to
                 `"count"`.
             filters (dict[str, Any] | None): Optional filters applied before aggregation.
                 Defaults to None.
@@ -1799,7 +1798,7 @@ class BynatAccessor:
         Args:
             column (str): Source column used when `agg_func` is not `count`.
                 Also the default card title.
-            agg_func (str): Aggregation function name; `count` uses row count.
+            agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`); `count` uses row count.
                 Defaults to `"count"`.
             round_value (int): Decimal places used when the KPI result is a
                 floating-point value. A value of 0 skips rounding. Defaults
@@ -1853,7 +1852,7 @@ class BynatAccessor:
 
     impute_by_language = _frame_method(
         _translate.impute_by_language, inplace = True,
-        doc = """Impute target values from a reference column and preferred language.
+        doc = """Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         Notes:
             - **Dependencies**: This method requires the `langdetect` library.
@@ -1901,7 +1900,7 @@ class BynatAccessor:
     )
     translate_conditional_column = _cached_frame_method(
         _translate.translate_conditional_column, inplace = True, inplace_before = "random_state",
-        doc = """Translate a target column when sampled text is in another language.
+        doc = """Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method groups data by `partition_col`, samples text from `detect_col` to determine
         if the language matches `target_lang`. If the percentage of matches is below the
@@ -1965,7 +1964,7 @@ class BynatAccessor:
     )
     translate_categorical_column = _cached_frame_method(
         _translate.translate_categorical_column, inplace = True,
-        doc = """Translate all unique categories in one column automatically.
+        doc = """Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method optimizes performance and API usage by translating only unique
         values (categories) and utilizing a caching mechanism to avoid re-translating
@@ -2014,7 +2013,7 @@ class BynatAccessor:
     )
     fill_missing_coordinates = _cached_frame_method(
         _geocode.fill_missing_coordinates, inplace = True,
-        doc = """Fill missing latitude and longitude values by geocoding fallback location text.
+        doc = """Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
         Notes:
             The method builds a location query from the supplied fallback
@@ -2064,7 +2063,7 @@ class BynatAccessor:
     )
     convert_to_usd = _cached_frame_method(
         _currency.convert_to_usd, inplace = True,
-        doc = """Convert salary-like columns to USD using country and year rates.
+        doc = """Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
         Notes:
             Currency codes and exchange rates are cached to reduce repeated
@@ -2111,7 +2110,7 @@ class BynatAccessor:
     )
     extract_entities_nlp = _cached_frame_method(
         _nlp.extract_entities_nlp, inplace = True,
-        doc = """Extract cached lexicon entities from text with spaCy lemmatization.
+        doc = """Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
         Notes:
             Terms are loaded from a JSON file or dictionary, grouped by target
@@ -2235,7 +2234,7 @@ class BynatAccessor:
     )
     save_to_sql = _frame_method(
         _save_to_sql,
-        doc = """Save the dataframe to a SQL database table using SQLAlchemy.
+        doc = """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:
             The method supports standard SQLAlchemy URL styles and includes

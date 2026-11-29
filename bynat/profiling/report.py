@@ -7,6 +7,7 @@ This module owns the structured report models returned by
 serialize to native Python primitives.
 """
 
+import html
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, TypedDict, cast, overload
@@ -14,6 +15,36 @@ from typing import Any, Literal, TypedDict, cast, overload
 import pandas as pd
 
 __all__ = ["ProfileReport", "DatasetProfile", "ColumnProfile"]
+
+_MAX_REPR_COLUMNS = 50
+_REPR_STYLE = "border-collapse:collapse;font-family:sans-serif"
+
+
+def _escape(value: Any) -> str:
+    """Escape a value for safe inclusion in an HTML cell.
+
+    Returns:
+        str: The HTML-escaped string form of ``value``.
+    """
+    return html.escape(str(value))
+
+
+def _html_table(headers: tuple[str, ...], rows: list[list[Any]]) -> str:
+    """Build a small escaped HTML table with inline styling only.
+
+    Returns:
+        str: An HTML table with escaped headers and cells.
+    """
+    head = "".join(f"<th>{_escape(name)}</th>" for name in headers)
+    body = "".join(
+        "<tr>" + "".join(f"<td>{_escape(value)}</td>" for value in row) + "</tr>"
+        for row in rows
+    )
+    return (
+        f'<table style="{_REPR_STYLE}">'
+        f'<tr>{head}</tr>{body}'
+        "</table>"
+    )
 
 
 class DatasetProfileDict(TypedDict):
@@ -142,6 +173,19 @@ class DatasetProfile(Mapping[str, Any]):
         """
         return iter(asdict(self))
 
+    def _repr_html_(self) -> str:
+        """Return an HTML table of dataset-level profile metrics.
+
+        Returns:
+            str: Escaped HTML table with one row per dataset metric.
+        """
+        names = (
+            "row_count", "column_count", "total_cells", "missing_count",
+            "missing_proportion", "duplicate_rows", "duplicate_proportion",
+            "empty_column_count", "memory_bytes", "dtype_counts",
+        )
+        return _html_table(("Metric", "Value"), [[name, getattr(self, name)] for name in names])
+
     def __len__(self) -> int:
         """Return the number of fields in the dataset profile.
 
@@ -257,6 +301,20 @@ class ColumnProfile(Mapping[str, Any]):
             Iterator[str]: An iterator over the field names.
         """
         return iter(asdict(self))
+
+    def _repr_html_(self) -> str:
+        """Return an HTML table of this column's profile and statistics.
+
+        Returns:
+            str: Escaped HTML table with column fields and ``stat_`` rows.
+        """
+        names = (
+            "name", "dtype", "inferred_type", "kind", "count", "missing_count",
+            "missing_proportion", "distinct_count", "distinct_proportion", "is_unique",
+        )
+        rows = [[name, getattr(self, name)] for name in names]
+        rows.extend([f"stat_{key}", value] for key, value in self.stats.items())
+        return _html_table(("Field", "Value"), rows)
 
     def __len__(self) -> int:
         """Return the number of fields in the column profile.
@@ -387,6 +445,27 @@ class ProfileReport(Mapping[str, Any]):
             int: Always ``2`` (``'dataset'`` and ``'columns'``).
         """
         return 2
+
+    def _repr_html_(self) -> str:
+        """Return an HTML summary of the dataset and its profiled columns.
+
+        At most 50 columns are shown; the remainder is represented by a
+        ``"... N more columns"`` row. All user data is HTML-escaped.
+
+        Returns:
+            str: Escaped HTML for the dataset metrics and the column table.
+        """
+        visible = self.column_list[:_MAX_REPR_COLUMNS]
+        rows = [
+            [col.name, col.dtype, col.kind, col.count, col.missing_count, col.missing_proportion]
+            for col in visible
+        ]
+        remaining = len(self.column_list) - len(visible)
+        if remaining > 0:
+            rows.append([f"... {remaining} more columns", "", "", "", "", ""])
+        return self.dataset._repr_html_() + _html_table(
+            ("Column", "Dtype", "Kind", "Count", "Missing", "Missing %"), rows
+        )
 
     def __repr__(self) -> str:
         """Return a concise human-readable summary string of the profile report.

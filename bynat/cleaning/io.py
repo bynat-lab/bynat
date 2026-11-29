@@ -176,7 +176,7 @@ def save_to_sql(
     if_exists: IfExists = 'append',
     index: bool = False
 ) -> None:
-    """Save the dataframe to a SQL database table using SQLAlchemy.
+    """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
     Notes:
         The method supports standard SQLAlchemy URL styles and includes

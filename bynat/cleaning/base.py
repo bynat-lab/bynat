@@ -24,7 +24,10 @@ else:
     ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 from . import _columns, _stats, _text, io
+from ._columns import ColumnPosition
 from ._internal import is_basedata_type
+from ._stats import FillStrategy
+from ._writers import IfExists, JsonOrient
 from .enrich import _currency, _geocode, _nlp, _translate
 from .enrich.providers import Geocoder, RateSource, Translator
 
@@ -533,12 +536,12 @@ class BaseData(pd.DataFrame):
 
 
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = "after", inplace: Literal[False] = False) -> Self: ...
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: Literal[False] = False) -> Self: ...
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = "after", inplace: Literal[True] = True) -> None: ...
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: Literal[True] = True) -> None: ...
     @overload
-    def move_column(self, col_to_move: str, col_target: str, position: str = "after", inplace: bool = False) -> Self | None: ...
-    def move_column(self, col_to_move: str, col_target: str, position: str = "after", inplace: bool = False) -> Self | None:
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: bool = False) -> Self | None: ...
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: bool = False) -> Self | None:
         """Move a specific column to a new position relative to a target column.
 
         Args:
@@ -649,7 +652,7 @@ class BaseData(pd.DataFrame):
             use_regex: bool = False,
             **target_cols_and_keywords
     ) -> Self | None:
-        """Extract case-insensitive keyword matches into Title Case columns.
+        """Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
         Notes:
             - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -870,7 +873,7 @@ class BaseData(pd.DataFrame):
             target_lang: str = 'en',
             inplace: bool = False
     ) -> Self | None:
-        """Impute target values from a reference column and preferred language.
+        """Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         Notes:
             - **Dependencies**: This method requires the `langdetect` library.
@@ -983,7 +986,7 @@ class BaseData(pd.DataFrame):
         random_state: int | np.random.Generator | np.random.RandomState | None = 0,
         provider: Translator | None = None,
     ) -> Self | None:
-        """Translate a target column when sampled text is in another language.
+        """Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method groups data by `partition_col`, samples text from `detect_col` to determine
         if the language matches `target_lang`. If the percentage of matches is below the
@@ -1101,7 +1104,7 @@ class BaseData(pd.DataFrame):
             inplace: bool = False,
             provider: Translator | None = None,
     ) -> Self | None:
-        """Translate all unique categories in one column automatically.
+        """Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method optimizes performance and API usage by translating only unique
         values (categories) and utilizing a caching mechanism to avoid re-translating
@@ -1260,7 +1263,7 @@ class BaseData(pd.DataFrame):
         inplace: bool = False,
         provider: Geocoder | None = None,
     ) -> Self | None:
-        """Fill missing latitude and longitude values by geocoding fallback location text.
+        """Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
         Notes:
             The method builds a location query from the supplied fallback
@@ -1370,7 +1373,7 @@ class BaseData(pd.DataFrame):
         inplace: bool = False,
         provider: RateSource | None = None,
     ) -> Self | None:
-        """Convert salary-like columns to USD using country and year rates.
+        """Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
         Notes:
             Currency codes and exchange rates are cached to reduce repeated
@@ -1641,7 +1644,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1652,7 +1655,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1663,7 +1666,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1674,7 +1677,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1685,7 +1688,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1695,7 +1698,7 @@ class BaseData(pd.DataFrame):
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1790,7 +1793,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1804,7 +1807,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1818,7 +1821,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1832,7 +1835,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1846,7 +1849,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -1859,7 +1862,7 @@ class BaseData(pd.DataFrame):
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
@@ -2253,7 +2256,7 @@ class BaseData(pd.DataFrame):
         default_category: str = 'Other',
         inplace: bool = False
     ) -> Self | None:
-        """Categorize text into broader groups using a reference lexicon.
+        """Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
         This method scans one or more source text columns for specific keywords defined in a
         lexicon dictionary. If a match is found, the dictionary's key (the category)
@@ -2377,7 +2380,7 @@ class BaseData(pd.DataFrame):
         noisy_terms: set | None = None,
         **target_cols_and_json_keys
     ) -> Self | None:
-        """Extract cached lexicon entities from text with spaCy lemmatization.
+        """Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
         Notes:
             Terms are loaded from a JSON file or dictionary, grouped by target
@@ -2489,7 +2492,7 @@ class BaseData(pd.DataFrame):
     def save_to_json(
             self,
             file_path: str | os.PathLike,
-            orient: str = 'records',
+            orient: JsonOrient = 'records',
             append: bool = False,
             force_ascii: bool = False,
             indent: int = 4
@@ -2548,10 +2551,10 @@ class BaseData(pd.DataFrame):
             columns_types: dict | None = None,
             chunk_size: int | None = None,
             fast_executemany: bool = False,
-            if_exists: str = 'append',
+            if_exists: IfExists = 'append',
             index: bool = False
     ) -> None:
-        """Save the dataframe to a SQL database table using SQLAlchemy.
+        """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:
             The method supports standard SQLAlchemy URL styles and includes

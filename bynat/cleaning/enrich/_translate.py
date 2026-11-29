@@ -98,7 +98,7 @@ def impute_by_language(
     *target_cols: Any,
     target_lang: str = 'en'
 ) -> FrameT:
-    """Impute target values from a reference column and preferred language.
+    """Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
     Notes:
         - **Dependencies**: This method requires the `langdetect` library.
@@ -218,7 +218,7 @@ def translate_conditional_column(
     provider: Translator | None = None,
     cache_manager: CacheManager,
 ) -> FrameT:
-    """Translate a target column when sampled text is in another language.
+    """Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
     This method groups data by `partition_col`, samples text from `detect_col` to determine
     if the language matches `target_lang`. If the percentage of matches is below the
@@ -375,7 +375,7 @@ def translate_categorical_column(
     provider: Translator | None = None,
     cache_manager: CacheManager,
 ) -> FrameT:
-    """Translate all unique categories in one column automatically.
+    """Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
     This method optimizes performance and API usage by translating only unique
     values (categories) and utilizing a caching mechanism to avoid re-translating

@@ -22,10 +22,27 @@ def test_dependency_edges_stay_within_permitted_boundaries():
         and target not in PERMITTED_CROSS_PACKAGE[_owner(source)]
     ]
     assert violations == []
-    assert PERMITTED_CROSS_PACKAGE["analytics"] == frozenset() and all(
+    assert PERMITTED_CROSS_PACKAGE["analytics"] == frozenset({"bynat._internal.suggestions"})
+    assert all(
         ("bynat._accessors.dataframe", f"bynat.cleaning.enrich.{name}") in edges
         for name in ("_currency", "_geocode", "_nlp", "_translate")
     )
+
+
+def test_analytics_still_rejects_any_second_internal_import():
+    source, target = "bynat.analytics.analyzer", "bynat._internal.keys"
+    violations = [
+        f"{source} -> {target}"
+        for source, target in [(source, target)]
+        if _owner(source) != _owner(target)
+        and target not in PERMITTED_CROSS_PACKAGE[_owner(source)]
+    ]
+    assert violations == ["bynat.analytics.analyzer -> bynat._internal.keys"]
+    assert (source, target, "dedupe_key") not in {
+        (importing, imported, symbol)
+        for (importing, imported), symbols in PRIVATE_IMPORT_EXCEPTIONS.items()
+        for symbol in symbols
+    }
 
 
 def test_private_module_imports_match_documented_allowances_exactly():

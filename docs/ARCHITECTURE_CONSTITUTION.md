@@ -27,7 +27,7 @@
 
 ## 1. Normative rules
 
-Rules are grouped by topic and numbered `ARCH-001` … `ARCH-104`. Each ID is unique and stable: amendments add,
+Rules are grouped by topic and numbered `ARCH-001` … `ARCH-106`. Each ID is unique and stable: amendments add,
 repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure).
 
 ### 1.1 Authority, scope, and evidence
@@ -71,8 +71,8 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 
 | ID | Rule |
 |---|---|
-| ARCH-022 | Package dependency direction is: root → public packages, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; caching → no functional package; library `_internal` → no functional package. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
-| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
+| ARCH-022 | Package dependency direction is: root → public packages, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; caching → no functional package; library `_internal` → no functional package. The only analytics exception is the single named edge `analytics._insights` → `bynat._internal.suggestions` for `suggest_closest`; no other analytics-to-`bynat` import is permitted. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
+| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package except the single named `analytics._insights` → `bynat._internal.suggestions` edge for `suggest_closest`; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
 | ARCH-024 | Cross-package private imports are limited to the exact, enumerated edges in the current dependency inventory (§2.5). Public API modules may import private implementation modules only to delegate their supported contract; accessor-to-cleaning and functional-to-cache/private-helper edges must remain explicit and symbol-limited. No undocumented private edge is permitted. |
 
 | # | Importing module | Imported module | Symbol(s) | Ownership rationale |
@@ -113,10 +113,12 @@ and `_internal/` responsibilities; they do not authorize further separation or r
 
 | ID | Rule |
 |---|---|
-| ARCH-034 | Optional dependencies are imported lazily and function-locally through `import_optional`, which raises a feature-specific `ImportError` naming the distribution. Argument and configuration validation precedes the dependency import where the code checks first. |
+| ARCH-034 | Optional dependencies are imported lazily and function-locally through `import_optional`, which raises a feature-specific `ImportError` naming the distribution and the exact `pip install 'bynat[extra]'` command derived from `[project.optional-dependencies]`. Argument and configuration validation precedes the dependency import where the code checks first. |
 | ARCH-035 | External services sit behind `provider=` protocols in `cleaning/enrich/providers.py`. No plugin discovery, entry-point registry, dependency-injection container, or generic integration framework is introduced. |
 | ARCH-036 | `save_to_sql` remains defined in `cleaning/io.py` at its supported import path. URL construction is extracted to `cleaning/_internal/sql.py` as `build_engine_url`; `save_to_sql` retains validation, the lazy SQLAlchemy import, DataFrame preparation, engine use, and disposal. This is the implemented responsibility split; do not move or rename either function based on earlier proposals. |
 | ARCH-037 | Optional extras are declared in `pyproject.toml` (`translation`, `geocoding`, `currency`, `categorization`, `nlp`, `sql`). `extract_keywords` may silently fall back to the regex path when `pyahocorasick` is absent; `categorize_by_reference` hard-requires it. |
+| ARCH-105 | Fixed-choice string parameters use a named `Literal` alias defined once in their owning private core module and listed in that module's `__all__`: `JsonOrient`/`IfExists` (`cleaning/_writers.py`), `FillStrategy` (`cleaning/_stats.py`), `ColumnPosition` (`cleaning/_columns.py`), `AnalyticsOrient` (`analytics/_insights.py`). They are not added to any package `__all__`. Open-ended pandas-defined strings such as `agg_func` stay `str` with common values documented, because the runtime accepts any pandas `.agg()` name. |
+| ARCH-106 | The three report models in `profiling/report.py` (`ProfileReport`, `DatasetProfile`, `ColumnProfile`) provide `_repr_html_` for Jupyter. Output uses `html.escape` for every user-supplied name and value, inline CSS only, no JavaScript, and truncates the column table at 50 columns with a ``... N more columns`` row. Analytics returns plain dict payloads and has no report model to match. |
 
 ### 1.7 CacheManager boundaries and lifecycle
 
@@ -384,15 +386,18 @@ Observed in the current checkout and enforced as the exact private-import invent
 | 3 | `bynat/_accessors/dataframe.py` | `from bynat.cleaning._internal import is_basedata_type` |
 | 4 | `bynat/cleaning/io.py` | `from bynat._internal import dedupe_key as _dedupe_key` |
 | 5 | `bynat/profiling/_internal/computations.py` | `from bynat._internal import dedupe_key` |
-| 6 | `bynat/_accessors/dataframe.py` | Imports canonical cleaning feature modules `_columns`, `_stats`, `_text`, `io`, and `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` for direct delegation. |
+| 6 | `bynat/_accessors/dataframe.py` | Imports canonical cleaning feature modules `_columns`, `_stats`, `_text`, `io`, and `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` for direct delegation, plus `AnalyticsOrient` from `analytics/_insights.py`. |
+| 7 | `bynat/cleaning/_columns.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 8 | `bynat/cleaning/_stats.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 9 | `bynat/profiling/_builders.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 10 | `bynat/analytics/_insights.py` | `from bynat._internal.suggestions import suggest_closest` — the only permitted analytics-to-`bynat` edge, by module and symbol. |
 
-The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and
-`is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names.
+The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and `is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names. `suggest_closest` is the only helper in `_internal/suggestions.py` and is never re-exported by `bynat._internal.__all__`.
 
 The root package's own registration import, `bynat/__init__.py → bynat._accessors`, is separately required by ARCH-006 ("Importing `bynat` registers `df.bynat` through a private
 `_accessors` import") and is a root-to-registration-package import, not a functional-package cross-package
 private-module import. The dependency-graph test observes it separately as a mandatory root edge; the count of
-ARCH-024 exceptions remains exactly five.
+ARCH-024 private-import exceptions is now nine: the original five plus the four named `suggest_closest` consumers.
 
 ### 2.6 Compatibility surfaces
 
@@ -515,7 +520,7 @@ Requires `country_col`/`year_col` (else warning + copy) and valid target columns
 Core: `df` must be a `pd.DataFrame` (else TypeError); a single collection argument may be list/tuple/set; a missing named column raises KeyError. Dispatch: None/`ProfileReport` → report; dict → `report.to_dict()`; `pd.DataFrame` → `report.to_dataframe()`; anything else → TypeError. `BaseData.profile` and the module-level accessor `profile` pre-check `is_basedata_type(output_type)` and construct `output_type(data=summary_frame)`. The core computes dataset metrics (row/column/total cells, missing count/proportion, duplicate rows `keep='first'`, empty columns, deep memory, dtype counts) and per-column kind statistics (numeric, categorical, boolean, datetime, other; unavailable stats are None), using `_internal.dedupe_key` for unhashable values. `ProfileReport.columns` keeps the last occurrence of a duplicate column name while `column_list` preserves every position. Never mutates input, index, or column names; read-only.
 
 **F20 — Optional-dependency failure behavior (cross-cutting).**
-`import_optional(module_name, distribution, feature)` wraps `ImportError` as `ImportError('<feature> requires the optional '<distribution>' dependency.')`, chaining the original; it currently catches any ImportError raised during module import, masking real defects inside an installed optional package (recorded follow-up). Hard-required at call: `categorize_by_reference` → pyahocorasick; `extract_entities_nlp` → spacy/spacy.matcher; `impute_by_language`/`translate_conditional_column` → langdetect; `fill_missing_coordinates` → geopy when no provider; `convert_to_usd` → pycountry/Babel and yfinance when no provider; `save_to_sql` → SQLAlchemy after argument validation. Soft/optional: `extract_keywords` → pyahocorasick with silent regex fallback. Providers import `deep_translator`/`geopy.geocoders`/`geopy.extra.rate_limiter`/`yfinance` in their constructors. `cached_map` calls `on_fetch_start(total)` only when uncached work exists, and exceptions from it propagate. Cached methods call `get_column_cache` (which may initialize SQLite) before constructing the provider/model. `provider=` injection bypasses default imports. Failures occur before any result is produced; no partial frame is returned.
+`import_optional(module_name, distribution, feature)` wraps `ImportError` as `ImportError('<feature> requires the optional '<distribution>' dependency. Install it with: pip install 'bynat[<extra>]'')`, chains the original, and derives `<extra>` from `[project.optional-dependencies]`; it currently catches any ImportError raised during module import, masking real defects inside an installed optional package (recorded follow-up). Hard-required at call: `categorize_by_reference` → pyahocorasick; `extract_entities_nlp` → spacy/spacy.matcher; `impute_by_language`/`translate_conditional_column` → langdetect; `fill_missing_coordinates` → geopy when no provider; `convert_to_usd` → pycountry/Babel and yfinance when no provider; `save_to_sql` → SQLAlchemy after argument validation. Soft/optional: `extract_keywords` → pyahocorasick with silent regex fallback. Providers import `deep_translator`/`geopy.geocoders`/`geopy.extra.rate_limiter`/`yfinance` in their constructors. `cached_map` calls `on_fetch_start(total)` only when uncached work exists, and exceptions from it propagate. Cached methods call `get_column_cache` (which may initialize SQLite) before constructing the provider/model. `provider=` injection bypasses default imports. Failures occur before any result is produced; no partial frame is returned.
 
 ### 2.10 Module responsibility inventory (Current)
 

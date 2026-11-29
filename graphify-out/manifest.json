@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/accessor_typing_sample.py": {
-    "mtime": 1795828973.9375527,
-    "seen": 1795876502.6033542,
-    "ast_hash": "aa0a9dc7f630c6bcd1df9daf3201e2e3",
+    "mtime": 1795914408.455198,
+    "seen": 1795914888.1221886,
+    "ast_hash": "d597d26331e58d5681b8c82b9b335882",
     "semantic_hash": ""
   },
   "tests/contracts/architecture/__init__.py": {

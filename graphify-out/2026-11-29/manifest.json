@@ -42,9 +42,9 @@
     "semantic_hash": "82a20a7b76f4efb16ae203b3420eb1a0"
   },
   "bynat/cleaning/base.py": {
-    "mtime": 1795904671.744965,
-    "seen": 1795905546.1118512,
-    "ast_hash": "73602d28e13e8aa9b724bbb2d427914a",
+    "mtime": 1795910049.054053,
+    "seen": 1795913547.5068989,
+    "ast_hash": "8dd182ee6e3a53e9aa95d452462c5b66",
     "semantic_hash": ""
   },
   "bynat/cleaning/enrich/__init__.py": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "docs/TESTING_STANDARDS.md": {
-    "mtime": 1795908694.8781576,
-    "seen": 1795909128.1681051,
-    "ast_hash": "b59d0b7aa33a669176347ba9fb55120d",
+    "mtime": 1795910486.5094254,
+    "seen": 1795913547.5068989,
+    "ast_hash": "731e305e4774eb764a17c30456ff4434",
     "semantic_hash": ""
   },
   "tests/shared/__init__.py": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": "6b4d1f9d2b3287b2354fa7ca6e6f035e"
   },
   "docs/ARCHITECTURE_CONSTITUTION.md": {
-    "mtime": 1795908790.6990418,
-    "seen": 1795909128.1681051,
-    "ast_hash": "ed4600623e9e2b851ee59a5a9b66b965",
+    "mtime": 1795910470.9023764,
+    "seen": 1795913547.5068989,
+    "ast_hash": "e0fe16ae6c00ef14ef29393e2bd4d1e9",
     "semantic_hash": ""
   },
   "bynat/pandas_typing.py": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/accessor_typing_sample.py": {
-    "mtime": 1795828973.9375527,
-    "seen": 1795876502.6033542,
-    "ast_hash": "aa0a9dc7f630c6bcd1df9daf3201e2e3",
+    "mtime": 1795914408.455198,
+    "seen": 1795914888.1221886,
+    "ast_hash": "d597d26331e58d5681b8c82b9b335882",
     "semantic_hash": ""
   },
   "tests/contracts/architecture/__init__.py": {
@@ -2004,9 +2004,9 @@
     "semantic_hash": ""
   },
   "tools/gen_accessor_stub.py": {
-    "mtime": 1795904750.4296575,
-    "seen": 1795905546.1118512,
-    "ast_hash": "97c49c8975fcacfd115a8ca24680132f",
+    "mtime": 1795910067.105713,
+    "seen": 1795913547.5068989,
+    "ast_hash": "5ca3bd7db945fcdeff1918b0a1bb1731",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_typing_shapes.py": {
@@ -2025,6 +2025,12 @@
     "mtime": 1795908567.0304823,
     "seen": 1795909128.1681051,
     "ast_hash": "f127fe7c8998ea40099f9b70babf0e67",
+    "semantic_hash": ""
+  },
+  "tests/contracts/api/test_public_docstring_contract.py": {
+    "mtime": 1795909900.8426962,
+    "seen": 1795913547.5068989,
+    "ast_hash": "249e8de2be40bd3193a298d89c78d5dc",
     "semantic_hash": ""
   }
 }

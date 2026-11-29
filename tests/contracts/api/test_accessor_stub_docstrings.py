@@ -103,6 +103,33 @@ def test_every_overloaded_accessor_method_has_one_documented_overload() -> None:
             )
 
 
+def test_every_overloaded_accessor_method_passes_pilot_checks() -> None:
+    failures = []
+    groups: dict[str, list[ast.FunctionDef]] = {}
+    for node in _stub_class().body:
+        if isinstance(node, ast.FunctionDef):
+            groups.setdefault(node.name, []).append(node)
+    for name, nodes in groups.items():
+        overloads = [node for node in nodes if _is_overload(node)]
+        if not overloads:
+            continue
+        if any(not _is_overload(node) for node in nodes):
+            failures.append(f'{name}: implementation signature present in stub')
+        first_doc = ast.get_docstring(overloads[0])
+        if not first_doc or not first_doc.strip():
+            failures.append(f'{name}: first overload has no docstring')
+        for node in overloads[1:]:
+            if ast.get_docstring(node):
+                failures.append(f'{name}: non-first overload at line {node.lineno} has a docstring')
+        seen: dict[tuple, int] = {}
+        for node in overloads:
+            key = (ast.unparse(node.returns) if node.returns else 'None', _shape(node))
+            if key in seen:
+                failures.append(f'{name}: mergeable overloads at lines {seen[key]} and {node.lineno}')
+            seen[key] = node.lineno
+    assert not failures, '; '.join(failures)
+
+
 def test_non_overloaded_accessor_methods_keep_docstrings() -> None:
     missing = []
     for node in _stub_class().body:

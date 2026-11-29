@@ -108,12 +108,14 @@ class DatasetProfile(Mapping[str, Any]):
         """
         return cast(DatasetProfileDict, asdict(self))
 
-    @overload  # type: ignore[override]
+    @overload
     def __getitem__(self, item: Literal['row_count', 'column_count', 'total_cells', 'missing_count', 'duplicate_rows', 'empty_column_count', 'memory_bytes']) -> int: ...  # noqa: D418
     @overload
     def __getitem__(self, item: Literal['missing_proportion', 'duplicate_proportion']) -> float: ...  # noqa: D418
     @overload
     def __getitem__(self, item: Literal['dtype_counts']) -> dict[str, int]: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: str) -> int | float | dict[str, int]: ...
 
     def __getitem__(self, item: str) -> Any:
         """Retrieve a dataset metric by its field name.
@@ -216,7 +218,7 @@ class ColumnProfile(Mapping[str, Any]):
         """
         return cast(ColumnProfileDict, asdict(self))
 
-    @overload  # type: ignore[override]
+    @overload
     def __getitem__(self, item: Literal['name']) -> Any: ...  # noqa: D418
     @overload
     def __getitem__(self, item: Literal['dtype', 'inferred_type', 'kind']) -> str: ...  # noqa: D418
@@ -228,6 +230,8 @@ class ColumnProfile(Mapping[str, Any]):
     def __getitem__(self, item: Literal['is_unique']) -> bool: ...  # noqa: D418
     @overload
     def __getitem__(self, item: Literal['stats']) -> dict[str, Any]: ...  # noqa: D418
+    @overload
+    def __getitem__(self, item: str) -> Any: ...
 
     def __getitem__(self, item: str) -> Any:
         """Retrieve a column profile field by its attribute name.
@@ -342,10 +346,12 @@ class ProfileReport(Mapping[str, Any]):
             rows.append(row)
         return pd.DataFrame(rows)
 
-    @overload  # type: ignore[override]
+    @overload
     def __getitem__(self, key: Literal['dataset']) -> DatasetProfile: ...  # noqa: D418
     @overload
     def __getitem__(self, key: Literal['columns']) -> dict[Any, ColumnProfile]: ...  # noqa: D418
+    @overload
+    def __getitem__(self, key: str) -> DatasetProfile | dict[Any, ColumnProfile]: ...
 
     def __getitem__(self, key: str) -> Any:
         """Retrieve a top-level report section by key.

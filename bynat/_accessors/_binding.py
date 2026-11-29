@@ -273,3 +273,59 @@ def _cached_frame_method(
     if doc is not None:
         method.__doc__ = doc
     return method
+
+
+def _reject_inplace(method_name: str, kwargs: dict[str, Any]) -> None:
+    """Reject the reserved `inplace` keyword on non-mutating analytics methods.
+
+    Args:
+        method_name (str): Accessor method name used in the error message.
+        kwargs (dict[str, Any]): Caller keyword arguments to inspect.
+
+    Raises:
+        TypeError: If `kwargs` contains `inplace`, so it can never leak into
+            an analyzer response as metadata.
+    """
+    if "inplace" in kwargs:
+        raise TypeError(f"{method_name}() got an unexpected keyword argument 'inplace'")
+
+def _analytics_frame_method(
+    func: Callable, *, name: str, frame_type: type, doc: str | None = None
+) -> Callable:
+    """Bind a non-mutating analytics core function to the accessor surface.
+
+    The wrapper rejects `inplace`, validates the receiver, copies it once, and
+    delegates; the core function owns all analytics behavior.
+
+    Args:
+        func (Callable): Analytics build function whose first parameter is the
+            frame.
+        name (str): Accessor method name used in the ``inplace`` error.
+        frame_type (type): Frame class used for receiver validation.
+        doc (str | None): Explicit accessor docstring.
+
+    Returns:
+        Callable: The accessor method with the accessor-facing signature.
+    """
+    signature = _method_signature(func)
+
+    @functools.wraps(func)
+    def method(self: "BynatAccessor", *args: Any, **kwargs: Any) -> Any:
+        """Run a read-only analytics computation on a defensive frame copy.
+
+        Returns:
+            Any: The core function's response.
+
+        Raises:
+            TypeError: If ``inplace`` is passed or the receiver is not a
+                DataFrame.
+        """
+        _reject_inplace(name, kwargs)
+        if not isinstance(self._obj, frame_type):
+            raise TypeError("dataframe must be a pandas DataFrame.")
+        return func(self._obj.copy(), *args, **kwargs)
+
+    method.__signature__ = signature  # type: ignore[attr-defined]
+    if doc is not None:
+        method.__doc__ = doc
+    return method

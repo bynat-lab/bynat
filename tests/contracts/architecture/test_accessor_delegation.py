@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from bynat._accessors import BynatAccessor
+from bynat._accessors._export_glue import _save_to_json, _save_to_sql
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp
 
@@ -60,36 +61,31 @@ BUILD_NAMES = {
 @pytest.mark.parametrize(("method_name", "args", "kwargs"), DELEGATION_CASES)
 @pytest.mark.integration
 def test_accessor_analytics_delegates_to_shared_core_and_forwards_arguments(
-    frame, method_name, args, kwargs, monkeypatch
+    frame, method_name, args, kwargs
 ):
-    dataframe_module = importlib.import_module("bynat._accessors.dataframe")
     insights = importlib.import_module("bynat.analytics._insights")
     build_name = BUILD_NAMES[method_name]
     original = getattr(insights, build_name)
-    calls = []
+    member = getattr(BynatAccessor, method_name)
 
-    def spy(dataframe, *call_args, **call_kwargs):
-        calls.append((dataframe, call_args, dict(call_kwargs)))
-        return original(dataframe, *call_args, **call_kwargs)
-
-    monkeypatch.setattr(dataframe_module, build_name, spy)
-
-    actual = getattr(frame.bynat, method_name)(*args, **kwargs)
+    assert member.__wrapped__ is original
+    before = frame.copy(deep = True)
+    actual = getattr(frame.copy().bynat, method_name)(*args, **kwargs)
     expected = original(frame.copy(), *args, **kwargs)
 
-    assert len(calls) == 1
-    receiver, forwarded_args, forwarded_kwargs = calls[0]
-    assert isinstance(receiver, pd.DataFrame) and receiver.equals(frame) and receiver is not frame
-    assert forwarded_args == args
-    assert forwarded_kwargs == kwargs
     assert actual == expected
+    assert frame.equals(before)
+
+
+@pytest.mark.unit
+def test_analytics_accessor_rejects_inplace(frame):
+    with pytest.raises(TypeError, match="got an unexpected keyword argument 'inplace'"):
+        frame.bynat.get_bins("revenue", inplace=True)
 
 
 @pytest.mark.unit
 def test_accessor_methods_delegate_to_functional_module_apis():
     from bynat.cleaning.enrich import _translate
-
-    dataframe_module = importlib.import_module("bynat._accessors.dataframe")
 
     expected = {
         "drop_by_substring": _columns.drop_by_substring,
@@ -115,8 +111,8 @@ def test_accessor_methods_delegate_to_functional_module_apis():
         "fill_missing_coordinates": _geocode.fill_missing_coordinates,
         "convert_to_usd": _currency.convert_to_usd,
         "extract_entities_nlp": _nlp.extract_entities_nlp,
-        "save_to_json": dataframe_module._save_to_json,
-        "save_to_sql": dataframe_module._save_to_sql,
+        "save_to_json": _save_to_json,
+        "save_to_sql": _save_to_sql,
     }
 
     for name, implementation in expected.items():
@@ -125,10 +121,10 @@ def test_accessor_methods_delegate_to_functional_module_apis():
 
 @pytest.mark.unit
 def test_accessor_profile_owns_its_interface_and_calls_the_shared_core():
-    dataframe_module = importlib.import_module("bynat._accessors.dataframe")
+    dispatch = importlib.import_module("bynat._accessors._profile_dispatch")
     builders = importlib.import_module("bynat.profiling._builders")
 
-    assert BynatAccessor.profile.__wrapped__ is dataframe_module.profile
-    assert dataframe_module.build_report is builders.build_report
-    assert not hasattr(dataframe_module, "_profiling_profile")
-    assert not hasattr(dataframe_module, "is_basedata_type")
+    assert BynatAccessor.profile.__wrapped__ is dispatch.profile
+    assert dispatch.build_report is builders.build_report
+    assert not hasattr(dispatch, "_profiling_profile")
+    assert not hasattr(dispatch, "is_basedata_type")

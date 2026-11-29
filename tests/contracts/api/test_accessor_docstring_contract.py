@@ -13,6 +13,11 @@ pytestmark = pytest.mark.integration
 
 SECTION_HEADINGS = {'Returns:', 'Raises:', 'Notes:', 'Example:', 'Examples:', 'Attributes:'}
 
+ANALYTICS_METHODS = frozenset({
+    'get_categorical_distribution', 'get_numerical_aggregation', 'get_time_series',
+    'get_kpi_value', 'get_bins',
+})
+
 
 def _args_entries(doc: str) -> dict[str, str]:
     lines = inspect.cleandoc(doc).splitlines()
@@ -83,6 +88,8 @@ def test_accessor_and_shared_docstrings_keep_shared_descriptions() -> None:
     failures = []
     shared_only = {'df', 'cache_manager', 'inplace'}
     for name, member in _wrapped_methods():
+        if name in ANALYTICS_METHODS:
+            continue  # accessor-owned docs are checked by the next test
         accessor_doc = inspect.getdoc(member) or ''
         shared_doc = inspect.getdoc(member.__wrapped__) or ''
         if accessor_doc.splitlines()[0] != shared_doc.splitlines()[0]:
@@ -93,3 +100,11 @@ def test_accessor_and_shared_docstrings_keep_shared_descriptions() -> None:
             if accessor_args[parameter] != shared_args[parameter]:
                 failures.append(f'{name}: description of {parameter} drifted')
     assert not failures, '; '.join(failures)
+
+def test_analytics_accessor_docstrings_are_accessor_owned() -> None:
+    """The five analytics methods document ``df.bynat``, not the core function."""
+    for name in ANALYTICS_METHODS:
+        accessor_doc = inspect.getdoc(getattr(BynatAccessor, name)) or ''
+        assert accessor_doc.strip(), name
+        assert list(_args_entries(accessor_doc)), name
+        assert 'inplace' not in _args_entries(accessor_doc), name

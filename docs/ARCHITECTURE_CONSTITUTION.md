@@ -64,7 +64,7 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 | ARCH-017 | `bynat.profiling` owns non-mutating data-quality profiling and report models. It must not import `cleaning`, `analytics`, `caching`, or `_accessors`. |
 | ARCH-018 | `bynat._accessors` (private) owns pandas registration, binding, accessor signatures, delegation, and accessor-specific output adaptation only. It contains no domain algorithms. Functional packages must not import it. |
 | ARCH-019 | `bynat._internal` (private) owns domain-independent value normalization. It imports only the standard library and NumPy, and imports no functional package. |
-| ARCH-020 | Canonical shared-component owners are: `dedupe_key` → `_internal/keys.py`; cleaning helpers → `cleaning/_internal/`; output conversion → `cleaning/_internal/outputs.py`; cached lookup → `cleaning/enrich/_engine.py`; rate-limited mapping and translation batching → `cleaning/enrich/_internal/mapping.py`; provider contracts → `cleaning/enrich/providers.py`; cache-key identity → `_internal/keys.py` (shared with enrichment); SQLite persistence → `caching/_storage.py` with cache load/save orchestration in `caching/_persistence.py`; legacy migration → `caching/_migration.py`; guarded standard-library `sqlite3` import → `caching/_internal/sqlite_guard.py`; profiling computations → `profiling/_internal/`; HTML report rendering → `profiling/_internal/html_repr.py`; analytics implementations → `analytics/_insights.py` and `analytics/_internal/`; report models → `profiling/report.py`; analytics public API → `analytics/analyzer.py`. Consumer count is evidence of reuse, **not** proof of ownership; a shared component belongs where its invariants and change reasons are owned. These are existing responsibility-owned modules (ARCH-095), not generic helper collections; `_internal/` is the prescribed generic collection (ARCH-094), and new helper placement follows ARCH-092. Public API modules own their supported contracts and delegate; they are not alternative owners of these implementation responsibilities (ARCH-102–ARCH-103). Where a listed module currently combines a public interface with its implementation, that co-location is an adopted separation target, not a current-fact approval, and no move is authorized by this constitution. |
+| ARCH-020 | Canonical shared-component owners are: `dedupe_key` → `_internal/keys.py`; cleaning helpers → `cleaning/_internal/`; output conversion → `cleaning/_internal/outputs.py`; inline export validation → `cleaning/io.py` and `_accessors/_export_glue.py` (accepted duplication, guarded by parity tests); accessor inplace guard → `_accessors/_binding.py`; accessor export glue → `_accessors/_export_glue.py`; analytics accessor factory → `_accessors/_binding.py`; accessor profile dispatch → `_accessors/_profile_dispatch.py`; cached lookup → `cleaning/enrich/_engine.py`; rate-limited mapping and translation batching → `cleaning/enrich/_internal/mapping.py`; provider contracts → `cleaning/enrich/providers.py`; cache-key identity → `_internal/keys.py` (shared with enrichment); SQLite persistence → `caching/_storage.py` with cache load/save orchestration in `caching/_persistence.py`; legacy migration → `caching/_migration.py`; guarded standard-library `sqlite3` import → `caching/_internal/sqlite_guard.py`; profiling computations → `profiling/_internal/`; HTML report rendering → `profiling/_internal/html_repr.py`; analytics implementations → `analytics/_insights.py` and `analytics/_internal/`; report models → `profiling/report.py`; analytics public API → `analytics/analyzer.py`. Consumer count is evidence of reuse, **not** proof of ownership; a shared component belongs where its invariants and change reasons are owned. These are existing responsibility-owned modules (ARCH-095), not generic helper collections; `_internal/` is the prescribed generic collection (ARCH-094), and new helper placement follows ARCH-092. Public API modules own their supported contracts and delegate; they are not alternative owners of these implementation responsibilities (ARCH-102–ARCH-103). Where a listed module currently combines a public interface with its implementation, that co-location is an adopted separation target, not a current-fact approval, and no move is authorized by this constitution. |
 | ARCH-021 | Do not use `shared`, `_shared`, `common`, `utils`, or `helpers` as generic internal-helper module or package names at any scope. `_internal` is the only prescribed generic internal-helper name; create it only under ARCH-092–ARCH-094. |
 
 ### 1.4 Dependency direction and private imports
@@ -287,6 +287,8 @@ bynat/
 ├── _accessors/
 │   ├── __init__.py
 │   ├── _binding.py
+│   ├── _export_glue.py
+│   ├── _profile_dispatch.py
 │   ├── dataframe.py
 │   └── dataframe.pyi
 ├── _internal/
@@ -328,6 +330,8 @@ bynat/
 │   │   └── validation.py
 │   ├── _stats.py
 │   ├── _text.py
+│   ├── _writers.py
+│   ├── _readers.py
 │   ├── base.py
 │   ├── io.py
 │   └── enrich/
@@ -394,6 +398,8 @@ Observed in the current checkout and enforced as the exact private-import invent
 | 8 | `bynat/cleaning/_stats.py` | `from bynat._internal.suggestions import suggest_closest` |
 | 9 | `bynat/profiling/_builders.py` | `from bynat._internal.suggestions import suggest_closest` |
 | 10 | `bynat/analytics/_insights.py` | `from bynat._internal.suggestions import suggest_closest` — the only permitted analytics-to-`bynat` edge, by module and symbol. |
+| 11 | `bynat/_accessors/_export_glue.py` | `from bynat.cleaning._writers import IfExists, JsonOrient, write_json, write_sql` |
+| 12 | `bynat/_accessors/_profile_dispatch.py` | `from bynat._internal import is_named_type_from_module` and `from bynat.profiling._builders import ProfileReport, build_report` |
 
 The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and `is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names. `suggest_closest` is the only helper in `_internal/suggestions.py` and is never re-exported by `bynat._internal.__all__`.
 
@@ -536,7 +542,9 @@ public API.
 | `bynat/__init__.py` | Root API and accessor registration | 6-name `__all__`; package bindings; `read_csv`/`read_json`; private `_accessors` import | all packages, `_accessors`, `cleaning.io` | Public |
 | `bynat/py.typed` | PEP 561 typing marker | marker file | none | Public |
 | `bynat/_accessors/__init__.py` | Export the accessor class | `BynatAccessor` | `_accessors.dataframe` | Package-internal |
-| `bynat/_accessors/_binding.py` | Wrapper factories for accessor methods | `_method_signature`, `_with_inplace`, `_frame_method`, `_cached_frame_method` | none | Private |
+| `bynat/_accessors/_binding.py` | Wrapper factories and the analytics inplace guard | `_method_signature`, `_with_inplace`, `_frame_method`, `_cached_frame_method`, `_reject_inplace`, `_analytics_frame_method` | none | Private |
+| `bynat/_accessors/_export_glue.py` | Thin accessor export binding glue (no validation) | `_save_to_json`, `_save_to_sql` | `bynat.cleaning._writers` | Private |
+| `bynat/_accessors/_profile_dispatch.py` | Accessor-only BaseData-aware profile output dispatch | `profile` | `bynat._internal`, `bynat.profiling._builders` | Private |
 | `bynat/_accessors/dataframe.py` | Registered `df.bynat` accessor and delegation | `BynatAccessor`, module-level `profile` and analytics adapters | `cleaning`, `analytics`, `caching`, `profiling`, `_binding` | Package-internal |
 | `bynat/_internal/__init__.py` | Export the canonical shared helpers | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value`, `is_named_type_from_module` | `_internal.keys`, `_internal.types` | Private |
 | `bynat/_internal/keys.py` | Domain-independent value and cache-key normalization | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value` | none | Private |
@@ -552,9 +560,10 @@ public API.
 | `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, validation, docs | cleaning core | Private helpers |
 | `bynat/cleaning/base.py` | Supported `DataFrame` subclass API | `BaseData`, `JsonFile`, `CsvFile` | private cleaning cores, caching, profiling | Public API |
 | `bynat/cleaning/_columns.py` | Column/reshape core | 9 functions | `_internal` | Private core |
-| `bynat/cleaning/io.py` | JSON/CSV loaders, JSON/SQL writers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_internal`, library `_internal` | Public API |
+| `bynat/cleaning/io.py` | JSON/CSV loaders and thin public export wrappers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_writers`, `_internal`, library `_internal` | Public API |
 | `bynat/cleaning/_stats.py` | Hierarchical statistics/imputation/outliers | 5 public functions | `_internal` | Private core |
 | `bynat/cleaning/_text.py` | Keyword/truncation/categorization | 3 public functions | `_internal` | Private core |
+| `bynat/cleaning/_writers.py` | Low-level JSON/SQL write core | `JsonOrient`, `IfExists`, `write_json`, `write_sql` | `_internal` | Private core |
 | `bynat/cleaning/enrich/__init__.py` | Export provider types | 6 provider symbols | `enrich.providers` | Package-internal |
 | `bynat/cleaning/enrich/_currency.py` | Cached USD conversion | `convert_to_usd` | `caching`, cleaning `_internal`, `_engine`, `providers` | Private core |
 | `bynat/cleaning/enrich/_engine.py` | Shared cached-lookup engine | `cached_map`, `SKIP`, `Fetch`, `FetchMany` | `caching`, cache `_internal`, enrichment `_internal` | Private core |

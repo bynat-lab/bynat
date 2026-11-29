@@ -33,9 +33,10 @@ PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
 }
 
 PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
-    ("bynat._accessors.dataframe", "bynat._internal"): frozenset({"is_named_type_from_module"}),
+    ("bynat._accessors._export_glue", "bynat.cleaning._writers"): frozenset({
+        "IfExists", "JsonOrient", "write_json", "write_sql",
+    }),
     ("bynat._accessors.dataframe", "bynat.analytics._insights"): frozenset({
-        "AnalyticsOrient",
         "build_bins", "build_categorical_distribution", "build_kpi_value",
         "build_numerical_aggregation", "build_time_series",
     }),
@@ -45,14 +46,16 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
     ("bynat._accessors.dataframe", "bynat.cleaning._columns"): frozenset({"_columns"}),
     ("bynat._accessors.dataframe", "bynat.cleaning._stats"): frozenset({"_stats"}),
     ("bynat._accessors.dataframe", "bynat.cleaning._text"): frozenset({"_text"}),
-    ("bynat._accessors.dataframe", "bynat.cleaning._writers"): frozenset({
-        "IfExists", "JsonOrient", "write_json", "write_sql",
-    }),
+
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._currency"): frozenset({"_currency"}),
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._geocode"): frozenset({"_geocode"}),
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._nlp"): frozenset({"_nlp"}),
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._translate"): frozenset({"_translate"}),
-    ("bynat._accessors.dataframe", "bynat.profiling._builders"): frozenset({
+    ("bynat._accessors.dataframe", "bynat.profiling._builders"): frozenset({"ProfileReport"}),
+    ("bynat._accessors._profile_dispatch", "bynat._internal"): frozenset({
+        "is_named_type_from_module",
+    }),
+    ("bynat._accessors._profile_dispatch", "bynat.profiling._builders"): frozenset({
         "ProfileReport", "build_report",
     }),
     ("bynat.cleaning._internal.outputs", "bynat._internal"): frozenset({"is_named_type_from_module"}),

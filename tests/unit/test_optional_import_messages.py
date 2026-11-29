@@ -1,5 +1,6 @@
 """Tests for the install-command contract of the lazy optional-import helper."""
 
+import os
 import tomllib
 from pathlib import Path
 
@@ -7,7 +8,10 @@ import pytest
 
 from bynat.cleaning._internal import optional
 
-PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"
+ROOT = Path(
+    os.environ.get("BYNAT_VERIFY_SOURCE_ROOT", str(Path(__file__).resolve().parents[2]))
+).resolve()
+PYPROJECT = ROOT / "pyproject.toml"
 EXTRAS = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["optional-dependencies"]
 DISTRIBUTIONS = {
     distribution: extra

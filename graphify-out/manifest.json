@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "docs/TESTING_STANDARDS.md": {
-    "mtime": 1795992383.10196,
-    "seen": 1795993412.8883932,
-    "ast_hash": "f1094aff537404ec1cec1604abb1cf0a",
+    "mtime": 1795994280.0614953,
+    "seen": 1795994643.0526242,
+    "ast_hash": "8b2c578ca88eb64fb0233c739eccc23c",
     "semantic_hash": ""
   },
   "tests/shared/__init__.py": {
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_literal_choice_surfaces.py": {
-    "mtime": 1795973464.9194124,
-    "seen": 1795982958.936587,
-    "ast_hash": "c089330f74f21b0f9c4877cbd13a7687",
+    "mtime": 1795994269.7208507,
+    "seen": 1795994643.0514894,
+    "ast_hash": "5e50fa16cd474cea514d96ee6b206229",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_missing_column_suggestions.py": {
@@ -2052,9 +2052,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_readme_extras.py": {
-    "mtime": 1795972368.739867,
-    "seen": 1795982958.936587,
-    "ast_hash": "7988f56a3c5eded624b9ccb22db59c5f",
+    "mtime": 1795994259.6271045,
+    "seen": 1795994643.0514894,
+    "ast_hash": "6f90431696776da153d7d41378c940e5",
     "semantic_hash": ""
   },
   "tests/unit/profiling/test_profiling_html_repr.py": {
@@ -2070,9 +2070,9 @@
     "semantic_hash": ""
   },
   "tests/unit/test_optional_import_messages.py": {
-    "mtime": 1795971676.5546892,
-    "seen": 1795982958.936587,
-    "ast_hash": "77ab92a63f4312eab6621ba7185c866e",
+    "mtime": 1795994241.3144348,
+    "seen": 1795994643.0526242,
+    "ast_hash": "01bbc722a3f21ae0e98cf639a449f20a",
     "semantic_hash": ""
   },
   "bynat/caching/_internal/sqlite_guard.py": {

@@ -6,13 +6,14 @@ from typing import get_args
 
 import pytest
 
+from bynat._accessors import dataframe as dataframe_module
 from bynat._accessors.dataframe import BynatAccessor
 from bynat.analytics import Analyzer
 from bynat.cleaning import BaseData, _stats
 
 pytestmark = pytest.mark.unit
 
-STUB = Path(__file__).resolve().parents[3] / "bynat/_accessors/dataframe.pyi"
+STUB = Path(dataframe_module.__file__).with_suffix(".pyi")
 
 
 def _annotation(callable_, parameter):

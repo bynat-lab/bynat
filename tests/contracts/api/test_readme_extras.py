@@ -1,5 +1,6 @@
 """Contract: the README extras table must match the declared pyproject extras."""
 
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -8,7 +9,9 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(
+    os.environ.get("BYNAT_VERIFY_SOURCE_ROOT", str(Path(__file__).resolve().parents[3]))
+).resolve()
 README = ROOT / "README.md"
 PYPROJECT = ROOT / "pyproject.toml"
 ROW = re.compile(r"^\| `([a-z]+)` \| .* \| `pip install 'bynat\[([a-z]+)\]'` \|$")

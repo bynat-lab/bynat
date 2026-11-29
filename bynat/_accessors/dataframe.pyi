@@ -104,7 +104,8 @@ class BynatAccessor:
         """
         ...
 
-    def drop_by_substring(self, substring: str, inplace: bool = False) -> pd.DataFrame | None:
+    @overload
+    def drop_by_substring(self, substring: str, inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Drop all columns that contain a specific substring within their names.
 
@@ -134,8 +135,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def drop_by_substring(self, substring: str, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def drop_by_substring(self, substring: str, inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def drop_CLASS_columns(self, inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def drop_CLASS_columns(self, inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Drop all columns that contain the substring "__CLASS__" from the data.
 
@@ -161,8 +168,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def drop_CLASS_columns(self, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def drop_CLASS_columns(self, inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Rename columns by replacing a specific substring with a new one.
 
@@ -189,8 +202,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def rename_all_DOTS(self, unified_separator: str = '_', inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = '_', inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Replace dots in column names with a unified separator.
 
@@ -216,8 +235,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = '_', inplace: Literal[True] = True) -> None: ...
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = '_', inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def reorder_columns(self, *first_cols: Any, inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def reorder_columns(self, *first_cols: Any, inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Reorder the dataframe by moving a specified list of columns to the front.
 
@@ -246,8 +271,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def reorder_columns(self, *first_cols: Any, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def reorder_columns(self, *first_cols: Any, inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def melt_transform_pivot(self, id_vars: list | str, value_vars: list | str | None = None, transform_func: Callable | None = None, aggfunc: str | Callable = 'first', var_name: str = 'variable_name', value_name: str = 'variable_value', pivot_index: list | str | None = None, pivot_columns: list | str | None = None, inplace: bool = False, **kwargs: Any) -> pd.DataFrame | None:
+
+    @overload
+    def melt_transform_pivot(self, id_vars: list | str, value_vars: list | str | None = None, transform_func: Callable | None = None, aggfunc: str | Callable = 'first', var_name: str = 'variable_name', value_name: str = 'variable_value', pivot_index: list | str | None = None, pivot_columns: list | str | None = None, inplace: Literal[False] = False, **kwargs: Any) -> pd.DataFrame:
         r"""
         Reshape, transform, and pivot selected columns back to wide form.
 
@@ -311,8 +342,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def melt_transform_pivot(self, id_vars: list | str, value_vars: list | str | None = None, transform_func: Callable | None = None, aggfunc: str | Callable = 'first', var_name: str = 'variable_name', value_name: str = 'variable_value', pivot_index: list | str | None = None, pivot_columns: list | str | None = None, inplace: Literal[True] = True, **kwargs: Any) -> None: ...
+    @overload
+    def melt_transform_pivot(self, id_vars: list | str, value_vars: list | str | None = None, transform_func: Callable | None = None, aggfunc: str | Callable = 'first', var_name: str = 'variable_name', value_name: str = 'variable_value', pivot_index: list | str | None = None, pivot_columns: list | str | None = None, inplace: bool = False, **kwargs: Any) -> pd.DataFrame | None: ...
 
-    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Move a specific column to a new position relative to a target column.
 
@@ -345,8 +382,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: Literal[True] = True) -> None: ...
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: str = 'after', inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def align_lat_lng(self, inplace: bool = False) -> pd.DataFrame | None:
+
+    @overload
+    def align_lat_lng(self, inplace: Literal[False] = False) -> pd.DataFrame:
         r"""
         Place the longitude column immediately after the latitude column.
 
@@ -372,8 +415,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def align_lat_lng(self, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def align_lat_lng(self, inplace: bool = False) -> pd.DataFrame | None: ...
 
-    def split_list_objects(self, source_col: str, remove_source_col: bool = False, explode_rows: bool = False, cartesian_explode: bool = False, inplace: bool = False, **target_cols_and_indices: Any) -> pd.DataFrame | None:
+
+    @overload
+    def split_list_objects(self, source_col: str, remove_source_col: bool = False, explode_rows: bool = False, cartesian_explode: bool = False, inplace: Literal[False] = False, **target_cols_and_indices: Any) -> pd.DataFrame:
         r"""
         Extract specific elements from lists stored within a column into new columns.
 
@@ -440,8 +489,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def split_list_objects(self, source_col: str, remove_source_col: bool = False, explode_rows: bool = False, cartesian_explode: bool = False, inplace: Literal[True] = True, **target_cols_and_indices: Any) -> None: ...
+    @overload
+    def split_list_objects(self, source_col: str, remove_source_col: bool = False, explode_rows: bool = False, cartesian_explode: bool = False, inplace: bool = False, **target_cols_and_indices: Any) -> pd.DataFrame | None: ...
 
-    def extract_keywords(self, *source_cols: Any, inplace: bool = False, remove_extracted: bool = False, use_regex: bool = False, **target_cols_and_keywords: Any) -> pd.DataFrame | None:
+
+    @overload
+    def extract_keywords(self, *source_cols: Any, inplace: Literal[False] = False, remove_extracted: bool = False, use_regex: bool = False, **target_cols_and_keywords: Any) -> pd.DataFrame:
         r"""
         Extract case-insensitive keyword matches into Title Case columns.
 
@@ -502,8 +557,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def extract_keywords(self, *source_cols: Any, inplace: Literal[True] = True, remove_extracted: bool = False, use_regex: bool = False, **target_cols_and_keywords: Any) -> None: ...
+    @overload
+    def extract_keywords(self, *source_cols: Any, inplace: bool = False, remove_extracted: bool = False, use_regex: bool = False, **target_cols_and_keywords: Any) -> pd.DataFrame | None: ...
 
-    def truncate_after_substring(self, regex: bool = True, inplace: bool = False, **target_cols_and_substrings: Any) -> pd.DataFrame | None:
+
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: Literal[False] = False, **target_cols_and_substrings: Any) -> pd.DataFrame:
         r"""
         Remove specific substrings and everything following them from target columns.
 
@@ -543,8 +604,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: Literal[True] = True, **target_cols_and_substrings: Any) -> None: ...
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: bool = False, **target_cols_and_substrings: Any) -> pd.DataFrame | None: ...
 
-    def categorize_by_reference(self, *source_cols: str, inplace: bool = False, target_col: str, reference: dict, default_category: str = 'Other') -> pd.DataFrame | None:
+
+    @overload
+    def categorize_by_reference(self, *source_cols: str, inplace: Literal[False] = False, target_col: str, reference: dict, default_category: str = 'Other') -> pd.DataFrame:
         r"""
         Categorize text into broader groups using a reference lexicon.
 
@@ -606,6 +673,11 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def categorize_by_reference(self, *source_cols: str, inplace: Literal[True] = True, target_col: str, reference: dict, default_category: str = 'Other') -> None: ...
+    @overload
+    def categorize_by_reference(self, *source_cols: str, inplace: bool = False, target_col: str, reference: dict, default_category: str = 'Other') -> pd.DataFrame | None: ...
+
 
     @overload
     def handle_outliers(self, *target_cols: Any, inplace: Literal[False] = False, hierarchy_cols: list, min_samples: int = 5, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
@@ -1286,7 +1358,8 @@ class BynatAccessor:
         """
         ...
 
-    def impute_by_language(self, reference_col: str, *target_cols: Any, inplace: bool = False, target_lang: str = 'en') -> pd.DataFrame | None:
+    @overload
+    def impute_by_language(self, reference_col: str, *target_cols: Any, inplace: Literal[False] = False, target_lang: str = 'en') -> pd.DataFrame:
         r"""
         Impute target values from a reference column and preferred language.
 
@@ -1335,8 +1408,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def impute_by_language(self, reference_col: str, *target_cols: Any, inplace: Literal[True] = True, target_lang: str = 'en') -> None: ...
+    @overload
+    def impute_by_language(self, reference_col: str, *target_cols: Any, inplace: bool = False, target_lang: str = 'en') -> pd.DataFrame | None: ...
 
-    def translate_conditional_column(self, partition_col: str, detect_col: str, target_col: str, target_lang: str = 'en', sample_size: int = 10, number_of_samples: int = 3, threshold: float = 0.5, save_every: int = 1000, inplace: bool = False, random_state: int | np.random.Generator | np.random.RandomState | None = 0, *, provider: Translator | None = None) -> pd.DataFrame | None:
+
+    @overload
+    def translate_conditional_column(self, partition_col: str, detect_col: str, target_col: str, target_lang: str = 'en', sample_size: int = 10, number_of_samples: int = 3, threshold: float = 0.5, save_every: int = 1000, inplace: Literal[False] = False, random_state: int | np.random.Generator | np.random.RandomState | None = 0, *, provider: Translator | None = None) -> pd.DataFrame:
         r"""
         Translate a target column when sampled text is in another language.
 
@@ -1401,8 +1480,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def translate_conditional_column(self, partition_col: str, detect_col: str, target_col: str, target_lang: str = 'en', sample_size: int = 10, number_of_samples: int = 3, threshold: float = 0.5, save_every: int = 1000, inplace: Literal[True] = True, random_state: int | np.random.Generator | np.random.RandomState | None = 0, *, provider: Translator | None = None) -> None: ...
+    @overload
+    def translate_conditional_column(self, partition_col: str, detect_col: str, target_col: str, target_lang: str = 'en', sample_size: int = 10, number_of_samples: int = 3, threshold: float = 0.5, save_every: int = 1000, inplace: bool = False, random_state: int | np.random.Generator | np.random.RandomState | None = 0, *, provider: Translator | None = None) -> pd.DataFrame | None: ...
 
-    def translate_categorical_column(self, target_col: str, target_lang: str = 'en', save_every: int = 1000, inplace: bool = False, *, provider: Translator | None = None) -> pd.DataFrame | None:
+
+    @overload
+    def translate_categorical_column(self, target_col: str, target_lang: str = 'en', save_every: int = 1000, inplace: Literal[False] = False, *, provider: Translator | None = None) -> pd.DataFrame:
         r"""
         Translate all unique categories in one column automatically.
 
@@ -1452,8 +1537,14 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def translate_categorical_column(self, target_col: str, target_lang: str = 'en', save_every: int = 1000, inplace: Literal[True] = True, *, provider: Translator | None = None) -> None: ...
+    @overload
+    def translate_categorical_column(self, target_col: str, target_lang: str = 'en', save_every: int = 1000, inplace: bool = False, *, provider: Translator | None = None) -> pd.DataFrame | None: ...
 
-    def fill_missing_coordinates(self, *fallback_cols: str, inplace: bool = False, lat_col: str, long_col: str, save_every: int = 1000, user_agent: str = 'data_cleaning_core_geocoder', retry_not_found: bool = False, provider: Geocoder | None = None) -> pd.DataFrame | None:
+
+    @overload
+    def fill_missing_coordinates(self, *fallback_cols: str, inplace: Literal[False] = False, lat_col: str, long_col: str, save_every: int = 1000, user_agent: str = 'data_cleaning_core_geocoder', retry_not_found: bool = False, provider: Geocoder | None = None) -> pd.DataFrame:
         r"""
         Fill missing latitude and longitude values by geocoding fallback location text.
 
@@ -1504,8 +1595,14 @@ class BynatAccessor:
                 is not installed and no `provider` is given.
         """
         ...
+    @overload
+    def fill_missing_coordinates(self, *fallback_cols: str, inplace: Literal[True] = True, lat_col: str, long_col: str, save_every: int = 1000, user_agent: str = 'data_cleaning_core_geocoder', retry_not_found: bool = False, provider: Geocoder | None = None) -> None: ...
+    @overload
+    def fill_missing_coordinates(self, *fallback_cols: str, inplace: bool = False, lat_col: str, long_col: str, save_every: int = 1000, user_agent: str = 'data_cleaning_core_geocoder', retry_not_found: bool = False, provider: Geocoder | None = None) -> pd.DataFrame | None: ...
 
-    def convert_to_usd(self, *target_cols: Any, inplace: bool = False, country_col: str, year_col: str, new_cols: bool = True, round_decimals: int | None = None, provider: RateSource | None = None) -> pd.DataFrame | None:
+
+    @overload
+    def convert_to_usd(self, *target_cols: Any, inplace: Literal[False] = False, country_col: str, year_col: str, new_cols: bool = True, round_decimals: int | None = None, provider: RateSource | None = None) -> pd.DataFrame:
         r"""
         Convert salary-like columns to USD using country and year rates.
 
@@ -1553,8 +1650,14 @@ class BynatAccessor:
                 dependency is not installed and no `provider` is given.
         """
         ...
+    @overload
+    def convert_to_usd(self, *target_cols: Any, inplace: Literal[True] = True, country_col: str, year_col: str, new_cols: bool = True, round_decimals: int | None = None, provider: RateSource | None = None) -> None: ...
+    @overload
+    def convert_to_usd(self, *target_cols: Any, inplace: bool = False, country_col: str, year_col: str, new_cols: bool = True, round_decimals: int | None = None, provider: RateSource | None = None) -> pd.DataFrame | None: ...
 
-    def extract_entities_nlp(self, *source_cols: Any, inplace: bool = False, lexicon_source: str | PathLike | dict, spacy_model: str = 'en_core_web_sm', exclude_pos: set | list | tuple | str | None = None, disable: Iterable[str] | str | None = ('parser', 'ner'), save_every: int = 1000, noisy_terms: set | None = None, **target_cols_and_json_keys: Any) -> pd.DataFrame | None:
+
+    @overload
+    def extract_entities_nlp(self, *source_cols: Any, inplace: Literal[False] = False, lexicon_source: str | PathLike | dict, spacy_model: str = 'en_core_web_sm', exclude_pos: set | list | tuple | str | None = None, disable: Iterable[str] | str | None = ('parser', 'ner'), save_every: int = 1000, noisy_terms: set | None = None, **target_cols_and_json_keys: Any) -> pd.DataFrame:
         r"""
         Extract cached lexicon entities from text with spaCy lemmatization.
 
@@ -1642,6 +1745,11 @@ class BynatAccessor:
         ```
         """
         ...
+    @overload
+    def extract_entities_nlp(self, *source_cols: Any, inplace: Literal[True] = True, lexicon_source: str | PathLike | dict, spacy_model: str = 'en_core_web_sm', exclude_pos: set | list | tuple | str | None = None, disable: Iterable[str] | str | None = ('parser', 'ner'), save_every: int = 1000, noisy_terms: set | None = None, **target_cols_and_json_keys: Any) -> None: ...
+    @overload
+    def extract_entities_nlp(self, *source_cols: Any, inplace: bool = False, lexicon_source: str | PathLike | dict, spacy_model: str = 'en_core_web_sm', exclude_pos: set | list | tuple | str | None = None, disable: Iterable[str] | str | None = ('parser', 'ner'), save_every: int = 1000, noisy_terms: set | None = None, **target_cols_and_json_keys: Any) -> pd.DataFrame | None: ...
+
 
     def save_to_json(self, file_path: str | PathLike, orient: Literal['split', 'records', 'index', 'columns', 'values', 'table'] = 'records', append: bool = False, force_ascii: bool = False, indent: int = 4) -> None:
         r"""

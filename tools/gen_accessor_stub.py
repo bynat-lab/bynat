@@ -87,6 +87,23 @@ for _method in ("handle_outliers", "drop_outliers", "fill_missing", "fill_missin
         ({}, _FRAME_UNION),
     ]
 
+_INPLACE_UNION = pd.DataFrame | None
+
+for _method in (
+    'drop_by_substring', 'drop_CLASS_columns', 'rename_by_substring',
+    'rename_all_DOTS', 'reorder_columns', 'melt_transform_pivot',
+    'move_column', 'align_lat_lng', 'extract_keywords', 'split_list_objects',
+    'truncate_after_substring', 'categorize_by_reference',
+    'impute_by_language', 'translate_conditional_column',
+    'translate_categorical_column', 'fill_missing_coordinates',
+    'convert_to_usd', 'extract_entities_nlp',
+):
+    _OVERLOADS[_method] = [
+        ({"inplace": (typing.Literal[False], False)}, pd.DataFrame),
+        ({"inplace": (typing.Literal[True], True)}, None),
+        ({}, _INPLACE_UNION),
+    ]
+
 # A stub cannot carry an implementation for an overloaded function (mypy [misc]),
 # so every overloaded method puts its real docstring on the first overload.
 # Overloads are emitted for methods whose return depends on literal flags. The

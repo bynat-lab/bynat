@@ -404,6 +404,7 @@ ARCH-024 exceptions remains exactly five.
 | `cleaning.io._dedupe_key` | `is bynat._internal.dedupe_key` | ARCH-010 |
 | Accessor wrapped identity | `BynatAccessor.<method>.__wrapped__ is <functional module>.<func>` for `columns`, `text`, `stats` | ARCH-010, ARCH-011 |
 | Accessor signature and docstring | `functools.wraps` in `bynat/_accessors/_binding.py` preserves `__wrapped__` and the accessor-facing `__signature__` from the shared functions; `__doc__` is the explicit `doc=` literal declared beside each binding in `bynat/_accessors/dataframe.py` | ARCH-010, ARCH-075 |
+| Inplace return projection | The 18 inplace `BaseData` methods and their `df.bynat` counterparts expose `inplace=False -> frame`, `inplace=True -> None`, and a final non-literal `bool -> frame | None` overload; the accessor group is generated from `tools/gen_accessor_stub.py` specs | ARCH-010, ARCH-075 |
 | Documented path | `bynat.cleaning.io` is documented and pinned | ARCH-009 |
 | Package attributes | `from bynat.cleaning import columns, io, stats, text`; `from bynat.cleaning.enrich import providers` | ARCH-011 |
 

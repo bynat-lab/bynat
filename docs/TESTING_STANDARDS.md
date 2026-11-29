@@ -209,6 +209,7 @@ This section contains mandatory, enforceable requirements specific to the `bynat
   7. Where the correct grouping is ambiguous, the files stay at the parent level unless a concrete narrower responsibility can be named, and the resolution MUST be recorded with the directory.
   [BP]
 - **BYNAT-ARCH-13: Named Cross-Package Exception Enforcement.** A new cross-package private import MUST be registered by exact importing module, imported module, and symbol in `tests/contracts/architecture/dependency_helpers.py` and mirrored in `docs/ARCHITECTURE_CONSTITUTION.md` §2.5. The analytics package MAY import only `bynat._internal.suggestions.suggest_closest`; a contract test MUST reject any second analytics import from `bynat`. `bynat/_internal/` MAY import only `difflib`, `json`, `typing`, and `numpy` absolutely; a test MUST reject every other absolute import by name. [BP]
+- **BYNAT-ARCH-14: Standard-Library `sqlite3` Guard.** All caching layers MUST import `sqlite3` through `caching/_internal/sqlite_guard.py` (ARCH-107). Tests MUST verify that a simulated build without `sqlite3` fails `import bynat` with the single documented message and that the normal import exposes the stdlib module object. [BP]
 
 ### 3.2 Required DataFrame Cases and Assertion Standards (DF and BYNAT-ASSERT)
 
@@ -407,7 +408,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 - **BYNAT-API-6: Cache Directory Isolation via `BYNAT_CACHE_DIR`.** Every caching test and cleaning method exercising caching MUST redirect `BYNAT_CACHE_DIR` to a `tmp_path` fixture to prevent writing to `Settings/Cache Data/Automated`. [BP]
 - **BYNAT-API-7: Optional-Import Install Commands.** `import_optional` MUST derive distribution → extra from `[project.optional-dependencies]` and include the exact `pip install 'bynat[<extra>]'` command in every `ImportError`. Tests MUST cover every lazy distribution and assert both the distribution and its install command. [BP]
 - **BYNAT-API-8: Fixed-Choice Literal Surfaces.** Fixed-choice string parameters MUST use one named `Literal` alias per private core module (ARCH-105), and the accessor stub MUST render those aliases as `Literal[...]`. `agg_func` stays `str`; its docstrings MUST list common aggregation names on the analytics, accessor, and stub surfaces. Contract tests MUST compare the alias on every surface and verify that invalid runtime values still raise or degrade as before. [BP]
-- **BYNAT-API-9: Report HTML Representation.** Tests MUST verify that all three `profiling/report.py` models return an escaped HTML string from `_repr_html_`, that key fields appear, that a `<script>` column name is escaped, and that tables with more than 50 columns show the truncation row without JavaScript. [BP]
+- **BYNAT-API-9: Report HTML Representation.** The rendering helpers live in `profiling/_internal/html_repr.py` (ARCH-106); `report.py` keeps only models and thin delegating methods. Tests MUST verify that all three models return an escaped HTML string from `_repr_html_`, that key fields appear, that a `<script>` column name is escaped, and that tables with more than 50 columns show the truncation row without JavaScript. [BP]
 
 ### 3.5 Markers, Pytest Configuration, Hypothesis Profiles, and Static Typing (BYNAT-MARK and BYNAT-CFG)
 

@@ -80,6 +80,7 @@ python -m pip install -e .
 
 - Python `>=3.11`
 - Required packages: `numpy` and `pandas`
+- A Python build that includes the standard-library `sqlite3` module (present in standard CPython builds). No pip package is needed for it; bynat's caching layer uses the stdlib module.
 
 ### Optional integrations
 

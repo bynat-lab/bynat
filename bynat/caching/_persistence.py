@@ -11,9 +11,9 @@ This module is private and not part of the public API. Use
 """
 
 import logging
-import sqlite3
 
 from ._internal import compute_cache_diff, legacy_json_path
+from ._internal.sqlite_guard import sqlite3
 from ._migration import migrate_legacy_json_cache
 from ._storage import SQLiteStorage
 

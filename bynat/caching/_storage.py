@@ -3,7 +3,8 @@
 import json
 import logging
 import os
-import sqlite3
+
+from ._internal.sqlite_guard import sqlite3
 
 __all__ = [
     "SQLITE_DATABASE_NAME",

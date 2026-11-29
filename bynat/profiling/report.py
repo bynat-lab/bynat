@@ -7,44 +7,15 @@ This module owns the structured report models returned by
 serialize to native Python primitives.
 """
 
-import html
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, TypedDict, cast, overload
 
 import pandas as pd
 
+from ._internal.html_repr import MAX_REPR_COLUMNS, html_table
+
 __all__ = ["ProfileReport", "DatasetProfile", "ColumnProfile"]
-
-_MAX_REPR_COLUMNS = 50
-_REPR_STYLE = "border-collapse:collapse;font-family:sans-serif"
-
-
-def _escape(value: Any) -> str:
-    """Escape a value for safe inclusion in an HTML cell.
-
-    Returns:
-        str: The HTML-escaped string form of ``value``.
-    """
-    return html.escape(str(value))
-
-
-def _html_table(headers: tuple[str, ...], rows: list[list[Any]]) -> str:
-    """Build a small escaped HTML table with inline styling only.
-
-    Returns:
-        str: An HTML table with escaped headers and cells.
-    """
-    head = "".join(f"<th>{_escape(name)}</th>" for name in headers)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{_escape(value)}</td>" for value in row) + "</tr>"
-        for row in rows
-    )
-    return (
-        f'<table style="{_REPR_STYLE}">'
-        f'<tr>{head}</tr>{body}'
-        "</table>"
-    )
 
 
 class DatasetProfileDict(TypedDict):
@@ -184,7 +155,7 @@ class DatasetProfile(Mapping[str, Any]):
             "missing_proportion", "duplicate_rows", "duplicate_proportion",
             "empty_column_count", "memory_bytes", "dtype_counts",
         )
-        return _html_table(("Metric", "Value"), [[name, getattr(self, name)] for name in names])
+        return html_table(("Metric", "Value"), [[name, getattr(self, name)] for name in names])
 
     def __len__(self) -> int:
         """Return the number of fields in the dataset profile.
@@ -314,7 +285,7 @@ class ColumnProfile(Mapping[str, Any]):
         )
         rows = [[name, getattr(self, name)] for name in names]
         rows.extend([f"stat_{key}", value] for key, value in self.stats.items())
-        return _html_table(("Field", "Value"), rows)
+        return html_table(("Field", "Value"), rows)
 
     def __len__(self) -> int:
         """Return the number of fields in the column profile.
@@ -455,7 +426,7 @@ class ProfileReport(Mapping[str, Any]):
         Returns:
             str: Escaped HTML for the dataset metrics and the column table.
         """
-        visible = self.column_list[:_MAX_REPR_COLUMNS]
+        visible = self.column_list[:MAX_REPR_COLUMNS]
         rows = [
             [col.name, col.dtype, col.kind, col.count, col.missing_count, col.missing_proportion]
             for col in visible
@@ -463,7 +434,7 @@ class ProfileReport(Mapping[str, Any]):
         remaining = len(self.column_list) - len(visible)
         if remaining > 0:
             rows.append([f"... {remaining} more columns", "", "", "", "", ""])
-        return self.dataset._repr_html_() + _html_table(
+        return self.dataset._repr_html_() + html_table(
             ("Column", "Dtype", "Kind", "Count", "Missing", "Missing %"), rows
         )
 

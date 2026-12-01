@@ -1,7 +1,7 @@
 # bynat Architecture Constitution
 
 **Status:** Normative and authoritative architecture constitution for `bynat`.
-**Package version:** `0.6.6` (`pyproject.toml`).
+**Package version:** `0.7.0` (`pyproject.toml`).
 **Python:** `>=3.11`. **Core dependencies:** `numpy`, `pandas`.
 **Scope:** architecture rules, current structure, behavioral contracts, conditional evolution, deferred decisions, and rejected alternatives. Testing architecture/procedures, CI, linting, typing, benchmarking, and workflow content are out of scope except for the separation statement in [§7](#7-testing-scope-separation).
 
@@ -271,7 +271,7 @@ This section records the architecture as observed in the current checkout. It is
 
 | Item | Value |
 |---|---|
-| Package version | `0.6.6` |
+| Package version | `0.7.0` |
 | Python | `>=3.11` |
 | Core dependencies | `numpy`, `pandas` |
 | Optional extras | `translation`, `geocoding`, `currency`, `categorization`, `nlp`, `sql`, `dev` |

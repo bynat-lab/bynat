@@ -94,7 +94,7 @@ def cached_map(
         ValueError: If `fetch_many` returns a chunk of the wrong length.
     """
     bucket_names = (bucket,) if isinstance(bucket, str) else tuple(bucket)
-    caches = {name: cache_manager.get_column_cache(func_name, name) for name in bucket_names}
+    caches: dict[str, Any] = {name: cache_manager.get_column_cache(func_name, name) for name in bucket_names}
     view = caches[bucket_names[0]] if isinstance(bucket, str) else caches
 
     def in_every_bucket(_view: Any, value: Any) -> bool:

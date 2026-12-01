@@ -3,12 +3,12 @@
 import json
 import logging
 import os
-import sqlite3
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 from ._internal import quarantine_corrupt_cache_file
+from ._internal.sqlite_guard import sqlite3
 from ._storage import SQLiteStorage
 
 __all__ = ["migrate_legacy_json_cache"]

@@ -5,21 +5,31 @@ computation to :mod:`bynat.profiling._builders`, and returns the report models
 defined in :mod:`bynat.profiling.report` in the requested output type.
 """
 
-from typing import Any
+from typing import Any, overload
 
 import pandas as pd
 
 from ._builders import build_report
-from .report import ProfileReport
+from .report import ProfileReport, ProfileReportDict
 
 __all__ = ["profile"]
 
 
+@overload
+def profile(df: pd.DataFrame, *columns: Any, output_type: type[ProfileReport] | None = None) -> ProfileReport: ...
+@overload
+def profile(df: pd.DataFrame, *columns: Any, output_type: type[dict]) -> ProfileReportDict: ...
+@overload
+def profile(df: pd.DataFrame, *columns: Any, output_type: type[pd.DataFrame]) -> pd.DataFrame: ...
+@overload
+def profile(
+    df: pd.DataFrame, *columns: Any, output_type: type | None = None
+) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 def profile(
     df: pd.DataFrame,
     *columns: Any,
     output_type: Any = None,
-) -> Any:
+) -> ProfileReport | ProfileReportDict | pd.DataFrame:
     """Generate a structured data quality profile for a DataFrame.
 
     Computes dataset-wide metrics (row count, column count, total cells, missing
@@ -58,7 +68,7 @@ def profile(
               per profiled column).
 
     Returns:
-        ProfileReport | dict[str, Any] | pd.DataFrame: The generated data quality
+        ProfileReport | ProfileReportDict | pd.DataFrame: The generated data quality
         report in the requested ``output_type``.
 
     Raises:

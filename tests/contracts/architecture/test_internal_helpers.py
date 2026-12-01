@@ -12,6 +12,8 @@ pytestmark = pytest.mark.unit
 
 INTERNAL_DIR = Path(internal.__file__).resolve().parent
 
+ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib"}
+
 
 PACKAGE_ROOT = INTERNAL_DIR.parent
 
@@ -120,9 +122,18 @@ def test_internal_modules_declare_explicit_all():
 def test_internal_package_dependency_direction_is_stdlib_and_numpy_only():
     for path in sorted(INTERNAL_DIR.glob("*.py")):
         for module_name in _absolute_imports(path):
-            assert module_name.split(".")[0] in {"json", "typing", "numpy"}, (
+            assert module_name.split(".")[0] in ALLOWED_ABSOLUTE_IMPORTS, (
                 path.name,
                 module_name,
             )
         for module_name in _relative_imports(path):
             assert module_name in {"keys", "types"}, (path.name, module_name)
+
+
+def test_internal_package_rejects_any_other_absolute_import(tmp_path):
+    probe = tmp_path / "probe.py"
+    probe.write_text("import os\n", encoding="utf-8")
+    imported = _absolute_imports(probe)
+
+    assert imported == ["os"]
+    assert all(name.split(".")[0] not in ALLOWED_ABSOLUTE_IMPORTS for name in imported)

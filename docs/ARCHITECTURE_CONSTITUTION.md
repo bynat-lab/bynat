@@ -27,7 +27,7 @@
 
 ## 1. Normative rules
 
-Rules are grouped by topic and numbered `ARCH-001` … `ARCH-104`. Each ID is unique and stable: amendments add,
+Rules are grouped by topic and numbered `ARCH-001` … `ARCH-107`. Each ID is unique and stable: amendments add,
 repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure).
 
 ### 1.1 Authority, scope, and evidence
@@ -64,15 +64,15 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 | ARCH-017 | `bynat.profiling` owns non-mutating data-quality profiling and report models. It must not import `cleaning`, `analytics`, `caching`, or `_accessors`. |
 | ARCH-018 | `bynat._accessors` (private) owns pandas registration, binding, accessor signatures, delegation, and accessor-specific output adaptation only. It contains no domain algorithms. Functional packages must not import it. |
 | ARCH-019 | `bynat._internal` (private) owns domain-independent value normalization. It imports only the standard library and NumPy, and imports no functional package. |
-| ARCH-020 | Canonical shared-component owners are: `dedupe_key` → `_internal/keys.py`; cleaning helpers → `cleaning/_internal/`; output conversion → `cleaning/_internal/outputs.py`; cached lookup → `cleaning/enrich/_engine.py`; rate-limited mapping and translation batching → `cleaning/enrich/_internal/mapping.py`; provider contracts → `cleaning/enrich/providers.py`; cache-key identity → `_internal/keys.py` (shared with enrichment); SQLite persistence → `caching/_storage.py` with cache load/save orchestration in `caching/_persistence.py`; legacy migration → `caching/_migration.py`; profiling computations → `profiling/_internal/`; analytics implementations → `analytics/_insights.py` and `analytics/_internal/`; report models → `profiling/report.py`; analytics public API → `analytics/analyzer.py`. Consumer count is evidence of reuse, **not** proof of ownership; a shared component belongs where its invariants and change reasons are owned. These are existing responsibility-owned modules (ARCH-095), not generic helper collections; `_internal/` is the prescribed generic collection (ARCH-094), and new helper placement follows ARCH-092. Public API modules own their supported contracts and delegate; they are not alternative owners of these implementation responsibilities (ARCH-102–ARCH-103). Where a listed module currently combines a public interface with its implementation, that co-location is an adopted separation target, not a current-fact approval, and no move is authorized by this constitution. |
+| ARCH-020 | Canonical shared-component owners are: `dedupe_key` → `_internal/keys.py`; cleaning helpers → `cleaning/_internal/`; output conversion → `cleaning/_internal/outputs.py`; inline export validation → `cleaning/io.py` and `_accessors/_export_glue.py` (accepted duplication, guarded by parity tests); accessor inplace guard → `_accessors/_binding.py`; accessor export glue → `_accessors/_export_glue.py`; analytics accessor factory → `_accessors/_binding.py`; accessor profile dispatch → `_accessors/_profile_dispatch.py`; cached lookup → `cleaning/enrich/_engine.py`; rate-limited mapping and translation batching → `cleaning/enrich/_internal/mapping.py`; provider contracts → `cleaning/enrich/providers.py`; cache-key identity → `_internal/keys.py` (shared with enrichment); SQLite persistence → `caching/_storage.py` with cache load/save orchestration in `caching/_persistence.py`; legacy migration → `caching/_migration.py`; guarded standard-library `sqlite3` import → `caching/_internal/sqlite_guard.py`; profiling computations → `profiling/_internal/`; HTML report rendering → `profiling/_internal/html_repr.py`; analytics implementations → `analytics/_insights.py` and `analytics/_internal/`; report models → `profiling/report.py`; analytics public API → `analytics/analyzer.py`. Consumer count is evidence of reuse, **not** proof of ownership; a shared component belongs where its invariants and change reasons are owned. These are existing responsibility-owned modules (ARCH-095), not generic helper collections; `_internal/` is the prescribed generic collection (ARCH-094), and new helper placement follows ARCH-092. Public API modules own their supported contracts and delegate; they are not alternative owners of these implementation responsibilities (ARCH-102–ARCH-103). Where a listed module currently combines a public interface with its implementation, that co-location is an adopted separation target, not a current-fact approval, and no move is authorized by this constitution. |
 | ARCH-021 | Do not use `shared`, `_shared`, `common`, `utils`, or `helpers` as generic internal-helper module or package names at any scope. `_internal` is the only prescribed generic internal-helper name; create it only under ARCH-092–ARCH-094. |
 
 ### 1.4 Dependency direction and private imports
 
 | ID | Rule |
 |---|---|
-| ARCH-022 | Package dependency direction is: root → public packages, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; caching → no functional package; library `_internal` → no functional package. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
-| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
+| ARCH-022 | Package dependency direction is: root → public packages, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; caching → no functional package; library `_internal` → no functional package. The only analytics exception is the single named edge `analytics._insights` → `bynat._internal.suggestions` for `suggest_closest`; no other analytics-to-`bynat` import is permitted. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
+| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package except the single named `analytics._insights` → `bynat._internal.suggestions` edge for `suggest_closest`; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
 | ARCH-024 | Cross-package private imports are limited to the exact, enumerated edges in the current dependency inventory (§2.5). Public API modules may import private implementation modules only to delegate their supported contract; accessor-to-cleaning and functional-to-cache/private-helper edges must remain explicit and symbol-limited. No undocumented private edge is permitted. |
 
 | # | Importing module | Imported module | Symbol(s) | Ownership rationale |
@@ -113,10 +113,13 @@ and `_internal/` responsibilities; they do not authorize further separation or r
 
 | ID | Rule |
 |---|---|
-| ARCH-034 | Optional dependencies are imported lazily and function-locally through `import_optional`, which raises a feature-specific `ImportError` naming the distribution. Argument and configuration validation precedes the dependency import where the code checks first. |
+| ARCH-034 | Optional dependencies are imported lazily and function-locally through `import_optional`, which raises a feature-specific `ImportError` naming the distribution and the exact `pip install 'bynat[extra]'` command derived from `[project.optional-dependencies]`. Argument and configuration validation precedes the dependency import where the code checks first. |
 | ARCH-035 | External services sit behind `provider=` protocols in `cleaning/enrich/providers.py`. No plugin discovery, entry-point registry, dependency-injection container, or generic integration framework is introduced. |
 | ARCH-036 | `save_to_sql` remains defined in `cleaning/io.py` at its supported import path. URL construction is extracted to `cleaning/_internal/sql.py` as `build_engine_url`; `save_to_sql` retains validation, the lazy SQLAlchemy import, DataFrame preparation, engine use, and disposal. This is the implemented responsibility split; do not move or rename either function based on earlier proposals. |
 | ARCH-037 | Optional extras are declared in `pyproject.toml` (`translation`, `geocoding`, `currency`, `categorization`, `nlp`, `sql`). `extract_keywords` may silently fall back to the regex path when `pyahocorasick` is absent; `categorize_by_reference` hard-requires it. |
+| ARCH-105 | Fixed-choice string parameters use a named `Literal` alias defined once in their owning private core module and listed in that module's `__all__`: `JsonOrient`/`IfExists` (`cleaning/_writers.py`), `FillStrategy` (`cleaning/_stats.py`), `ColumnPosition` (`cleaning/_columns.py`), `AnalyticsOrient` (`analytics/_insights.py`). They are not added to any package `__all__`. Open-ended pandas-defined strings such as `agg_func` stay `str` with common values documented, because the runtime accepts any pandas `.agg()` name. |
+| ARCH-106 | The three report models in `profiling/report.py` (`ProfileReport`, `DatasetProfile`, `ColumnProfile`) provide thin `_repr_html_` methods that delegate to `profiling/_internal/html_repr.py`. Output uses `html.escape` for every user-supplied name and value, inline CSS only, no JavaScript, and truncates the column table at 50 columns with a ``... N more columns`` row. Analytics returns plain dict payloads and has no report model to match. |
+| ARCH-107 | `sqlite3` is a standard-library module and is imported eagerly through the single guard `caching/_internal/sqlite_guard.py`; `caching/_storage.py`, `_persistence.py`, and `_migration.py` must not import it directly. A build without `sqlite3` fails at `import bynat` time with one actionable `ImportError`; no PyPI dependency is added for it. |
 
 ### 1.7 CacheManager boundaries and lifecycle
 
@@ -191,7 +194,7 @@ These are **Conditional** rules. Each phase is opened only when its trigger fire
 
 | ID | Rule |
 |---|---|
-| ARCH-075 | Architecture enforcement must cover: exact public exports; the public API/private core/helper ownership boundaries established by commit `946eb16` (ARCH-102–ARCH-104); helper placement, cohesion, and `_internal` naming where those rules apply (ARCH-092–ARCH-097); permitted and prohibited dependency directions; the enumerated private-import exceptions; `_internal` independence; accessor delegation-only ownership; profiling and analytics independence; absence of cycles; module export declarations; public signature/docstring/stub alignment; the prohibition on row-wise data-path iteration; and the discoverability/analyzability expectations in ARCH-101. Enforcement must not impose additional facade or relocation rules beyond the implemented architecture. |
+| ARCH-075 | Architecture enforcement must cover: exact public exports; the public API/private core/helper ownership boundaries established by commit `946eb16` (ARCH-102–ARCH-104); helper placement, cohesion, and `_internal` naming where those rules apply (ARCH-092–ARCH-097); permitted and prohibited dependency directions; the enumerated private-import exceptions; `_internal` independence; accessor delegation-only ownership; profiling and analytics independence; absence of cycles; module export declarations; public signature/docstring/stub alignment including generated-stub freshness; the prohibition on row-wise data-path iteration; and the discoverability/analyzability expectations in ARCH-101. Enforcement must not impose additional facade or relocation rules beyond the implemented architecture. |
 | ARCH-101 | **Human discoverability and machine analyzability.** A reviewer should be able to infer a module's responsibility and owner from its name, location, and nearby package boundaries without tracing unrelated code or relying on undocumented tribal knowledge. Related components and their permitted dependencies should be findable through clear ownership and explicit exports/imports; avoid intermediate modules or layers that add indirection without a concrete boundary benefit. A machine-assisted analysis should be able to identify package/module ownership, dependency edges, public/private boundaries, and documented exceptions from repository artifacts and explicit rules rather than guessing from naming similarity or directory shape alone. Do not force identical file layouts to achieve this: use the narrowest clear organization that fits each responsibility. Automate objective checks where practical; assess semantic clarity, cohesion, and whether indirection adds value through human review. |
 | ARCH-076 | The enforcement mechanism MAY be a repository-native static or structural check, a dedicated dependency-analysis tool, or another reviewable mechanism selected for the repository. The mechanism MUST represent all five private-import exceptions precisely and MUST NOT require a runtime dependency merely to describe the architecture. |
 | ARCH-077 | A new **module** has one responsibility, the correct owner under the implemented architecture, no unapproved cross-package private import, an explicit export boundary, and placement consistent with the committed package boundaries. Do not add a facade or relocate an existing responsibility merely to enforce a generalized interface/implementation template. A new **subpackage** requires an explicit architectural decision, curates `__init__`, adds no cycle, inherits the parent's dependency budget, and changes no public API. A new **domain package** requires an explicit architectural decision, its own public contract, ≥2–3 operations, no dependency on functional internals, and an explicit extension to the dependency matrix. |
@@ -280,10 +283,14 @@ This section records the architecture as observed in the current checkout. It is
 bynat/
 ├── __init__.py
 ├── py.typed
+├── pandas_typing.py
 ├── _accessors/
 │   ├── __init__.py
 │   ├── _binding.py
-│   └── dataframe.py
+│   ├── _export_glue.py
+│   ├── _profile_dispatch.py
+│   ├── dataframe.py
+│   └── dataframe.pyi
 ├── _internal/
 │   ├── __init__.py
 │   └── values.py
@@ -302,7 +309,8 @@ bynat/
 │   │   ├── diff.py
 │   │   ├── keys.py
 │   │   ├── paths.py
-│   │   └── quarantine.py
+│   │   ├── quarantine.py
+│   │   └── sqlite_guard.py
 │   ├── _migration.py
 │   ├── _persistence.py
 │   ├── _storage.py
@@ -322,6 +330,8 @@ bynat/
 │   │   └── validation.py
 │   ├── _stats.py
 │   ├── _text.py
+│   ├── _writers.py
+│   ├── _readers.py
 │   ├── base.py
 │   ├── io.py
 │   └── enrich/
@@ -344,12 +354,13 @@ bynat/
     ├── _internal/
     │   ├── __init__.py
     │   ├── computations.py
+    │   ├── html_repr.py
     │   └── processing.py
     ├── profile.py
     └── report.py
 ```
 
-The current tree is the explicit public-API/private-core/`_internal` organization implemented by commit `946eb16` (`refactor: split packages into public API, private core, and _internal helpers`). Public API modules define supported interfaces and delegate substantive work to private core modules; private core modules own domain implementation; `_internal/` packages contain cohesive private helpers. The public package exports remain narrow; underscore-prefixed modules are private implementation paths. The accessor is implemented in `bynat/_accessors/dataframe.py`; the repository contains no generated type stub.
+The current tree is the explicit public-API/private-core/`_internal` organization implemented by commit `946eb16` (`refactor: split packages into public API, private core, and _internal helpers`). Public API modules define supported interfaces and delegate substantive work to private core modules; private core modules own domain implementation; `_internal/` packages contain cohesive private helpers. The public package exports remain narrow; underscore-prefixed modules are private implementation paths. The accessor is implemented in `bynat/_accessors/dataframe.py`; its typing-only stub is generated in `bynat/_accessors/dataframe.pyi` by `tools/gen_accessor_stub.py`, and `bynat/pandas_typing.py` is a `TYPE_CHECKING` bridge whose runtime alias is `pd.DataFrame`.
 
 ### 2.3 Current public API surface
 
@@ -363,8 +374,9 @@ The current tree is the explicit public-API/private-core/`_internal` organizatio
 | `bynat.cleaning.enrich` | `Translator`, `Geocoder`, `RateSource`, `GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource` |
 | `bynat._internal` | `dedupe_key` |
 | `bynat._accessors` | `BynatAccessor` |
+| `bynat.pandas_typing` | `DataFrame` |
 
-Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, and `profile` are **not** root attributes. All 31 `.py` modules declare `__all__`.
+Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, and `profile` are **not** root attributes. All 62 `.py` modules declare `__all__`.
 
 ### 2.4 Current dependency matrix
 
@@ -381,15 +393,20 @@ Observed in the current checkout and enforced as the exact private-import invent
 | 3 | `bynat/_accessors/dataframe.py` | `from bynat.cleaning._internal import is_basedata_type` |
 | 4 | `bynat/cleaning/io.py` | `from bynat._internal import dedupe_key as _dedupe_key` |
 | 5 | `bynat/profiling/_internal/computations.py` | `from bynat._internal import dedupe_key` |
-| 6 | `bynat/_accessors/dataframe.py` | Imports canonical cleaning feature modules `_columns`, `_stats`, `_text`, `io`, and `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` for direct delegation. |
+| 6 | `bynat/_accessors/dataframe.py` | Imports canonical cleaning feature modules `_columns`, `_stats`, `_text`, `io`, and `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` for direct delegation, plus `AnalyticsOrient` from `analytics/_insights.py`. |
+| 7 | `bynat/cleaning/_columns.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 8 | `bynat/cleaning/_stats.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 9 | `bynat/profiling/_builders.py` | `from bynat._internal.suggestions import suggest_closest` |
+| 10 | `bynat/analytics/_insights.py` | `from bynat._internal.suggestions import suggest_closest` — the only permitted analytics-to-`bynat` edge, by module and symbol. |
+| 11 | `bynat/_accessors/_export_glue.py` | `from bynat.cleaning._writers import IfExists, JsonOrient, write_json, write_sql` |
+| 12 | `bynat/_accessors/_profile_dispatch.py` | `from bynat._internal import is_named_type_from_module` and `from bynat.profiling._builders import ProfileReport, build_report` |
 
-The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and
-`is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names.
+The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and `is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names. `suggest_closest` is the only helper in `_internal/suggestions.py` and is never re-exported by `bynat._internal.__all__`.
 
 The root package's own registration import, `bynat/__init__.py → bynat._accessors`, is separately required by ARCH-006 ("Importing `bynat` registers `df.bynat` through a private
 `_accessors` import") and is a root-to-registration-package import, not a functional-package cross-package
 private-module import. The dependency-graph test observes it separately as a mandatory root edge; the count of
-ARCH-024 exceptions remains exactly five.
+ARCH-024 private-import exceptions is now nine: the original five plus the four named `suggest_closest` consumers.
 
 ### 2.6 Compatibility surfaces
 
@@ -400,7 +417,9 @@ ARCH-024 exceptions remains exactly five.
 | Function identity | `bynat.read_csv is bynat.cleaning.io.read_csv`; likewise `read_json` | ARCH-010 |
 | `cleaning.io._dedupe_key` | `is bynat._internal.dedupe_key` | ARCH-010 |
 | Accessor wrapped identity | `BynatAccessor.<method>.__wrapped__ is <functional module>.<func>` for `columns`, `text`, `stats` | ARCH-010, ARCH-011 |
-| Accessor signature and docstring | `functools.wraps` in `bynat/_accessors/_binding.py` preserves `__signature__` and `__doc__` from the shared functions | ARCH-010, ARCH-075 |
+| Accessor signature and docstring | `functools.wraps` in `bynat/_accessors/_binding.py` preserves `__wrapped__` and the accessor-facing `__signature__` from the shared functions; `__doc__` is the explicit `doc=` literal declared beside each binding in `bynat/_accessors/dataframe.py` | ARCH-010, ARCH-075 |
+| Inplace return projection | The 18 inplace `BaseData` methods and their `df.bynat` counterparts expose `inplace=False -> frame`, `inplace=True -> None`, and a final non-literal `bool -> frame | None` overload; the accessor group is generated from `tools/gen_accessor_stub.py` specs | ARCH-010, ARCH-075 |
+| Report section indexing | `DatasetProfile`, `ColumnProfile`, and `ProfileReport` `__getitem__` groups keep literal-key overloads plus a final non-literal `str` fallback returning the member union; docstrings stay on the implementation | ARCH-075 |
 | Documented path | `bynat.cleaning.io` is documented and pinned | ARCH-009 |
 | Package attributes | `from bynat.cleaning import columns, io, stats, text`; `from bynat.cleaning.enrich import providers` | ARCH-011 |
 
@@ -510,7 +529,7 @@ Requires `country_col`/`year_col` (else warning + copy) and valid target columns
 Core: `df` must be a `pd.DataFrame` (else TypeError); a single collection argument may be list/tuple/set; a missing named column raises KeyError. Dispatch: None/`ProfileReport` → report; dict → `report.to_dict()`; `pd.DataFrame` → `report.to_dataframe()`; anything else → TypeError. `BaseData.profile` and the module-level accessor `profile` pre-check `is_basedata_type(output_type)` and construct `output_type(data=summary_frame)`. The core computes dataset metrics (row/column/total cells, missing count/proportion, duplicate rows `keep='first'`, empty columns, deep memory, dtype counts) and per-column kind statistics (numeric, categorical, boolean, datetime, other; unavailable stats are None), using `_internal.dedupe_key` for unhashable values. `ProfileReport.columns` keeps the last occurrence of a duplicate column name while `column_list` preserves every position. Never mutates input, index, or column names; read-only.
 
 **F20 — Optional-dependency failure behavior (cross-cutting).**
-`import_optional(module_name, distribution, feature)` wraps `ImportError` as `ImportError('<feature> requires the optional '<distribution>' dependency.')`, chaining the original; it currently catches any ImportError raised during module import, masking real defects inside an installed optional package (recorded follow-up). Hard-required at call: `categorize_by_reference` → pyahocorasick; `extract_entities_nlp` → spacy/spacy.matcher; `impute_by_language`/`translate_conditional_column` → langdetect; `fill_missing_coordinates` → geopy when no provider; `convert_to_usd` → pycountry/Babel and yfinance when no provider; `save_to_sql` → SQLAlchemy after argument validation. Soft/optional: `extract_keywords` → pyahocorasick with silent regex fallback. Providers import `deep_translator`/`geopy.geocoders`/`geopy.extra.rate_limiter`/`yfinance` in their constructors. `cached_map` calls `on_fetch_start(total)` only when uncached work exists, and exceptions from it propagate. Cached methods call `get_column_cache` (which may initialize SQLite) before constructing the provider/model. `provider=` injection bypasses default imports. Failures occur before any result is produced; no partial frame is returned.
+`import_optional(module_name, distribution, feature)` wraps `ImportError` as `ImportError('<feature> requires the optional '<distribution>' dependency. Install it with: pip install 'bynat[<extra>]'')`, chains the original, and derives `<extra>` from `[project.optional-dependencies]`; it currently catches any ImportError raised during module import, masking real defects inside an installed optional package (recorded follow-up). Hard-required at call: `categorize_by_reference` → pyahocorasick; `extract_entities_nlp` → spacy/spacy.matcher; `impute_by_language`/`translate_conditional_column` → langdetect; `fill_missing_coordinates` → geopy when no provider; `convert_to_usd` → pycountry/Babel and yfinance when no provider; `save_to_sql` → SQLAlchemy after argument validation. Soft/optional: `extract_keywords` → pyahocorasick with silent regex fallback. Providers import `deep_translator`/`geopy.geocoders`/`geopy.extra.rate_limiter`/`yfinance` in their constructors. `cached_map` calls `on_fetch_start(total)` only when uncached work exists, and exceptions from it propagate. Cached methods call `get_column_cache` (which may initialize SQLite) before constructing the provider/model. `provider=` injection bypasses default imports. Failures occur before any result is produced; no partial frame is returned.
 
 ### 2.10 Module responsibility inventory (Current)
 
@@ -523,14 +542,16 @@ public API.
 | `bynat/__init__.py` | Root API and accessor registration | 6-name `__all__`; package bindings; `read_csv`/`read_json`; private `_accessors` import | all packages, `_accessors`, `cleaning.io` | Public |
 | `bynat/py.typed` | PEP 561 typing marker | marker file | none | Public |
 | `bynat/_accessors/__init__.py` | Export the accessor class | `BynatAccessor` | `_accessors.dataframe` | Package-internal |
-| `bynat/_accessors/_binding.py` | Wrapper factories for accessor methods | `_method_signature`, `_with_inplace`, `_frame_method`, `_cached_frame_method` | none | Private |
+| `bynat/_accessors/_binding.py` | Wrapper factories and the analytics inplace guard | `_method_signature`, `_with_inplace`, `_frame_method`, `_cached_frame_method`, `_reject_inplace`, `_analytics_frame_method` | none | Private |
+| `bynat/_accessors/_export_glue.py` | Thin accessor export binding glue (no validation) | `_save_to_json`, `_save_to_sql` | `bynat.cleaning._writers` | Private |
+| `bynat/_accessors/_profile_dispatch.py` | Accessor-only BaseData-aware profile output dispatch | `profile` | `bynat._internal`, `bynat.profiling._builders` | Private |
 | `bynat/_accessors/dataframe.py` | Registered `df.bynat` accessor and delegation | `BynatAccessor`, module-level `profile` and analytics adapters | `cleaning`, `analytics`, `caching`, `profiling`, `_binding` | Package-internal |
 | `bynat/_internal/__init__.py` | Export the canonical shared helpers | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value`, `is_named_type_from_module` | `_internal.keys`, `_internal.types` | Private |
 | `bynat/_internal/keys.py` | Domain-independent value and cache-key normalization | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value` | none | Private |
 | `bynat/analytics/__init__.py` | Export `Analyzer` | `Analyzer` | `analytics.analyzer` | Public |
 | `bynat/analytics/analyzer.py` | Public analytics interface | `Analyzer` methods and delegation | `_insights`, analytics `_internal` | Public API |
 | `bynat/caching/__init__.py` | Export cache API | `CacheManager`, constants, `shared_cache_manager` | `caching.manager` | Public |
-| `bynat/caching/_internal/` | Caching-specific diff, path, and quarantine helpers | `diff`, `paths`, `quarantine` | none | Private |
+| `bynat/caching/_internal/` | Caching-specific diff, path, quarantine, and guarded sqlite3 helpers | `diff`, `paths`, `quarantine`, `sqlite_guard` | none | Private |
 | `bynat/caching/_persistence.py` | Cache load/save orchestration | `load_cache`, `persist_cache` | caching internals | Private |
 | `bynat/caching/_migration.py` | Legacy JSON migration and quarantine | `migrate_legacy_json_cache`, `quarantine_corrupt_cache_file` | `caching._storage` | Private |
 | `bynat/caching/_storage.py` | SQLite persistence | `SQLiteStorage`, `connect_sqlite`, constants | none | Private |
@@ -539,9 +560,10 @@ public API.
 | `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, validation, docs | cleaning core | Private helpers |
 | `bynat/cleaning/base.py` | Supported `DataFrame` subclass API | `BaseData`, `JsonFile`, `CsvFile` | private cleaning cores, caching, profiling | Public API |
 | `bynat/cleaning/_columns.py` | Column/reshape core | 9 functions | `_internal` | Private core |
-| `bynat/cleaning/io.py` | JSON/CSV loaders, JSON/SQL writers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_internal`, library `_internal` | Public API |
+| `bynat/cleaning/io.py` | JSON/CSV loaders and thin public export wrappers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_writers`, `_internal`, library `_internal` | Public API |
 | `bynat/cleaning/_stats.py` | Hierarchical statistics/imputation/outliers | 5 public functions | `_internal` | Private core |
 | `bynat/cleaning/_text.py` | Keyword/truncation/categorization | 3 public functions | `_internal` | Private core |
+| `bynat/cleaning/_writers.py` | Low-level JSON/SQL write core | `JsonOrient`, `IfExists`, `write_json`, `write_sql` | `_internal` | Private core |
 | `bynat/cleaning/enrich/__init__.py` | Export provider types | 6 provider symbols | `enrich.providers` | Package-internal |
 | `bynat/cleaning/enrich/_currency.py` | Cached USD conversion | `convert_to_usd` | `caching`, cleaning `_internal`, `_engine`, `providers` | Private core |
 | `bynat/cleaning/enrich/_engine.py` | Shared cached-lookup engine | `cached_map`, `SKIP`, `Fetch`, `FetchMany` | `caching`, cache `_internal`, enrichment `_internal` | Private core |
@@ -553,10 +575,10 @@ public API.
 | `bynat/analytics/_insights.py` | Analytics computation implementation | response builders | analytics `_internal` | Private core |
 | `bynat/analytics/_internal/` | Analytics helper implementation | filtering, rule application, expression safety | analytics core | Private helpers |
 | `bynat/profiling/_builders.py` | Profiling report assembly | report builders | profiling `_internal`, report models | Private core |
-| `bynat/profiling/_internal/` | Profiling computations and processing | metric/type helpers | library `_internal` | Private helpers |
+| `bynat/profiling/_internal/` | Profiling computations, processing, and HTML rendering | metric/type helpers, `html_repr` | library `_internal` | Private helpers |
 | `bynat/profiling/__init__.py` | Export profiling API | `profile`, 3 report models | `profiling.profile`, `profiling.report` | Public |
 | `bynat/profiling/profile.py` | Public profiling API | `profile` and validation/output dispatch | `_builders`, `report` | Public API |
-| `bynat/profiling/report.py` | Report data models | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | none | Package-internal |
+| `bynat/profiling/report.py` | Report data models and thin HTML methods | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | profiling `_internal.html_repr` | Package-internal |
 
 **Current organization (Current facts).** Public API modules expose supported interfaces; underscore-prefixed modules contain private core implementations; cohesive shared helper sets live in package-level `_internal/` directories; library-wide domain-independent value normalization lives in `bynat/_internal/`. Commit `946eb16` establishes this organization. Keep these file locations, names, import boundaries, and responsibility assignments as the standard; do not treat conditional growth examples as authorization to reorganize them.
 
@@ -569,7 +591,7 @@ explicit disposition.
 
 | # | Finding | Disposition |
 |---|---|---|
-| 1 | `BaseData` methods carry literal docstrings in `bynat/cleaning/base.py` (1,569 of 2,128 lines), and accessor methods inherit shared-function docstrings through `functools.wraps` in `_accessors/_binding.py`, so docstring edits must keep those two surfaces consistent. | Behavioral/maintenance cost, not an ownership defect. Retain; drift is caught by the doc-contract tests. |
+| 1 | `BaseData` methods carry literal docstrings in `bynat/cleaning/base.py` (1,569 of 2,128 lines), and accessor methods carry literal accessor-facing docstrings in `_accessors/dataframe.py`; the shared summaries and parameter descriptions remain the source for both. | Behavioral/maintenance cost, not an ownership defect. Retain; drift is caught by the doc-contract tests. |
 | 2 | `BaseData._finish_with_stats` and `bynat._accessors._binding._frame_method(stats=True)` (with the accessor methods it generates) independently implement the same `inplace` + statistics return semantics; parity is pinned by tests, but a semantic change could satisfy one side silently. | Parity pinned; a future contract change must update both. Retain (no structural change now). |
 | 3 | `is_basedata_type` identifies `BaseData` by MRO string matching on `__name__ == 'BaseData'` and `__module__ == 'bynat.cleaning.base'`; renaming or relocating the class silently disables `BaseData` profile output adaptation. | Intentional (avoids a lower-level-to-facade import). Retain; recorded as a **relocation hazard**. |
 | 4 | `shared_cache_manager` constructs a throwaway `CacheManager` probe on every call and registers managers by absolute path in a dict with no eviction; long-lived processes accumulate manager instances. | Intentional lifecycle; process-wide registry. Retain. |
@@ -584,7 +606,7 @@ explicit disposition.
 
 **Component assessments marked `Adjust` — decisions.** `BaseData`, `bynat._accessors._binding._frame_method`, and
 `bynat._accessors._binding._cached_frame_method` (dual inplace/stats contract): **Deferred**, no structural change now; if the contract
-changes, extract one shared contract helper and pin parity. `BaseData` literal docstrings and accessor `functools.wraps` doc inheritance: **Retain**, drift already fails
+changes, extract one shared contract helper and pin parity. `BaseData` literal docstrings and accessor literal docstrings: **Retain**, summary and shared parameter-description drift is pinned by
 the doc-contract tests. `import_optional`: **Deferred** behavioral follow-up. `cache_value_key`,
 `cache_has_value`, `cache_lookup_value`: **Implemented**, covered by the alias normalization. `is_basedata_type`:
 **Retain**, documented relocation hazard. `shared_cache_manager`: **Retain**, intentional lifecycle.
@@ -901,7 +923,7 @@ by the conversion. Option A remains compatible with ARCH-102 when `io/__init__.p
 contract (signatures, docstrings, delegation) while the substantive implementations stay in internal modules
 (ARCH-102). If a thin `__init__` is preferred, Option B is the alternative, but it is **not
 behavior-neutral**: it requires an explicit `__module__` assignment on each public function and a
-change to the accessor doc-contract tests, which compare generated methods' `__doc__` with the shared functions. Option B therefore
+change to the accessor doc-contract tests, which pin accessor summaries and shared parameter descriptions. Option B therefore
 requires explicit approval; it must not be introduced silently. Option C is rejected because it weakens the
 pinned contract.
 
@@ -912,8 +934,8 @@ pinned contract.
 | `bynat.cleaning.io` | 4 (documented) | root `__init__`; `base.py` docstrings; accessor doc contract; structural contract checks | `read_csv.__module__ == "bynat.cleaning.io"`; `read_json.__module__ == "bynat.cleaning.io"`; `io._dedupe_key is _internal.dedupe_key`; `bynat.read_csv is io.read_csv` | M2 → `io/` | `io/__init__.py` declares/exposes `read_csv`, `read_json`, `save_to_json`, `save_to_sql`, `IfExists`, `JsonOrient`, `_dedupe_key` and delegates substantive behavior to internal implementation submodules (ARCH-102); the public functions keep `__module__ == "bynat.cleaning.io"` (§3.7) |
 | `bynat.cleaning.columns` | 3 | `base.py`; `_accessors/dataframe.py`; property/equivalence checks | `BynatAccessor.<method>.__wrapped__ is columns.<func>`; 9 column functions accessed as attributes | M2 → `columns/` | `columns/__init__.py` re-exports the 9 functions; each submodule has `__all__` |
 | `bynat.cleaning.text` | 3 | `base.py`; `_accessors/dataframe.py`; property/equivalence checks | `BynatAccessor.<method>.__wrapped__ is text.<func>`; 3 text functions | M2 → `text/` | `text/__init__.py` re-exports the 3 functions; each submodule has `__all__` |
-| `bynat.cleaning.stats` | 3 | `base.py`; `_accessors/dataframe.py`; doc-sync; outlier equivalence checks | `BynatAccessor.<method>.__wrapped__ is stats.<func>`; `stats.fill_missing.__doc__` equality; 5 statistics functions | M2 → `stats/` | `stats/__init__.py` re-exports the 5 functions; each submodule has `__all__` |
-| `bynat.cleaning.enrich.providers` | 3 | `base.py`; `enrich/__init__.py`; accessor doc contract | `enrich.__all__` re-exports 6 provider symbols; accessor methods expose provider docstrings | M2 → `providers/` | `providers/__init__.py` re-exports the 6 provider symbols; each submodule has `__all__` |
+| `bynat.cleaning.stats` | 3 | `base.py`; `_accessors/dataframe.py`; doc-sync; outlier equivalence checks | `BynatAccessor.<method>.__wrapped__ is stats.<func>`; accessor summary and shared parameter descriptions pinned for `fill_missing`; 5 statistics functions | M2 → `stats/` | `stats/__init__.py` re-exports the 5 functions; each submodule has `__all__` |
+| `bynat.cleaning.enrich.providers` | 3 | `base.py`; `enrich/__init__.py`; accessor doc contract | `enrich.__all__` re-exports 6 provider symbols; accessor methods carry accessor-facing literal docstrings with provider-derived descriptions | M2 → `providers/` | `providers/__init__.py` re-exports the 6 provider symbols; each submodule has `__all__` |
 
 ### 3.9 Deliberately not proposed
 
@@ -1102,7 +1124,7 @@ require a boundary to be verifiable, but they do not prescribe how that verifica
 - [`../bynat/caching/manager.py`](../bynat/caching/manager.py), [`../bynat/caching/_persistence.py`](../bynat/caching/_persistence.py), [`../bynat/caching/_storage.py`](../bynat/caching/_storage.py), [`../bynat/caching/_migration.py`](../bynat/caching/_migration.py), [`../bynat/caching/_internal/`](../bynat/caching/_internal/) — cache boundary.
 - [`../bynat/cleaning/_internal/`](../bynat/cleaning/_internal/), [`../bynat/cleaning/enrich/_engine.py`](../bynat/cleaning/enrich/_engine.py), [`../bynat/cleaning/enrich/_internal/`](../bynat/cleaning/enrich/_internal/), [`../bynat/cleaning/enrich/providers.py`](../bynat/cleaning/enrich/providers.py) — cleaning and enrichment core/helper ownership.
 - [`../bynat/analytics/analyzer.py`](../bynat/analytics/analyzer.py), [`../bynat/analytics/_insights.py`](../bynat/analytics/_insights.py), [`../bynat/analytics/_internal/`](../bynat/analytics/_internal/), [`../bynat/profiling/_builders.py`](../bynat/profiling/_builders.py), [`../bynat/profiling/_internal/`](../bynat/profiling/_internal/) — analytics and profiling ownership.
-- [`../tools/verify_installed_wheel.py`](../tools/verify_installed_wheel.py) — installed-wheel verification; the former generated-stub and docstring-synchronization tool no longer exists.
+- [`../tools/verify_installed_wheel.py`](../tools/verify_installed_wheel.py) — installed-wheel verification. [`../bynat/_accessors/dataframe.pyi`](../bynat/_accessors/dataframe.pyi), [`../bynat/pandas_typing.py`](../bynat/pandas_typing.py), and [`../tools/gen_accessor_stub.py`](../tools/gen_accessor_stub.py) are the generated-stub and typing surface. Public return `TypedDict`s live in their owning modules (`bynat/profiling/report.py`, `bynat/cleaning/_stats.py`); the accessor reaches the public owner with a `TYPE_CHECKING`-only import and a string annotation. The generator renders literal-flag overloads into the stub from a table that overrides annotations and defaults on the introspected runtime signature.
 - Current repository boundary-verification artifacts — evidence for the current export, accessor, profiling, and shared-helper boundaries; their testing details remain governed by `docs/TESTING_STANDARDS.md`.
 
 ### 8.5 Source-by-source coverage

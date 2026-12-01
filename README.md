@@ -80,19 +80,22 @@ python -m pip install -e .
 
 - Python `>=3.11`
 - Required packages: `numpy` and `pandas`
+- A Python build that includes the standard-library `sqlite3` module (present in standard CPython builds). No pip package is needed for it; bynat's caching layer uses the stdlib module.
 
 ### Optional integrations
 
-Features that call outside libraries are grouped into optional extras in `pyproject.toml`:
+Core cleaning, profiling, and analytics run on just `numpy` and `pandas`. Anything that calls an outside library lives in an optional extra declared in `pyproject.toml`, and it is imported only when a method actually uses it. If the extra is missing, bynat raises an `ImportError` that names it and prints the exact install command, so the fix is one copy-paste away.
 
-| Extra | Installs | Used for |
+| Extra | Enables | Install |
 | --- | --- | --- |
-| `translation` | `deep-translator`, `langdetect` | Translation and language detection |
-| `geocoding` | `geopy` | Geocoding |
-| `currency` | `Babel`, `pycountry`, `yfinance` | Currency conversion |
-| `categorization` | `pyahocorasick` (imported as `ahocorasick`) | Keyword matching |
-| `nlp` | `spacy` | Entity extraction |
-| `sql` | `SQLAlchemy` | Saving to SQL |
+| `translation` | `impute_by_language`, `translate_conditional_column`, `translate_categorical_column` (`deep-translator`, `langdetect`) | `pip install 'bynat[translation]'` |
+| `geocoding` | `fill_missing_coordinates` when rows need geocoding (`geopy`) | `pip install 'bynat[geocoding]'` |
+| `currency` | `convert_to_usd` (`Babel`, `pycountry`, `yfinance`) | `pip install 'bynat[currency]'` |
+| `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
+| `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
+| `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
+
+Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.
 
 Install an extra when you need it:
 
@@ -161,7 +164,7 @@ There are three supported ways to import bynat. None is required; use whichever 
 | --- | --- | --- |
 | Module imports | `import bynat.cleaning as cl`<br>`import bynat.caching as ch` | You prefer a module namespace, such as `cl.BaseData` or `ch.CacheManager`. |
 | Direct imports | `from bynat.cleaning import BaseData` | You want specific objects under their own names. |
-| pandas accessor | `import pandas as pd`<br>`import bynat as by` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
+| pandas accessor | `import pandas as pd`<br>`import bynat` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
 
 The accessor is always called `bynat` (`df.bynat...`), whatever alias you give the module. Importing `bynat` or any of its submodules registers it.
 
@@ -237,6 +240,26 @@ The accessor is an optional extra way to use bynat on ordinary DataFrames. It do
 - `df.bynat.with_cache(...)` returns an accessor that caches in another directory or in an explicit `CacheManager`.
 - `bynat.read_csv` and `bynat.read_json` (also available from `bynat.cleaning.io`) return plain DataFrames that you can use the accessor on right away.
 - `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the wrapped DataFrame, so they do not accept `inplace`.
+
+### Editor autocomplete: what to expect
+
+`df.bynat` always works when you run your code. Your editor (VS Code, Pylance, etc.) is a bit pickier, because it reads your code without running it.
+
+**Autocomplete works when your DataFrame comes from bynat:**
+
+- You load data with `bynat.read_csv()` or `bynat.read_json()`.
+- You type your DataFrame as `bynat.pandas_typing.DataFrame`.
+
+```python
+import bynat
+
+df = bynat.read_csv("data.csv")
+df.bynat.   # methods and signatures show up here
+```
+
+**Easy workaround:** load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+
+Using a DataFrame from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`? Your code still runs fine, but your editor might not show suggestions. See [Limitations](#limitations-and-operational-notes) for why and what to do.
 
 ### The same job in both styles
 
@@ -539,7 +562,7 @@ dist = analyzer.get_categorical_distribution("region", top_n=2, show_others=True
 Other things to know:
 
 - Both routes support optional `filters` and post-aggregation `rules`.
-- Both need only `pandas` and `numpy`, with no optional extras.
+- Both routes need only `pandas` and `numpy`, with no optional extras.
 - Both stay independent of Power BI and other application-specific integrations.
 
 What happens when something goes wrong:
@@ -948,6 +971,8 @@ Use this table to find where things live if you want to read the source or impor
 | --- | --- | --- |
 | `bynat.cleaning.base` | The class-based API | `BaseData`, `JsonFile`, `CsvFile` |
 | `bynat._accessors.dataframe` | The `df.bynat` entry point (private integration boundary) | The `df.bynat` accessor |
+| `bynat._accessors.dataframe.pyi` | Generated typing-only stub for the accessor | Typed `df.bynat` method signatures |
+| `bynat.pandas_typing` | Typing bridge for `df.bynat` | `DataFrame`, the same object as `pandas.DataFrame` at runtime |
 | `bynat.cleaning._stats` | Outliers, gaps, and group statistics | `handle_outliers`, `drop_outliers`, `fill_missing`, `fill_missing_from`, `get_hierarchical_stats` |
 | `bynat.cleaning.enrich` | Adding information from outside the table | `_translate`, `_geocode`, `_currency`, `_nlp`, the shared cached-lookup `_engine`, and `providers` |
 | `bynat.profiling` | Data quality profiling | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
@@ -965,7 +990,16 @@ Read these before you rely on bynat in a pipeline.
 
 ### Optional integrations
 
-Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A method that needs an absent integration raises a clear `ImportError` when called.
+Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A feature that needs an absent extra raises an `ImportError` with the exact `pip install 'bynat[...]'` command, as listed in [Optional integrations](#optional-integrations).
+
+### Editor autocomplete
+
+Editors don't run your code. They only know about `df.bynat` (The Accessor) when they can tell your DataFrame came from bynat.
+
+- Suggestions might not show up when your DataFrame comes from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`. Your code still runs fine. Your editor just can't see the `bynat` accessor on those frames.
+- Why? A package can't change how another package (pandas) is described to editors, so we can't fix this from our side.
+- Easy workaround: load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+- The accessor name is always `bynat`. Writing `import bynat as x` does not create `df.x`.
 
 ### External services
 
@@ -1020,6 +1054,7 @@ python -m pytest -q
 python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
+python tools/gen_accessor_stub.py --check
 ```
 
 To also run the tests that use the real `pyahocorasick` and SQLAlchemy/SQLite, install `".[categorization,sql]"`. Those tests are skipped otherwise.
@@ -1029,6 +1064,23 @@ CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.13, plus Ruff, my
 ### Type checking
 
 Type checking is gradual. `python -m mypy` reads its scope from `[tool.mypy]` in `pyproject.toml`. That scope covers the cache manager and cache internals, the cleaning core, `_internal` helpers, I/O and enrichment packages, the analytics API, the accessor boundary (`_accessors`), and the profiling API, checked against `pandas-stubs`. The supported classes in `bynat/cleaning/base.py` remain a separate gradual-typing boundary.
+
+For typed `df.bynat` signatures, construct or annotate frames with `bynat.pandas_typing.DataFrame`, which is backed by a generated typing-only stub (`bynat/_accessors/dataframe.pyi`):
+
+```python
+from typing import cast
+
+import pandas as pd
+from bynat.pandas_typing import DataFrame
+
+df = DataFrame({"value": [1, 2]})
+df.bynat.drop_by_substring("unused")
+
+existing_df = pd.DataFrame({"value": [1, 2]})
+typed_df = cast(DataFrame, existing_df)
+```
+
+At runtime `DataFrame` is `pandas.DataFrame`, so behavior is unchanged. A bare `pd.DataFrame` still resolves `df.bynat` as `Series[Any]` because pandas-stubs declares `DataFrame.__getattr__` that way; use `cast(DataFrame, existing_df)` as shown above.
 
 To bring a module into scope:
 

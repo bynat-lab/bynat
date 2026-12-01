@@ -208,6 +208,11 @@ This section contains mandatory, enforceable requirements specific to the `bynat
   6. Splitting or moving files MUST preserve logical grouping, test ownership, fixtures, and existing coverage, and MUST respect the size ceiling in `BYNAT-ARCH-4`.
   7. Where the correct grouping is ambiguous, the files stay at the parent level unless a concrete narrower responsibility can be named, and the resolution MUST be recorded with the directory.
   [BP]
+- **BYNAT-ARCH-13: Named Cross-Package Exception Enforcement.** A new cross-package private import MUST be registered by exact importing module, imported module, and symbol in `tests/contracts/architecture/dependency_helpers.py` and mirrored in `docs/ARCHITECTURE_CONSTITUTION.md` §2.5. The analytics package MAY import only `bynat._internal.suggestions.suggest_closest`; a contract test MUST reject any second analytics import from `bynat`. `bynat/_internal/` MAY import only `difflib`, `json`, `typing`, and `numpy` absolutely; a test MUST reject every other absolute import by name. [BP]
+- **BYNAT-ARCH-14: Standard-Library `sqlite3` Guard.** All caching layers MUST import `sqlite3` through `caching/_internal/sqlite_guard.py` (ARCH-107). Tests MUST verify that a simulated build without `sqlite3` fails `import bynat` with the single documented message and that the normal import exposes the stdlib module object. [BP]
+- **BYNAT-ARCH-16: Export Delegation Parity.** `io.save_to_json`/`save_to_sql` and `_accessors/_export_glue.py` each validate inline (accepted duplication; no shared normalization layer). `BaseData` delegates to `io`; the accessor binds the glue. Tests MUST compare behavior over a table of valid/invalid inputs — including empty `file_path`, invalid `orient`/`if_exists`, and connection-field normalization cases — across io, BaseData and accessor, so drift between the two copies fails. [BP]
+- **BYNAT-ARCH-17: Accessor Guard Ownership.** The analytics `inplace` rejection guard belongs in `_accessors/_binding.py` (ARCH-018/092/094), not at the top of `dataframe.py`; its `TypeError` type and message are pinned by unit tests. [BP]
+- **BYNAT-ARCH-18: Analytics and Profile Binding.** The five analytics accessor methods bind directly to `analytics._insights.build_*` through `_analytics_frame_method` in `_binding.py`; accessor docs are accessor-owned and are not compared with core `build_*` docstrings. The `BaseData`-aware `profile` dispatch lives in `_accessors/_profile_dispatch.py`; `profiling.profile` stays unchanged. [BP]
 
 ### 3.2 Required DataFrame Cases and Assertion Standards (DF and BYNAT-ASSERT)
 
@@ -399,11 +404,14 @@ The following requirements apply to all public frame-to-frame transformations ac
 - **BYNAT-API-1: Public Entry Points.** Tests MUST verify public accessibility through documented entry points: `bynat`, `bynat.analytics`, `bynat.cleaning`, `bynat.caching`, `bynat.profiling`, `Analyzer`, `df.bynat`, `BaseData`, `CsvFile`, and `JsonFile`. [BP]
 - **BYNAT-API-2: Strict `bynat.cleaning.__all__` Boundary.** The `bynat.cleaning` namespace MUST export ONLY `["BaseData", "CsvFile", "JsonFile"]`. Profiling functions MUST be imported from `bynat.profiling`, accessor APIs from `bynat._accessors`, and loader helpers from `bynat.cleaning.io`. Tests MUST enforce this boundary via `tests/contracts/api/test_docstring_and_signature_drift.py`. [BP]
 - **BYNAT-API-3: Contract Pinning for Caching and Enrichment Defaults.** Contract tests MUST pin documented caching exports (`CacheManager`, `shared_cache_manager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR`) and default enrichment providers (`GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource`). [BP]
-- **BYNAT-API-4: Signature and Docstring Synchronization.** Runtime `inspect.signature` and docstrings on `BaseData` and `df.bynat` MUST stay synchronized with shared implementation functions. Synchronization is verified by `tests/contracts/api/test_docstring_and_signature_drift.py`, with `bynat/_accessors/dataframe.py` as the shared implementation source. [BP]
+- **BYNAT-API-4: Signature and Docstring Synchronization.** Runtime `inspect.signature` on `BaseData` MUST stay synchronized with shared implementation functions, while `df.bynat` docstrings MUST be literal accessor-facing text declared beside each binding in `bynat/_accessors/dataframe.py`. The 18 inplace method groups keep matching `frame`/`None`/`frame | None` overloads on the `BaseData` and accessor surfaces; the functional surface has no `inplace` and stays a plain frame return. The three report `__getitem__` groups keep their literal-key overloads plus a final `str` fallback. Verification is split between `tests/contracts/api/test_docstring_and_signature_drift.py` and `tests/contracts/api/test_accessor_docstring_contract.py`. [BP]
 - **BYNAT-API-5: Offline Provider Fakes vs Real Optional Extras Integration.**
   - Network-backed optional dependencies (`deep-translator`, `langdetect`, `geopy`, `yfinance`, `spacy`) MUST be stubbed with offline test doubles (`DictTranslator`, `BatchTranslator`, `DictGeocoder`, `FakeRates`). Live network calls are strictly prohibited.
   - Offline-capable optional extras (`pyahocorasick`, `SQLAlchemy` with SQLite) MUST execute real integration tests when installed. [BP]
 - **BYNAT-API-6: Cache Directory Isolation via `BYNAT_CACHE_DIR`.** Every caching test and cleaning method exercising caching MUST redirect `BYNAT_CACHE_DIR` to a `tmp_path` fixture to prevent writing to `Settings/Cache Data/Automated`. [BP]
+- **BYNAT-API-7: Optional-Import Install Commands.** `import_optional` MUST derive distribution → extra from `[project.optional-dependencies]` and include the exact `pip install 'bynat[<extra>]'` command in every `ImportError`. Tests MUST cover every lazy distribution and assert both the distribution and its install command. [BP]
+- **BYNAT-API-8: Fixed-Choice Literal Surfaces.** Fixed-choice string parameters MUST use one named `Literal` alias per private core module (ARCH-105), and the accessor stub MUST render those aliases as `Literal[...]`. `agg_func` stays `str`; its docstrings MUST list common aggregation names on the analytics, accessor, and stub surfaces. Contract tests MUST compare the alias on every surface and verify that invalid runtime values still raise or degrade as before. [BP]
+- **BYNAT-API-9: Report HTML Representation.** The rendering helpers live in `profiling/_internal/html_repr.py` (ARCH-106); `report.py` keeps only models and thin delegating methods. Tests MUST verify that all three models return an escaped HTML string from `_repr_html_`, that key fields appear, that a `<script>` column name is escaped, and that tables with more than 50 columns show the truncation row without JavaScript. [BP]
 
 ### 3.5 Markers, Pytest Configuration, Hypothesis Profiles, and Static Typing (BYNAT-MARK and BYNAT-CFG)
 
@@ -438,6 +446,7 @@ The following requirements apply to all public frame-to-frame transformations ac
   Profiles are activated via `--hypothesis-profile=<name>` or `HYPOTHESIS_PROFILE=<name>`. [BP]
 - **BYNAT-CFG-4: Static Type Checking with Mypy.** `pyproject.toml` includes both `bynat` and `tests` in the `[tool.mypy]` scope with `explicit_package_bases = true`. Test files MUST maintain type safety without type checker errors. [BP]
 - **BYNAT-CFG-5: Strict Xfail Policy.** All `xfail` markers MUST set `strict=True` and reference a tracked issue identifier. If a bug is fixed, the strict `xfail` immediately fails CI, forcing prompt test updating. [SB]
+- **BYNAT-CFG-6: Pyright and Stub Freshness in CI.** The `typecheck` job MUST pin Pyright (`pyright==1.1.414`), run it on `tests/contracts/api/typing_samples/`, and run `python tools/gen_accessor_stub.py --check`. The sample MUST cover accessor, `BaseData`, and submodule-level fixed-choice and `inplace` contracts with `assert_type`/`reveal_type`. [BP]
 
 ### 3.6 Coverage, Property Invariants, Mutation Testing, and Supporting Tooling (BYNAT-METRIC and BYNAT-TOOL)
 
@@ -458,9 +467,9 @@ The following requirements apply to all public frame-to-frame transformations ac
   3. Row count preservation (except documented explodes/drops).
   4. Output schema and dtype stability.
   5. Determinism across repeated executions with identical seeds. [BP]
-- **BYNAT-TOOL-1: Installed-Wheel Clean Virtualenv Verification.** `tools/verify_installed_wheel.py` builds a wheel in an isolated directory, installs it in a clean temporary virtualenv, and runs the test suite against the installed distribution to guarantee that packaging metadata (`py.typed`) and package files are complete. [BP]
+- **BYNAT-TOOL-1: Installed-Wheel Clean Virtualenv Verification.** `tools/verify_installed_wheel.py` builds a wheel in an isolated directory, installs it in a clean temporary virtualenv, and runs the complete copied `tests/` tree against the installed distribution to guarantee that packaging metadata (`py.typed`) and package files, including `bynat/_accessors/dataframe.pyi`, are complete. The test root has no repository-only files: a test that needs `pyproject.toml`, `README.md`, `docs/`, or `tools/` MUST resolve the repository root through `BYNAT_VERIFY_SOURCE_ROOT` with a source-tree path fallback, while a test that needs a shipped package file MUST resolve it through the imported module's `__file__`. Neither rule may gate the assertion behind a skip, so the check runs in the normal test job and in the installed-wheel run. [BP]
 - **BYNAT-TOOL-2: Performance Benchmarking Suite.** Scripts under `benchmarks/` measure performance against 0.3.0 baseline reference implementations. Benchmarks MUST NOT import test files. [BP]
-- **BYNAT-TOOL-3: Documentation Synchronization Verification.** Shared docstrings and signatures are verified against the `bynat/_accessors/dataframe.py` implementation by `tests/contracts/api/test_docstring_and_signature_drift.py`. [BP]
+- **BYNAT-TOOL-3: Documentation Synchronization Verification.** Shared docstrings and signatures are verified against the `bynat/_accessors/dataframe.py` implementation by `tests/contracts/api/test_docstring_and_signature_drift.py`; accessor docstrings are checked against accessor signatures and shared descriptions by `tests/contracts/api/test_accessor_docstring_contract.py`; generated-stub freshness and stub-vs-runtime signatures are verified by `tests/contracts/api/test_accessor_stub.py`, with regeneration via `python tools/gen_accessor_stub.py --check`. Public return `TypedDict` keys are pinned against real runtime output by `tests/contracts/api/test_typing_shapes.py`. [BP]
 
 ---
 
@@ -475,7 +484,7 @@ This section documents how the Continuous Integration workflows in `.github/work
 | Job Name | Operating System | Python Version | Exact Command(s) Executed | Purpose & Rules Enforced |
 |---|---|---|---|---|
 | `lint` | `ubuntu-latest` | 3.11 | `ruff check bynat tests benchmarks` | Code style, import sorting, and linting rules. |
-| `typecheck` | `ubuntu-latest` | 3.11 | `pip install . mypy pandas-stubs pytest hypothesis`<br>`python -m mypy` | Static type checking for `bynat` and `tests` (`BYNAT-CFG-4`). |
+| `typecheck` | `ubuntu-latest` | 3.11 | `pip install . mypy pandas-stubs pytest hypothesis`<br>`python -m mypy`<br>`python -m pip install pyright==1.1.414`<br>`python tools/gen_accessor_stub.py --check`<br>`python -m pyright tests/contracts/api/typing_samples/` | Static type checking for `bynat` and `tests` (`BYNAT-CFG-4`), pinned Pyright on typing samples and generated-stub freshness (`BYNAT-CFG-6`). |
 | `test` (Matrix Leg 1) | `ubuntu-latest` | 3.11 | `pip install . pytest pytest-cov hypothesis build`<br>`python -m build`<br>`python -m compileall -q bynat tests`<br>`python -m pytest --cov=bynat --cov-branch --cov-report=term-missing --cov-report=xml`<br>`python tools/verify_installed_wheel.py` | Full core unit/integration suite, branch coverage gate (`BYNAT-METRIC-3`), and installed wheel verification (`BYNAT-TOOL-1`). |
 | `test` (Matrix Legs 2-4) | `ubuntu-latest` & `windows-latest` | 3.11 & 3.13 | `pip install . pytest pytest-cov hypothesis build`<br>`python -m build`<br>`python -m compileall -q bynat tests`<br>`python -m pytest -q` | Cross-platform compatibility and matrix execution parity across Linux/Windows and Python 3.11/3.13. |
 | `test-extras` | `ubuntu-latest` | 3.11 | `pip install ".[translation,geocoding,currency,categorization,nlp,sql]" pytest hypothesis`<br>`python -m pytest -m extras -rs` | Optional dependency integration suite exercising all extras (`BYNAT-MARK-3`). |
@@ -517,6 +526,7 @@ Developers and automated agents can reproduce the exact CI verification pipeline
 ```bash
 ruff check bynat tests benchmarks
 python -m mypy
+python tools/gen_accessor_stub.py --check
 python -m pytest -q
 python -m pytest -m extras -rs
 python tools/verify_installed_wheel.py

@@ -11,20 +11,25 @@ This module is private and not part of the public API. Use
 """
 
 import logging
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 import pandas as pd
 
+from bynat._internal.suggestions import suggest_closest
+
 from ._internal import apply_computed_rules, apply_filters
 
 __all__ = [
+    "AnalyticsOrient",
     "build_categorical_distribution",
     "build_numerical_aggregation",
     "build_time_series",
     "build_kpi_value",
     "build_bins",
 ]
+
+AnalyticsOrient = Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index']
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +41,7 @@ def build_categorical_distribution(
     show_others: bool = False,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Build distribution counts for a categorical column.
@@ -69,7 +74,7 @@ def build_categorical_distribution(
         return {"data": []}
 
     if x_col not in data.columns:
-        logger.warning("Column %r not found", x_col)
+        logger.warning("Column %r not found%s", x_col, suggest_closest(x_col, data.columns))
         return {"data": []}
 
     grouped = data[x_col].value_counts().reset_index()
@@ -118,7 +123,7 @@ def build_numerical_aggregation(
     show_others: bool = False,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Aggregate a numeric column by category.
@@ -135,7 +140,7 @@ def build_numerical_aggregation(
         dataframe (pd.DataFrame): Source dataset (not mutated).
         x_col (str): Grouping column.
         y_col (str): Numeric column to aggregate.
-        agg_func (str): Aggregation function name (e.g. `mean`, `sum`, `median`).
+        agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`).
         round_value (int): Decimal places used when the aggregated value is numeric.
         top_n (int | None): Optional cap for highest `y` rows.
         show_others (bool): Collapse categories outside `top_n` into `"Others"`.
@@ -156,7 +161,9 @@ def build_numerical_aggregation(
 
     missing = [c for c in (x_col, y_col) if c not in data.columns]
     if missing:
-        logger.warning("Columns %r not found", missing)
+        logger.warning(
+            "Columns %r not found%s", missing, suggest_closest(missing[0], data.columns)
+        )
         return {"data": []}
 
     valid_data = data.dropna(subset=[y_col])
@@ -220,7 +227,7 @@ def build_time_series(
     agg_func: str = "count",
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Build a time-series aggregation from a date/datetime column.
@@ -242,7 +249,7 @@ def build_time_series(
         date_col (str): Source datetime/date column used for time bucketing.
         time_period (str): Time bucket granularity.
         num_col (str | None): Optional numeric column for non-count aggregation.
-        agg_func (str): Aggregation function for `num_col`.
+        agg_func (str): Aggregation function for `num_col` (common values: `mean`, `sum`, `median`, `min`, `max`, `count`).
         filters (dict[str, Any] | None): Optional filters applied before aggregation.
         rules (list[dict[str, Any]] | None): Optional computed rules on output rows.
         orient (str): Output orientation for `DataFrame.to_dict`.
@@ -259,7 +266,7 @@ def build_time_series(
         return {"data": []}
 
     if date_col not in data.columns:
-        logger.warning("Column %r not found", date_col)
+        logger.warning("Column %r not found%s", date_col, suggest_closest(date_col, data.columns))
         return {"data": []}
 
     data = data.dropna(subset=[date_col]).copy()
@@ -294,7 +301,7 @@ def build_time_series(
 
     if num_col and agg_func != "count":
         if num_col not in data.columns:
-            logger.warning("Column %r not found", num_col)
+            logger.warning("Column %r not found%s", num_col, suggest_closest(num_col, data.columns))
             return {"data": []}
 
         try:
@@ -359,7 +366,7 @@ def build_kpi_value(
         dataframe (pd.DataFrame): Source dataset (not mutated).
         column (str): Source column used when `agg_func` is not `count`. Also
             the default card title.
-        agg_func (str): Aggregation function name; `count` uses row count.
+        agg_func (str): Aggregation function name (common values: `mean`, `sum`, `median`, `min`, `max`, `count`); `count` uses row count.
         round_value (int): Decimal places for float results. `0` skips rounding.
         filters (dict[str, Any] | None): Optional filters applied before computation.
         **kwargs: Optional metadata for the card. `title` customizes the KPI
@@ -377,7 +384,7 @@ def build_kpi_value(
         value = len(data)
     else:
         if column not in data.columns:
-            logger.warning("Column %r not found", column)
+            logger.warning("Column %r not found%s", column, suggest_closest(column, data.columns))
             value = None
 
         else:
@@ -422,7 +429,7 @@ def build_bins(
     bins: int = 10,
     filters: dict[str, Any] | None = None,
     rules: list[dict[str, Any]] | None = None,
-    orient: str = "records",
+    orient: AnalyticsOrient = "records",
     **kwargs: Any,
 ) -> dict[str, Any]:
     """Create histogram bins for a numeric column.
@@ -452,7 +459,7 @@ def build_bins(
         return {"data": []}
 
     if col not in data.columns:
-        logger.warning("Column %r not found", col)
+        logger.warning("Column %r not found%s", col, suggest_closest(col, data.columns))
         return {"data": []}
 
     if isinstance(bins, bool) or not isinstance(bins, int) or bins <= 0:

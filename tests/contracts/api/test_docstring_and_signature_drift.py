@@ -67,8 +67,12 @@ def test_runtime_inspect_signature_and_help_preserved():
         "fallback_global", "get_hierarchical_stats"
     ]
     assert "cache_manager" not in inspect.signature(df.bynat.convert_to_usd).parameters
-    assert df.bynat.convert_to_usd.__doc__ == _currency.convert_to_usd.__doc__
-    assert df.bynat.fill_missing.__doc__ == _stats.fill_missing.__doc__
+    assert df.bynat.convert_to_usd.__doc__ != _currency.convert_to_usd.__doc__
+    assert 'cache_manager' not in inspect.getdoc(df.bynat.convert_to_usd)
+    assert 'inplace (bool)' in inspect.getdoc(df.bynat.fill_missing)
+    assert 'Returns' in inspect.getdoc(df.bynat.fill_missing)
+    assert df.bynat.fill_missing_from.__doc__ != _stats.fill_missing_from.__doc__
+    assert 'inplace (bool)' in inspect.getdoc(df.bynat.fill_missing_from)
 
     base_from_sig = inspect.signature(BaseData.fill_missing_from)
     assert "dataset" in base_from_sig.parameters
@@ -94,7 +98,8 @@ def test_runtime_inspect_signature_and_help_preserved():
         "dataset", "target_cols", "inplace", "match_cols", "targets", "strategy",
         "hierarchy_cols", "min_samples", "fallback_global", "get_hierarchical_stats"
     ]
-    assert df.bynat.fill_missing_from.__doc__ == _stats.fill_missing_from.__doc__
+    assert df.bynat.fill_missing_from.__doc__ != _stats.fill_missing_from.__doc__
+    assert 'inplace (bool)' in inspect.getdoc(df.bynat.fill_missing_from)
 
 
 def test_documented_caching_exports_and_cleaning_namespace_boundary():

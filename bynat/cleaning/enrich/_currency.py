@@ -31,7 +31,7 @@ def convert_to_usd(
     provider: RateSource | None = None,
     cache_manager: CacheManager,
 ) -> FrameT:
-    """Convert salary-like columns to USD using country and year rates.
+    """Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
     Notes:
         Currency codes and exchange rates are cached to reduce repeated

@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from bynat.analytics import Analyzer
+from bynat.analytics._insights import AnalyticsOrient
 from bynat.cleaning.base import BaseData
 
 
@@ -62,7 +63,8 @@ def test_analytics_contract_output_keys_and_orients() -> None:
     assert res_records["title"] == "Cat Title"
     assert res_records["unit"] == "items"
 
-    for orient in ["list", "dict", "index"]:
+    orient_values: list[AnalyticsOrient] = ["list", "dict", "index"]
+    for orient in orient_values:
         res_map = analyzer.get_categorical_distribution("cat", orient=orient)
         assert isinstance(res_map["data"], dict)
 

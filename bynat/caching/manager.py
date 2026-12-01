@@ -4,6 +4,7 @@ import copy
 import logging
 import os
 from os import PathLike
+from typing import Any
 
 from . import _registry as _cache_registry
 from ._internal import normalize_cache_dir, validate_cache_key
@@ -93,7 +94,7 @@ class CacheManager:
         self.caches: dict[str, dict] = {}
         self._baselines: dict[str, dict] = {}
 
-    def load_function_cache(self, func_name: str) -> dict:
+    def load_function_cache(self, func_name: str) -> dict[str, dict[str, Any]]:
         """Load a function cache from SQLite into memory on first access.
 
         The SQLite backend is created on first public access for any function.
@@ -127,7 +128,7 @@ class CacheManager:
 
         return self.caches[func_name]
 
-    def get_column_cache(self, func_name: str, col_name: str) -> dict:
+    def get_column_cache(self, func_name: str, col_name: str) -> dict[str, Any]:
         """Return a nested cache bucket for a specific function and column.
 
         Args:

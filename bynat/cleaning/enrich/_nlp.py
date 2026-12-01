@@ -31,7 +31,7 @@ def extract_entities_nlp(
     cache_manager: CacheManager,
     **target_cols_and_json_keys: Any
 ) -> FrameT:
-    """Extract cached lexicon entities from text with spaCy lemmatization.
+    """Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
     Notes:
         Terms are loaded from a JSON file or dictionary, grouped by target

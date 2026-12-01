@@ -28,7 +28,7 @@ def extract_keywords(
     use_regex: bool = False,
     **target_cols_and_keywords: Any
 ) -> FrameT:
-    """Extract case-insensitive keyword matches into Title Case columns.
+    """Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
     Notes:
         - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -249,7 +249,7 @@ def categorize_by_reference(
     reference: dict,
     default_category: str = 'Other'
 ) -> FrameT:
-    """Categorize text into broader groups using a reference lexicon.
+    """Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
     This method scans one or more source text columns for specific keywords defined in a
     lexicon dictionary. If a match is found, the dictionary's key (the category)

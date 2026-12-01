@@ -1,13 +1,16 @@
 """Column renaming, dropping, reordering, moving, and reshaping helpers."""
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import pandas as pd
+
+from bynat._internal.suggestions import suggest_closest
 
 from ._internal import FrameT, like
 
 __all__ = [
+    "ColumnPosition",
     "align_lat_lng",
     "drop_CLASS_columns",
     "drop_by_substring",
@@ -18,6 +21,8 @@ __all__ = [
     "reorder_columns",
     "split_list_objects",
 ]
+
+ColumnPosition = Literal['before', 'after']
 
 
 def drop_by_substring(df: FrameT, substring: str) -> FrameT:
@@ -310,7 +315,10 @@ def melt_transform_pivot(
 
     missing_id_vars = [col for col in id_vars if col not in df.columns]
     if missing_id_vars:
-        raise ValueError(f"id_vars not found in dataframe: {missing_id_vars}")
+        raise ValueError(
+            f"id_vars not found in dataframe: {missing_id_vars}"
+            + suggest_closest(missing_id_vars[0], df.columns)
+        )
 
     if value_vars is None:
         value_vars = [col for col in df.columns if col not in id_vars]
@@ -322,7 +330,10 @@ def melt_transform_pivot(
 
     missing_value_vars = [col for col in value_vars if col not in df.columns]
     if missing_value_vars:
-        raise ValueError(f"value_vars not found in dataframe: {missing_value_vars}")
+        raise ValueError(
+            f"value_vars not found in dataframe: {missing_value_vars}"
+            + suggest_closest(missing_value_vars[0], df.columns)
+        )
 
     if not value_vars:
         raise ValueError("value_vars must contain at least one column after excluding id_vars")
@@ -435,11 +446,17 @@ def melt_transform_pivot(
     valid_pivot_columns = set(id_vars + [var_name])
     missing_pivot_index = [col for col in actual_pivot_index if col not in valid_pivot_columns]
     if missing_pivot_index:
-        raise ValueError(f"pivot_index columns are not available after melting: {missing_pivot_index}")
+        raise ValueError(
+            f"pivot_index columns are not available after melting: {missing_pivot_index}"
+            + suggest_closest(missing_pivot_index[0], valid_pivot_columns)
+        )
 
     missing_pivot_columns = [col for col in pivot_columns_list if col not in valid_pivot_columns]
     if missing_pivot_columns:
-        raise ValueError(f"pivot_columns are not available after melting: {missing_pivot_columns}")
+        raise ValueError(
+            f"pivot_columns are not available after melting: {missing_pivot_columns}"
+            + suggest_closest(missing_pivot_columns[0], valid_pivot_columns)
+        )
 
     overlapping_pivot_columns = [col for col in pivot_columns_list if col in actual_pivot_index]
     if overlapping_pivot_columns:
@@ -462,7 +479,7 @@ def melt_transform_pivot(
     return like(df, pivoted)
 
 
-def move_column(df: FrameT, col_to_move: str, col_target: str, position: str = "after") -> FrameT:
+def move_column(df: FrameT, col_to_move: str, col_target: str, position: ColumnPosition = "after") -> FrameT:
     """Move a specific column to a new position relative to a target column.
 
     Args:

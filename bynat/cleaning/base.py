@@ -8,16 +8,26 @@ support it, and `JsonFile` / `CsvFile` load data directly from disk.
 
 import os
 from collections.abc import Callable, Iterable
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Literal, Self, get_type_hints, overload
 
 import numpy as np
 import pandas as pd
 
 from bynat.caching import CacheManager
-from bynat.profiling import profile
+from bynat.profiling import ProfileReport, profile
+
+if TYPE_CHECKING:
+    from bynat.profiling.report import ProfileReportDict
+else:
+    # Keep the public profiling import above; bind the TypedDict from its
+    # owner model so annotations resolve at runtime without a deep import.
+    ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 from . import _columns, _stats, _text, io
+from ._columns import ColumnPosition
 from ._internal import is_basedata_type
+from ._stats import FillStrategy
+from ._writers import IfExists, JsonOrient
 from .enrich import _currency, _geocode, _nlp, _translate
 from .enrich.providers import Geocoder, RateSource, Translator
 
@@ -195,6 +205,12 @@ class BaseData(pd.DataFrame):
         return pd.DataFrame(self)
 
 
+    @overload
+    def drop_by_substring(self, substring: str, inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def drop_by_substring(self, substring: str, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def drop_by_substring(self, substring: str, inplace: bool = False) -> Self | None: ...
     def drop_by_substring(self, substring: str, inplace: bool = False) -> Self | None:
         """Drop all columns that contain a specific substring within their names.
 
@@ -230,6 +246,12 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.drop_by_substring(self, substring), inplace)
 
 
+    @overload
+    def drop_CLASS_columns(self, inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def drop_CLASS_columns(self, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def drop_CLASS_columns(self, inplace: bool = False) -> Self | None: ...
     def drop_CLASS_columns(self, inplace: bool = False) -> Self | None:
         """Drop all columns that contain the substring "__CLASS__" from the data.
 
@@ -261,6 +283,12 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.drop_CLASS_columns(self), inplace)
 
 
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def rename_by_substring(self, old_substring: str, new_substring: str, inplace: bool = False) -> Self | None: ...
     def rename_by_substring(self, old_substring: str, new_substring: str, inplace: bool = False) -> Self | None:
         """Rename columns by replacing a specific substring with a new one.
 
@@ -294,6 +322,12 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.rename_by_substring(self, old_substring, new_substring), inplace)
 
 
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = "_", inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = "_", inplace: Literal[True] = True) -> None: ...
+    @overload
+    def rename_all_DOTS(self, unified_separator: str = "_", inplace: bool = False) -> Self | None: ...
     def rename_all_DOTS(self, unified_separator: str = "_", inplace: bool = False) -> Self | None:
         """Replace dots in column names with a unified separator.
 
@@ -325,6 +359,12 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.rename_all_DOTS(self, unified_separator), inplace)
 
 
+    @overload
+    def reorder_columns(self, *first_cols, inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def reorder_columns(self, *first_cols, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def reorder_columns(self, *first_cols, inplace: bool = False) -> Self | None: ...
     def reorder_columns(self, *first_cols, inplace: bool = False) -> Self | None:
         """Reorder the dataframe by moving a specified list of columns to the front.
 
@@ -360,6 +400,48 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.reorder_columns(self, *first_cols), inplace)
 
 
+    @overload
+    def melt_transform_pivot(
+        self,
+        id_vars: list | str,
+        value_vars: list | str | None = None,
+        transform_func: Callable | None = None,
+        aggfunc: str | Callable = 'first',
+        var_name: str = 'variable_name',
+        value_name: str = 'variable_value',
+        pivot_index: list | str | None = None,
+        pivot_columns: list | str | None = None,
+        inplace: Literal[False] = False,
+        **kwargs
+    ) -> Self: ...
+    @overload
+    def melt_transform_pivot(
+        self,
+        id_vars: list | str,
+        value_vars: list | str | None = None,
+        transform_func: Callable | None = None,
+        aggfunc: str | Callable = 'first',
+        var_name: str = 'variable_name',
+        value_name: str = 'variable_value',
+        pivot_index: list | str | None = None,
+        pivot_columns: list | str | None = None,
+        inplace: Literal[True] = True,
+        **kwargs
+    ) -> None: ...
+    @overload
+    def melt_transform_pivot(
+        self,
+        id_vars: list | str,
+        value_vars: list | str | None = None,
+        transform_func: Callable | None = None,
+        aggfunc: str | Callable = 'first',
+        var_name: str = 'variable_name',
+        value_name: str = 'variable_value',
+        pivot_index: list | str | None = None,
+        pivot_columns: list | str | None = None,
+        inplace: bool = False,
+        **kwargs
+    ) -> Self | None: ...
     def melt_transform_pivot(
         self,
         id_vars: list | str,
@@ -385,7 +467,7 @@ class BaseData(pd.DataFrame):
             Use `pivot_index` and `pivot_columns` only when you want a different
             pivot layout from the melted dataframe.
 
-            The standalone function never modifies `df`.
+            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             id_vars (list | str): Column(s) to use as identifier variables.
@@ -453,7 +535,13 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
-    def move_column(self, col_to_move: str, col_target: str, position: str = "after", inplace: bool = False) -> Self | None:
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: Literal[True] = True) -> None: ...
+    @overload
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: bool = False) -> Self | None: ...
+    def move_column(self, col_to_move: str, col_target: str, position: ColumnPosition = "after", inplace: bool = False) -> Self | None:
         """Move a specific column to a new position relative to a target column.
 
         Args:
@@ -491,6 +579,12 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.move_column(self, col_to_move, col_target, position), inplace)
 
 
+    @overload
+    def align_lat_lng(self, inplace: Literal[False] = False) -> Self: ...
+    @overload
+    def align_lat_lng(self, inplace: Literal[True] = True) -> None: ...
+    @overload
+    def align_lat_lng(self, inplace: bool = False) -> Self | None: ...
     def align_lat_lng(self, inplace: bool = False) -> Self | None:
         """Place the longitude column immediately after the latitude column.
 
@@ -523,6 +617,33 @@ class BaseData(pd.DataFrame):
         return self._finish(_columns.align_lat_lng(self), inplace)
 
 
+    @overload
+    def extract_keywords(
+            self,
+            *source_cols,
+            inplace: Literal[False] = False,
+            remove_extracted: bool = False,
+            use_regex: bool = False,
+            **target_cols_and_keywords
+    ) -> Self: ...
+    @overload
+    def extract_keywords(
+            self,
+            *source_cols,
+            inplace: Literal[True] = True,
+            remove_extracted: bool = False,
+            use_regex: bool = False,
+            **target_cols_and_keywords
+    ) -> None: ...
+    @overload
+    def extract_keywords(
+            self,
+            *source_cols,
+            inplace: bool = False,
+            remove_extracted: bool = False,
+            use_regex: bool = False,
+            **target_cols_and_keywords
+    ) -> Self | None: ...
     def extract_keywords(
             self,
             *source_cols,
@@ -531,7 +652,7 @@ class BaseData(pd.DataFrame):
             use_regex: bool = False,
             **target_cols_and_keywords
     ) -> Self | None:
-        """Extract case-insensitive keyword matches into Title Case columns.
+        """Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
         Notes:
             - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -555,7 +676,7 @@ class BaseData(pd.DataFrame):
               neither raises when the dependency is missing.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols: Variable number of column names to search within. Column
@@ -603,6 +724,36 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def split_list_objects(
+            self,
+            source_col: str,
+            remove_source_col: bool = False,
+            explode_rows: bool = False,
+            cartesian_explode: bool = False,
+            inplace: Literal[False] = False,
+            **target_cols_and_indices
+    ) -> Self: ...
+    @overload
+    def split_list_objects(
+            self,
+            source_col: str,
+            remove_source_col: bool = False,
+            explode_rows: bool = False,
+            cartesian_explode: bool = False,
+            inplace: Literal[True] = True,
+            **target_cols_and_indices
+    ) -> None: ...
+    @overload
+    def split_list_objects(
+            self,
+            source_col: str,
+            remove_source_col: bool = False,
+            explode_rows: bool = False,
+            cartesian_explode: bool = False,
+            inplace: bool = False,
+            **target_cols_and_indices
+    ) -> Self | None: ...
     def split_list_objects(
             self,
             source_col: str,
@@ -631,7 +782,7 @@ class BaseData(pd.DataFrame):
             - **Sentinel Values**: An index of `None` or `'all'` copies the whole
               source list into the target column.
             - Exploding rows changes the row count and resets the index.
-            - The standalone function never modifies `df`. A missing `source_col` returns an
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
               unchanged copy.
 
         Args:
@@ -691,6 +842,30 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def impute_by_language(
+            self,
+            reference_col: str,
+            *target_cols,
+            target_lang: str = 'en',
+            inplace: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def impute_by_language(
+            self,
+            reference_col: str,
+            *target_cols,
+            target_lang: str = 'en',
+            inplace: Literal[True] = True
+    ) -> None: ...
+    @overload
+    def impute_by_language(
+            self,
+            reference_col: str,
+            *target_cols,
+            target_lang: str = 'en',
+            inplace: bool = False
+    ) -> Self | None: ...
     def impute_by_language(
             self,
             reference_col: str,
@@ -698,7 +873,7 @@ class BaseData(pd.DataFrame):
             target_lang: str = 'en',
             inplace: bool = False
     ) -> Self | None:
-        """Impute target values from a reference column and preferred language.
+        """Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         Notes:
             - **Dependencies**: This method requires the `langdetect` library.
@@ -709,7 +884,7 @@ class BaseData(pd.DataFrame):
                 3. Auto-Generation: If no valid translation is found, it generates a fallback name by title-casing the reference column.
             - **Deterministic Output**:
                 The `langdetect` seed is fixed to 0 to ensure consistent results across multiple runs.
-            - The standalone function never modifies `df`. A missing `reference_col` or a
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
                 target column that is not present in `df` is skipped, and a frame
                 with no valid target column is returned unchanged.
 
@@ -752,6 +927,51 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def translate_conditional_column(
+        self,
+        partition_col: str,
+        detect_col: str,
+        target_col: str,
+        target_lang: str = 'en',
+        sample_size: int = 10,
+        number_of_samples: int = 3,
+        threshold: float = 0.5,
+        save_every: int = 1000,
+        inplace: Literal[False] = False,
+        random_state: int | np.random.Generator | np.random.RandomState | None = 0,
+        provider: Translator | None = None,
+    ) -> Self: ...
+    @overload
+    def translate_conditional_column(
+        self,
+        partition_col: str,
+        detect_col: str,
+        target_col: str,
+        target_lang: str = 'en',
+        sample_size: int = 10,
+        number_of_samples: int = 3,
+        threshold: float = 0.5,
+        save_every: int = 1000,
+        inplace: Literal[True] = True,
+        random_state: int | np.random.Generator | np.random.RandomState | None = 0,
+        provider: Translator | None = None,
+    ) -> None: ...
+    @overload
+    def translate_conditional_column(
+        self,
+        partition_col: str,
+        detect_col: str,
+        target_col: str,
+        target_lang: str = 'en',
+        sample_size: int = 10,
+        number_of_samples: int = 3,
+        threshold: float = 0.5,
+        save_every: int = 1000,
+        inplace: bool = False,
+        random_state: int | np.random.Generator | np.random.RandomState | None = 0,
+        provider: Translator | None = None,
+    ) -> Self | None: ...
     def translate_conditional_column(
         self,
         partition_col: str,
@@ -766,7 +986,7 @@ class BaseData(pd.DataFrame):
         random_state: int | np.random.Generator | np.random.RandomState | None = 0,
         provider: Translator | None = None,
     ) -> Self | None:
-        """Translate a target column when sampled text is in another language.
+        """Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method groups data by `partition_col`, samples text from `detect_col` to determine
         if the language matches `target_lang`. If the percentage of matches is below the
@@ -776,7 +996,7 @@ class BaseData(pd.DataFrame):
         A partition is skipped when it has no detectable text, and its rows keep
         their original values. A translated value is Title-Cased, and a value
         that came back empty or as an error string is left untranslated and
-        uncached. The standalone function never modifies `df`; when any of the three
+        uncached. With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. When any of the three
         required columns is missing an unchanged copy is returned.
 
         Args:
@@ -849,6 +1069,33 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def translate_categorical_column(
+            self,
+            target_col: str,
+            target_lang: str = 'en',
+            save_every: int = 1000,
+            inplace: Literal[False] = False,
+            provider: Translator | None = None,
+    ) -> Self: ...
+    @overload
+    def translate_categorical_column(
+            self,
+            target_col: str,
+            target_lang: str = 'en',
+            save_every: int = 1000,
+            inplace: Literal[True] = True,
+            provider: Translator | None = None,
+    ) -> None: ...
+    @overload
+    def translate_categorical_column(
+            self,
+            target_col: str,
+            target_lang: str = 'en',
+            save_every: int = 1000,
+            inplace: bool = False,
+            provider: Translator | None = None,
+    ) -> Self | None: ...
     def translate_categorical_column(
             self,
             target_col: str,
@@ -857,7 +1104,7 @@ class BaseData(pd.DataFrame):
             inplace: bool = False,
             provider: Translator | None = None,
     ) -> Self | None:
-        """Translate all unique categories in one column automatically.
+        """Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method optimizes performance and API usage by translating only unique
         values (categories) and utilizing a caching mechanism to avoid re-translating
@@ -866,7 +1113,7 @@ class BaseData(pd.DataFrame):
         Notes:
             Cache keys are stored as strings so non-string categories remain
             reusable after the cache is saved and loaded again.
-            The standalone function never modifies `df`. A missing `target_col` or a column
+            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
             with no non-null values returns an unchanged copy, and a translation
             that came back empty is left untranslated and uncached.
 
@@ -919,6 +1166,12 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: Literal[False] = False, **target_cols_and_substrings) -> Self: ...
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: Literal[True] = True, **target_cols_and_substrings) -> None: ...
+    @overload
+    def truncate_after_substring(self, regex: bool = True, inplace: bool = False, **target_cols_and_substrings) -> Self | None: ...
     def truncate_after_substring(self, regex: bool = True, inplace: bool = False, **target_cols_and_substrings) -> Self | None:
         """Remove specific substrings and everything following them from target columns.
 
@@ -963,6 +1216,42 @@ class BaseData(pd.DataFrame):
         return self._finish(_text.truncate_after_substring(self, regex = regex, **target_cols_and_substrings), inplace)
 
 
+    @overload
+    def fill_missing_coordinates(
+        self,
+        *fallback_cols: str,
+        lat_col: str,
+        long_col: str,
+        save_every: int = 1000,
+        user_agent: str = "data_cleaning_core_geocoder",
+        retry_not_found: bool = False,
+        inplace: Literal[False] = False,
+        provider: Geocoder | None = None,
+    ) -> Self: ...
+    @overload
+    def fill_missing_coordinates(
+        self,
+        *fallback_cols: str,
+        lat_col: str,
+        long_col: str,
+        save_every: int = 1000,
+        user_agent: str = "data_cleaning_core_geocoder",
+        retry_not_found: bool = False,
+        inplace: Literal[True] = True,
+        provider: Geocoder | None = None,
+    ) -> None: ...
+    @overload
+    def fill_missing_coordinates(
+        self,
+        *fallback_cols: str,
+        lat_col: str,
+        long_col: str,
+        save_every: int = 1000,
+        user_agent: str = "data_cleaning_core_geocoder",
+        retry_not_found: bool = False,
+        inplace: bool = False,
+        provider: Geocoder | None = None,
+    ) -> Self | None: ...
     def fill_missing_coordinates(
         self,
         *fallback_cols: str,
@@ -974,7 +1263,7 @@ class BaseData(pd.DataFrame):
         inplace: bool = False,
         provider: Geocoder | None = None,
     ) -> Self | None:
-        """Fill missing latitude and longitude values by geocoding fallback location text.
+        """Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
         Notes:
             The method builds a location query from the supplied fallback
@@ -992,7 +1281,7 @@ class BaseData(pd.DataFrame):
             values. A failed query drops its leftmost comma-separated part and is
             retried until it resolves or runs out of parts.
 
-            The standalone function never modifies `df`. A missing coordinate column or no
+            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
             usable fallback column returns an unchanged copy; an internal helper
             query column is always removed before returning.
 
@@ -1041,6 +1330,39 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def convert_to_usd(
+        self,
+        *target_cols,
+        country_col: str,
+        year_col: str,
+        new_cols: bool = True,
+        round_decimals: int | None = None,
+        inplace: Literal[False] = False,
+        provider: RateSource | None = None,
+    ) -> Self: ...
+    @overload
+    def convert_to_usd(
+        self,
+        *target_cols,
+        country_col: str,
+        year_col: str,
+        new_cols: bool = True,
+        round_decimals: int | None = None,
+        inplace: Literal[True] = True,
+        provider: RateSource | None = None,
+    ) -> None: ...
+    @overload
+    def convert_to_usd(
+        self,
+        *target_cols,
+        country_col: str,
+        year_col: str,
+        new_cols: bool = True,
+        round_decimals: int | None = None,
+        inplace: bool = False,
+        provider: RateSource | None = None,
+    ) -> Self | None: ...
     def convert_to_usd(
         self,
         *target_cols,
@@ -1051,7 +1373,7 @@ class BaseData(pd.DataFrame):
         inplace: bool = False,
         provider: RateSource | None = None,
     ) -> Self | None:
-        """Convert salary-like columns to USD using country and year rates.
+        """Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
         Notes:
             Currency codes and exchange rates are cached to reduce repeated
@@ -1068,7 +1390,7 @@ class BaseData(pd.DataFrame):
             value. Conversion divides the value by the rate, so the rate is the
             amount of local currency per one USD.
 
-            The standalone function never modifies `df`. Missing `country_col` or `year_col`,
+            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
             no valid target column, or an empty frame returns an unchanged copy
             (a warning is logged for the first two).
 
@@ -1113,6 +1435,43 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
     def handle_outliers(
         self,
         *target_cols,
@@ -1120,7 +1479,15 @@ class BaseData(pd.DataFrame):
         min_samples: int = 5,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def handle_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Replace outlier values with missing values using hierarchical IQR rules.
 
         Notes:
@@ -1136,7 +1503,7 @@ class BaseData(pd.DataFrame):
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 the values are returned unchanged.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *target_cols: Numeric columns to evaluate for outliers. Names that do
@@ -1171,6 +1538,43 @@ class BaseData(pd.DataFrame):
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
 
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
     def drop_outliers(
         self,
         *target_cols,
@@ -1178,7 +1582,15 @@ class BaseData(pd.DataFrame):
         min_samples: int = 5,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def drop_outliers(
+        self,
+        *target_cols,
+        hierarchy_cols: list,
+        min_samples: int = 5,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Remove rows that contain outlier values based on hierarchical IQR rules.
 
         Notes:
@@ -1193,7 +1605,7 @@ class BaseData(pd.DataFrame):
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 no rows are dropped.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *target_cols: Numeric columns to inspect for outliers. Names that do
@@ -1228,16 +1640,71 @@ class BaseData(pd.DataFrame):
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
 
+    @overload
     def fill_missing(
         self,
         *target_cols,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def fill_missing(
+        self,
+        *target_cols,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Impute missing values by progressively relaxing a grouping hierarchy.
 
         Notes:
@@ -1253,7 +1720,7 @@ class BaseData(pd.DataFrame):
                 Hierarchy columns that are not present in `df` are ignored.
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned.
-            - The standalone function never modifies `df`. Statistics always come from `df`
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
@@ -1319,19 +1786,89 @@ class BaseData(pd.DataFrame):
 
 
 
+    @overload
     def fill_missing_from(
         self,
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
         targets: Any = None,
-        strategy: str = 'median',
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[False] = False,
+        get_hierarchical_stats: Literal[True]
+    ) -> tuple[Self, pd.DataFrame]: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[False] = False
+    ) -> None: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: Literal[True],
+        get_hierarchical_stats: Literal[True]
+    ) -> pd.DataFrame: ...
+    @overload
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: FillStrategy = 'median',
+        hierarchy_cols: list | str | None = None,
+        min_samples: int = 1,
+        fallback_global: bool = False,
+        inplace: bool = False,
+        get_hierarchical_stats: bool = False
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
+    def fill_missing_from(
+        self,
+        dataset: Any,
+        *target_cols: Any,
+        match_cols: dict[str, str] | None = None,
+        targets: Any = None,
+        strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False,
-    ) -> Self | tuple[Self, Self] | None:
+    ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
         """Impute missing values using statistics calculated from a reference dataset.
 
         Statistics are computed exclusively from `dataset` to avoid statistical
@@ -1365,7 +1902,7 @@ class BaseData(pd.DataFrame):
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned. Hierarchy
                 columns must exist in both `df` and `dataset`.
-            - The standalone function never modifies `df`, and `dataset` is never modified.
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
 
         Args:
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
@@ -1419,7 +1956,7 @@ class BaseData(pd.DataFrame):
         Examples:
         ```
             # Impute test data using median statistics from train data
-            test_imputed = test_df.bynat.fill_missing_from(
+            test_imputed = test_df.fill_missing_from(
                 train_df,
                 "salary",
                 strategy="median",
@@ -1428,7 +1965,7 @@ class BaseData(pd.DataFrame):
             )
 
             # Impute when schemas use different column names
-            test_imputed = test_df.bynat.fill_missing_from(
+            test_imputed = test_df.fill_missing_from(
                 train_df,
                 "salary",
                 match_cols={"salary": "wage", "country": "nation"},
@@ -1451,13 +1988,37 @@ class BaseData(pd.DataFrame):
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
 
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type[pd.DataFrame] | None = None
+    ) -> pd.DataFrame: ...
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type[dict]
+    ) -> _stats.HierarchicalStatsDict: ...
+    @overload
+    def get_hierarchical_stats(
+        self,
+        *target_cols,
+        strategy: str | Iterable[str] = 'median',
+        hierarchy_cols: list | str | None = None,
+        output_type: type | None = None
+    ) -> _stats.HierarchicalStatsDict | pd.DataFrame: ...
     def get_hierarchical_stats(
         self,
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
         output_type = None,
-    ) -> Any:
+    ) -> _stats.HierarchicalStatsDict | pd.DataFrame:
         """Extract statistics for each progressively relaxed hierarchy level.
 
         The full valid hierarchy is aggregated first, then its last grouping
@@ -1549,11 +2110,35 @@ class BaseData(pd.DataFrame):
         )
 
 
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[ProfileReport] | None = None
+    ) -> ProfileReport: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[dict]
+    ) -> ProfileReportDict: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type[pd.DataFrame]
+    ) -> pd.DataFrame: ...
+    @overload
+    def profile(
+        self,
+        *columns: Any,
+        output_type: type | None = None
+    ) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
     def profile(
         self,
         *columns: Any,
         output_type = None,
-    ) -> Any:
+    ) -> 'ProfileReport | ProfileReportDict | pd.DataFrame':
         """Generate a structured data quality profile for a DataFrame.
 
         Computes dataset-wide metrics (row count, column count, total cells, missing
@@ -1564,7 +2149,7 @@ class BaseData(pd.DataFrame):
         count/proportion, uniqueness flag, and kind-specific descriptive statistics).
 
         Notes:
-            - This function never mutates the input DataFrame ``df``.
+            - This method never mutates the receiver.
             - Duplicate rows are counted using ``keep='first'`` semantics: the first
               occurrence of a unique row is not counted, and each subsequent identical
               row is counted as a duplicate.
@@ -1578,12 +2163,11 @@ class BaseData(pd.DataFrame):
               whole frame.
 
         Args:
-            df (pd.DataFrame): The DataFrame (or ``BaseData`` instance) to profile.
             *columns: Optional column name(s) to restrict profiling to a subset of
                 columns. Can be passed as positional arguments
-                (``profile(df, 'col1', 'col2')``) or as a single collection
-                (``profile(df, ['col1', 'col2'])``). When omitted, all columns in
-                ``df`` are profiled.
+                (``df.profile('col1', 'col2')``) or as a single collection
+                (``df.profile(['col1', 'col2'])``). When omitted, all columns in
+                the receiver are profiled.
             output_type (type | None, optional): Desired return type for the report:
                 - ``None`` (default) or :class:`ProfileReport`: returns a
                   :class:`ProfileReport` instance.
@@ -1598,9 +2182,9 @@ class BaseData(pd.DataFrame):
             data quality report in the requested ``output_type``.
 
         Raises:
-            TypeError: If ``df`` is not a ``pandas.DataFrame`` or if ``output_type``
-                is not one of the supported types.
-            KeyError: If any column specified in ``*columns`` does not exist in ``df``.
+            TypeError: If ``output_type`` is not one of the supported types.
+            KeyError: If any column specified in ``*columns`` does not exist in the
+                receiver.
 
         Example:
         ```
@@ -1613,13 +2197,13 @@ class BaseData(pd.DataFrame):
             })
 
             # Via pandas accessor
-            report = df.bynat.profile()
+            report = df.profile()
             print(report.dataset.missing_count)
             print(report.columns["age"].stats["median"])
 
             # Export as a summary DataFrame or dictionary
-            summary_df = df.bynat.profile(output_type=pd.DataFrame)
-            summary_dict = df.bynat.profile("age", output_type=dict)
+            summary_df = df.profile(output_type=pd.DataFrame)
+            summary_dict = df.profile("age", output_type=dict)
         ```
         """
         if is_basedata_type(output_type):
@@ -1637,6 +2221,33 @@ class BaseData(pd.DataFrame):
         )
 
 
+    @overload
+    def categorize_by_reference(
+        self,
+        *source_cols: str,
+        target_col: str,
+        reference: dict,
+        default_category: str = 'Other',
+        inplace: Literal[False] = False
+    ) -> Self: ...
+    @overload
+    def categorize_by_reference(
+        self,
+        *source_cols: str,
+        target_col: str,
+        reference: dict,
+        default_category: str = 'Other',
+        inplace: Literal[True] = True
+    ) -> None: ...
+    @overload
+    def categorize_by_reference(
+        self,
+        *source_cols: str,
+        target_col: str,
+        reference: dict,
+        default_category: str = 'Other',
+        inplace: bool = False
+    ) -> Self | None: ...
     def categorize_by_reference(
         self,
         *source_cols: str,
@@ -1645,7 +2256,7 @@ class BaseData(pd.DataFrame):
         default_category: str = 'Other',
         inplace: bool = False
     ) -> Self | None:
-        """Categorize text into broader groups using a reference lexicon.
+        """Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
         This method scans one or more source text columns for specific keywords defined in a
         lexicon dictionary. If a match is found, the dictionary's key (the category)
@@ -1667,7 +2278,7 @@ class BaseData(pd.DataFrame):
               every row.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - The standalone function never modifies `df`.
+            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols (str): Source columns containing the raw text to search.
@@ -1718,6 +2329,45 @@ class BaseData(pd.DataFrame):
         return self._finish(result, inplace)
 
 
+    @overload
+    def extract_entities_nlp(
+        self,
+        *source_cols,
+        lexicon_source: str | os.PathLike | dict,
+        spacy_model: str = "en_core_web_sm",
+        exclude_pos: set | list | tuple | str | None = None,
+        disable: Iterable[str] | str | None = ('parser', 'ner'),
+        save_every: int = 1000,
+        inplace: Literal[False] = False,
+        noisy_terms: set | None = None,
+        **target_cols_and_json_keys
+    ) -> Self: ...
+    @overload
+    def extract_entities_nlp(
+        self,
+        *source_cols,
+        lexicon_source: str | os.PathLike | dict,
+        spacy_model: str = "en_core_web_sm",
+        exclude_pos: set | list | tuple | str | None = None,
+        disable: Iterable[str] | str | None = ('parser', 'ner'),
+        save_every: int = 1000,
+        inplace: Literal[True] = True,
+        noisy_terms: set | None = None,
+        **target_cols_and_json_keys
+    ) -> None: ...
+    @overload
+    def extract_entities_nlp(
+        self,
+        *source_cols,
+        lexicon_source: str | os.PathLike | dict,
+        spacy_model: str = "en_core_web_sm",
+        exclude_pos: set | list | tuple | str | None = None,
+        disable: Iterable[str] | str | None = ('parser', 'ner'),
+        save_every: int = 1000,
+        inplace: bool = False,
+        noisy_terms: set | None = None,
+        **target_cols_and_json_keys
+    ) -> Self | None: ...
     def extract_entities_nlp(
         self,
         *source_cols,
@@ -1730,7 +2380,7 @@ class BaseData(pd.DataFrame):
         noisy_terms: set | None = None,
         **target_cols_and_json_keys
     ) -> Self | None:
-        """Extract cached lexicon entities from text with spaCy lemmatization.
+        """Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
         Notes:
             Terms are loaded from a JSON file or dictionary, grouped by target
@@ -1842,7 +2492,7 @@ class BaseData(pd.DataFrame):
     def save_to_json(
             self,
             file_path: str | os.PathLike,
-            orient: str = 'records',
+            orient: JsonOrient = 'records',
             append: bool = False,
             force_ascii: bool = False,
             indent: int = 4
@@ -1901,10 +2551,10 @@ class BaseData(pd.DataFrame):
             columns_types: dict | None = None,
             chunk_size: int | None = None,
             fast_executemany: bool = False,
-            if_exists: str = 'append',
+            if_exists: IfExists = 'append',
             index: bool = False
     ) -> None:
-        """Save the dataframe to a SQL database table using SQLAlchemy.
+        """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:
             The method supports standard SQLAlchemy URL styles and includes

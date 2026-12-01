@@ -19,8 +19,23 @@ Use this skill when working in the `bynat` repository. Treat repository files as
 - Reviewing whether implementation, tests, roadmap, changelog, and README remain consistent.
 - Auditing, correcting, completing, or standardizing docstrings in `bynat/`.
 - Refreshing the tracked `graphify-out/` repository graph after code changes (see `references/graphify-refresh.md`).
+- Locating a file, symbol, or relationship in `bynat/`: query the tracked graph first (see `## Repository Navigation`).
 
 Do not use this skill as permission to modify files when the user requests read-only inspection.
+
+## Repository Navigation (Graphify First)
+
+For any question about where something lives in `bynat/` — which file defines a symbol, what calls it, which test covers it, or how modules relate — use the tracked graph before `search_files`:
+
+```bash
+graphify query "where is X defined"     # BFS context from matching nodes
+graphify query "..." --dfs              # trace one specific path
+graphify path "A" "B"                   # shortest connection between concepts
+graphify explain "X"                    # node plus its neighbours
+graphify section "docs/file.md#Heading" # exact Markdown section text
+```
+
+`graphify-out/graph.json` is tracked in git; query it directly instead of rebuilding to answer a lookup. Fall back to plain text search only when the graph has no matching node or the question needs exact literal text the graph does not carry (a precise string or line). Refresh the graph only when the user asks or after verified code changes, per `references/graphify-refresh.md`.
 
 ## Repository Documentation Roles
 

@@ -2,10 +2,10 @@
   <picture>
     <source
       media="(prefers-color-scheme: dark)"
-      srcset="https://github.com/bynat-lab/bynat/blob/main/assets/Full%20Logo/logo-dark.svg">
+      srcset="https://raw.githubusercontent.com/bynat-lab/bynat/refs/heads/main/assets/Full%20Logo/logo-dark.svg">
     <img
       alt="bynat"
-      src="https://github.com/bynat-lab/bynat/blob/main/assets/Full%20Logo/logo.svg"
+      src="https://raw.githubusercontent.com/bynat-lab/bynat/refs/heads/main/assets/Full%20Logo/logo.svg"
       width="320">
   </picture>
 </h1>
@@ -15,7 +15,7 @@
 </p>
 
 <div align="center">
-  Python <code>&gt;=3.11</code> &nbsp;·&nbsp; MIT license &nbsp;·&nbsp; version <code>0.6.6</code>
+  Python <code>&gt;=3.11</code> &nbsp;·&nbsp; MIT license &nbsp;·&nbsp; version <code>0.7.0</code>
 
   [Overview](#what-is-bynat) ·
   [Installation](#installation) ·
@@ -42,6 +42,7 @@
 - **Handle outliers and gaps:** find outliers and fill missing values by comparing each row with similar rows (grouped by a hierarchy of columns).
 - **Enrich data:** translate values, geocode missing coordinates, convert amounts to USD, and extract entities with spaCy.
 - **Read and write files:** load CSV and JSON files, and save data to JSON or a SQL database.
+- **Analyze data:** compute categorical distributions, grouped numerical aggregations, gap-filled time series, single-value KPIs, and histogram bins.
 - **Cache results:** store lookup results in a SQLite database and reuse them between runs.
 
 ### Ways to use it
@@ -50,13 +51,14 @@ You can mix these styles in the same project:
 
 - **Class-based API:** `BaseData`, `JsonFile`, and `CsvFile`. This is the primary API.
 - **pandas accessor:** the optional `df.bynat` accessor adds the same cleaning operations to ordinary `pandas.DataFrame` objects.
+- **Analytics API:** `Analyzer` in `bynat.analytics` turns a DataFrame into dictionary-ready summaries for charts, dashboards, and APIs, independent of any BI tool.
 - **Caching API:** `CacheManager` stores per-function dictionaries in a SQLite database.
 
 New here? [Install bynat](#installation), then go to the [Quick start](#quick-start).
 
 ### Project status
 
-`0.6.6` is the version declared in `pyproject.toml`. See [CHANGELOG.md](https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md) for behavior changes since `0.1.1`, and [ROADMAP.md](https://github.com/bynat-lab/bynat/blob/main/docs/ROADMAP.md) for planned work.
+`0.7.0` is the version declared in `pyproject.toml`. See [CHANGELOG.md](https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md) for behavior changes since `0.1.1`, and [ROADMAP.md](https://github.com/bynat-lab/bynat/blob/main/docs/ROADMAP.md) for planned work.
 
 ---
 
@@ -78,19 +80,22 @@ python -m pip install -e .
 
 - Python `>=3.11`
 - Required packages: `numpy` and `pandas`
+- A Python build that includes the standard-library `sqlite3` module (present in standard CPython builds). No pip package is needed for it; bynat's caching layer uses the stdlib module.
 
 ### Optional integrations
 
-Features that call outside libraries are grouped into optional extras in `pyproject.toml`:
+Core cleaning, profiling, and analytics run on just `numpy` and `pandas`. Anything that calls an outside library lives in an optional extra declared in `pyproject.toml`, and it is imported only when a method actually uses it. If the extra is missing, bynat raises an `ImportError` that names it and prints the exact install command, so the fix is one copy-paste away.
 
-| Extra | Installs | Used for |
+| Extra | Enables | Install |
 | --- | --- | --- |
-| `translation` | `deep-translator`, `langdetect` | Translation and language detection |
-| `geocoding` | `geopy` | Geocoding |
-| `currency` | `Babel`, `pycountry`, `yfinance` | Currency conversion |
-| `categorization` | `pyahocorasick` (imported as `ahocorasick`) | Keyword matching |
-| `nlp` | `spacy` | Entity extraction |
-| `sql` | `SQLAlchemy` | Saving to SQL |
+| `translation` | `impute_by_language`, `translate_conditional_column`, `translate_categorical_column` (`deep-translator`, `langdetect`) | `pip install 'bynat[translation]'` |
+| `geocoding` | `fill_missing_coordinates` when rows need geocoding (`geopy`) | `pip install 'bynat[geocoding]'` |
+| `currency` | `convert_to_usd` (`Babel`, `pycountry`, `yfinance`) | `pip install 'bynat[currency]'` |
+| `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
+| `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
+| `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
+
+Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.
 
 Install an extra when you need it:
 
@@ -136,16 +141,18 @@ from bynat.cleaning import BaseData
 cleaned = BaseData(records).rename_all_DOTS().drop_by_substring("user")
 ```
 
-Both versions return a new object and leave `records` unchanged. Accessor methods always return new DataFrames. Class methods also return a new object by default.
+Both versions return a new object and leave `records` unchanged. Accessor methods return a new DataFrame by default, and class methods return a new object by default. Both accept `inplace=True` for the transformations that support it.
 
 ---
 
 ## Using bynat
 
-bynat has two parts that work together:
+bynat has four parts that work together:
 
 - **Cleaning** (`bynat.cleaning`): column, text, statistics, enrichment, and file methods.
+- **Analytics** (`bynat.analytics`): reusable DataFrame aggregations, distributions, time series, KPIs, and histogram bins.
 - **Caching** (`bynat.caching`): SQLite-backed storage for lookup results.
+- **Profiling** (`bynat.profiling`): non-mutating data-quality inspection and profiling reports.
 
 Cleaning methods that call outside services (translation, geocoding, NLP extraction, and exchange-rate lookup) use a shared `CacheManager`. See [Caching](#caching).
 
@@ -157,7 +164,7 @@ There are three supported ways to import bynat. None is required; use whichever 
 | --- | --- | --- |
 | Module imports | `import bynat.cleaning as cl`<br>`import bynat.caching as ch` | You prefer a module namespace, such as `cl.BaseData` or `ch.CacheManager`. |
 | Direct imports | `from bynat.cleaning import BaseData` | You want specific objects under their own names. |
-| pandas accessor | `import pandas as pd`<br>`import bynat as by` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
+| pandas accessor | `import pandas as pd`<br>`import bynat` | You already have a plain `DataFrame` and want to call `df.bynat.<method>(...)`. |
 
 The accessor is always called `bynat` (`df.bynat...`), whatever alias you give the module. Importing `bynat` or any of its submodules registers it.
 
@@ -165,30 +172,44 @@ The accessor is always called `bynat` (`df.bynat...`), whatever alias you give t
 
 ```python
 import bynat                          # registers the df.bynat accessor
-from bynat import ProfileReport, profile, read_csv, read_json
+from bynat import read_csv, read_json
 from bynat.caching import CacheManager, shared_cache_manager
 from bynat.cleaning import BaseData, CsvFile, JsonFile
 from bynat.cleaning.enrich import Geocoder, RateSource, Translator
+from bynat.cleaning.io import save_to_json, save_to_sql
+from bynat.profiling import ProfileReport, profile
 ```
 
 What each module provides:
 
 | Module | Public objects |
 | --- | --- |
-| `bynat` | `read_json`, `read_csv`, `BynatAccessor`, `profile`, `ProfileReport` |
+| `bynat` | `cleaning`, `caching`, `analytics`, `profiling`, `read_csv`, `read_json` (importing `bynat` also registers `df.bynat`) |
 | `bynat.caching` | `CacheManager`, `shared_cache_manager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR` |
-| `bynat.cleaning` | `BaseData`, `JsonFile`, `CsvFile`, `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile`, plus `BynatAccessor`, `read_json`, `read_csv` |
+| `bynat.cleaning` | `BaseData`, `JsonFile`, `CsvFile` |
+| `bynat.profiling` | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
+| `bynat.cleaning.io` | `read_csv`, `read_json`, `save_to_json`, `save_to_sql` |
 | `bynat.cleaning.enrich` | Provider protocols `Translator`, `Geocoder`, `RateSource`, and their defaults `GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource` |
 
-> **Import submodules explicitly.** The top-level `bynat` namespace exposes only `read_json`, `read_csv`, `BynatAccessor`, `profile`, and `ProfileReport`. Import the class API from `bynat.cleaning` and the cache API from `bynat.caching`.
+> **Import submodules explicitly.** The top-level `bynat` namespace exposes the four package entry points (`cleaning`, `caching`, `analytics`, `profiling`) plus the canonical `read_csv` and `read_json` loader functions. `bynat.read_csv` and `bynat.read_json` are the same objects as `bynat.cleaning.io.read_csv` and `bynat.cleaning.io.read_json`; use the module path for the other I/O helpers. Import the class API from `bynat.cleaning`, the cache API from `bynat.caching`, and the profiling API from `bynat.profiling`.
+
+---
+
+## Cleaning
+
+Got a table that needs tidying? `bynat.cleaning` is where the table-tidying methods live, and you can call them through a class (`BaseData`, `JsonFile`, or `CsvFile`) or through the optional `df.bynat` accessor.
+
+This section covers how to use them. [Advanced features](#advanced-features) goes deeper into hierarchical statistics and external-service enrichment, and the [Cleaning method reference](#cleaning-method-reference) lists every method and its parameters.
 
 ### Class-based API and accessor: key differences
+
+Here is how the two ways in compare:
 
 | | Class-based API | pandas accessor |
 | --- | --- | --- |
 | Works on | `BaseData`, `JsonFile`, `CsvFile` | Any `pandas.DataFrame` |
-| Return value | A new object by default | Always a new DataFrame |
-| `inplace` argument | Accepted where in-place operation is meaningful | Not accepted |
+| Return value | A new object by default | A new DataFrame by default |
+| `inplace` argument | Accepted by the transformations that support it | Accepted by the same transformations |
 | Cache directory | `cache_dir` constructor argument | `df.bynat.with_cache(...)` |
 
 ### The class-based API
@@ -198,14 +219,16 @@ What each module provides:
 | Class | Constructor parameters | Equivalent accessor or function form |
 | --- | --- | --- |
 | `BaseData` | `data=None`, `cache_dir=None`, `*args`, `**kwargs` | `pandas.DataFrame(...)` with `df.bynat`; use `df.bynat.with_cache(cache_dir)` to set a cache directory |
-| `JsonFile` | `data=None`, `json_file_path=None`, `key=None`, `cache_dir=None`, `*args`, `**kwargs` | `bynat.read_json(json_file_path, key=None)`, then `df.bynat` methods |
-| `CsvFile` | `data=None`, `csv_file_path=None`, `cache_dir=None`, `read_kwargs=None`, `*args`, `**kwargs` | `bynat.read_csv(csv_file_path, **read_kwargs)`, then `df.bynat` methods |
+| `JsonFile` | `data=None`, `json_file_path=None`, `key=None`, `cache_dir=None`, `*args`, `**kwargs` | `bynat.read_json(json_file_path, key=None)` (also `bynat.cleaning.io.read_json`), then `df.bynat` methods |
+| `CsvFile` | `data=None`, `csv_file_path=None`, `cache_dir=None`, `read_kwargs=None`, `*args`, `**kwargs` | `bynat.read_csv(csv_file_path, **read_kwargs)` (also `bynat.cleaning.io.read_csv`), then `df.bynat` methods |
 
-How `inplace` works:
+How `inplace` works, in both the class-based API and the accessor:
 
-- Every `BaseData` method in the [method reference](#cleaning-method-reference) accepts `inplace=False` where in-place operation is meaningful.
-- With `inplace=True`, the method changes the original object and returns `None` (or the documented statistics result). This is supported and is not scheduled for removal.
-- Without it, every method returns a new object, including early exits that previously returned the original object.
+- With `inplace=True`, the method changes the original object in place and returns `None` (or the documented statistics result). The object keeps its identity, so every reference to it sees the change.
+- Without `inplace=True`, every method returns a new object and leaves the original untouched, including early exits that previously returned the original object.
+- Pass `inplace` positionally or by keyword, exactly as on the corresponding `BaseData` method: `df.bynat.rename_all_DOTS("_", True)` and `df.bynat.rename_all_DOTS(inplace=True)` are both accepted.
+
+The class-based API is unchanged: `BaseData`, `JsonFile`, and `CsvFile` keep their existing signatures, defaults, return values, and `inplace` behavior.
 
 `BaseData` creates its `CacheManager` on first use and shares it with every frame pandas derives from it.
 
@@ -213,9 +236,30 @@ How `inplace` works:
 
 The accessor is an optional extra way to use bynat on ordinary DataFrames. It does not replace the class-based API. It exposes the same cleaning operations through `df.bynat`.
 
-- Accessor methods return new DataFrames and do not accept `inplace`.
+- Accessor transformations return a new DataFrame by default, and also accept `inplace=True`, which mutates the DataFrame the accessor wraps and returns `None` (or the documented statistics result).
 - `df.bynat.with_cache(...)` returns an accessor that caches in another directory or in an explicit `CacheManager`.
-- `bynat.read_csv` and `bynat.read_json` return plain DataFrames that you can use the accessor on right away.
+- `bynat.read_csv` and `bynat.read_json` (also available from `bynat.cleaning.io`) return plain DataFrames that you can use the accessor on right away.
+- `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the wrapped DataFrame, so they do not accept `inplace`.
+
+### Editor autocomplete: what to expect
+
+`df.bynat` always works when you run your code. Your editor (VS Code, Pylance, etc.) is a bit pickier, because it reads your code without running it.
+
+**Autocomplete works when your DataFrame comes from bynat:**
+
+- You load data with `bynat.read_csv()` or `bynat.read_json()`.
+- You type your DataFrame as `bynat.pandas_typing.DataFrame`.
+
+```python
+import bynat
+
+df = bynat.read_csv("data.csv")
+df.bynat.   # methods and signatures show up here
+```
+
+**Easy workaround:** load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+
+Using a DataFrame from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`? Your code still runs fine, but your editor might not show suggestions. See [Limitations](#limitations-and-operational-notes) for why and what to do.
 
 ### The same job in both styles
 
@@ -233,7 +277,7 @@ jobs = jobs.bynat.rename_all_DOTS()
 jobs = jobs.bynat.with_cache("cache").translate_categorical_column("status")
 ```
 
-The class-based version uses `JsonFile` and changes the object in place with `inplace=True`. The accessor version works on a plain DataFrame and reassigns the result.
+The class-based version uses `JsonFile` and changes the object in place with `inplace=True`. The accessor version works on a plain DataFrame: reassign the returned frame, or pass `inplace=True` to change `jobs` itself.
 
 ### Common tasks
 
@@ -267,7 +311,7 @@ from_csv.bynat.save_to_json("output.json", orient="records")
 
 ### How the cleaning code is organized
 
-Each function in the `columns`, `text`, `stats`, `enrich`, and `io` modules takes a DataFrame as its first argument and returns a new one by default. The classes and the accessor are thin layers over these functions. See the [module layout](#module-layout).
+Each function in the `_columns`, `_text`, `_stats`, `enrich`, and `io` modules takes a DataFrame as its first argument and returns a new one by default. The classes and the accessor are thin layers over these functions. See the [module layout](#module-layout).
 
 ---
 
@@ -305,8 +349,8 @@ All four forms return the same report:
 | --- | --- |
 | pandas accessor | `df.bynat.profile(*columns, output_type=None)` |
 | Class-based API | `BaseData(df).profile(*columns, output_type=None)` |
-| Top-level function | `bynat.profile(df, *columns, output_type=None)` |
-| Cleaning function | `bynat.cleaning.profile(df, *columns, output_type=None)` |
+| Package function | `bynat.profiling.profile(df, *columns, output_type=None)` |
+| Profiling function | `from bynat.profiling import profile`<br>`profile(df, *columns, output_type=None)` |
 
 Passing something other than a `pandas.DataFrame` to the function forms raises a `TypeError`.
 
@@ -338,7 +382,8 @@ Any other value raises a `TypeError`.
 ```python
 import json
 import pandas as pd
-from bynat.cleaning import BaseData, profile
+from bynat.cleaning import BaseData
+from bynat.profiling import profile
 
 report = profile(df)                              # ProfileReport
 as_dict = profile(df, output_type=dict)           # plain dictionary
@@ -451,6 +496,80 @@ Empty and all-null columns do not raise errors. When a column has no non-null va
 - **Duplicate rows** are counted across the profiled columns, keeping the first copy of each row. Cells that hold lists or dicts are compared by value. An empty DataFrame, or one with no columns, has `0` duplicates.
 - **Distinct values** exclude nulls. Unhashable values, such as lists and dicts, are compared by value.
 - **Proportions** at the dataset and column level, and `zeros_proportion`, are `0.0` when the denominator is zero. `top_proportion` and `true_proportion` are `None` when there are no non-null values.
+
+---
+
+## Analytics
+
+Need numbers for a chart, a dashboard, or an API response? `Analyzer` summarizes a `pandas.DataFrame` into plain dictionaries (`{"data": ...}`) you can serialize as they are.
+
+Use it either way:
+
+- **On a DataFrame:** `import bynat`, then call the methods on `df.bynat`.
+- **With `Analyzer`:** `from bynat.analytics import Analyzer`, then call the same methods on an instance.
+
+Both routes run the same code, so the results match.
+
+```python
+import bynat
+import pandas as pd
+
+sales = pd.DataFrame({
+    "region": ["North", "North", "South", "East", "West"],
+    "revenue": [120.0, 80.0, 200.0, 50.0, 40.0],
+    "order_date": ["2026-01-05", "2026-01-20", "2026-03-10", "2026-03-12", "2026-03-15"],
+})
+
+# 1. Categorical distribution with top_n + Others breakdown
+dist = sales.bynat.get_categorical_distribution("region", top_n=2, show_others=True)
+
+# 2. Grouped numerical aggregation
+rev_by_region = sales.bynat.get_numerical_aggregation("region", "revenue", agg_func="sum")
+
+# 3. Gap-filled time series ("M", "Y", "H", "D")
+monthly = sales.bynat.get_time_series("order_date", time_period="M", num_col="revenue", agg_func="sum")
+
+# 4. Single-value KPI card
+total_rev = sales.bynat.get_kpi_value("revenue", agg_func="sum", round_value=2, title="Total Revenue")
+
+# 5. Histogram bins
+hist = sales.bynat.get_bins("revenue", bins=3)
+```
+
+Each call returns the same `{"data": ...}` dictionary as the matching `Analyzer` method, and leaves your DataFrame untouched.
+
+The five methods are `get_categorical_distribution`, `get_numerical_aggregation`, `get_time_series`, `get_kpi_value`, and `get_bins`. Their arguments are the same through either route.
+
+Prefer `Analyzer` directly?
+
+```python
+import pandas as pd
+
+from bynat.analytics import Analyzer
+
+sales = pd.DataFrame({
+    "region": ["North", "North", "South", "East", "West"],
+    "revenue": [120.0, 80.0, 200.0, 50.0, 40.0],
+    "order_date": ["2026-01-05", "2026-01-20", "2026-03-10", "2026-03-12", "2026-03-15"],
+})
+
+analyzer = Analyzer(sales)
+dist = analyzer.get_categorical_distribution("region", top_n=2, show_others=True)
+```
+
+`Analyzer` copies the input DataFrame when you create it, so your original stays untouched. It takes any `pandas.DataFrame`, including a `BaseData` or a frame you cleaned with `bynat.cleaning`.
+
+Other things to know:
+
+- Both routes support optional `filters` and post-aggregation `rules`.
+- Both routes need only `pandas` and `numpy`, with no optional extras.
+- Both stay independent of Power BI and other application-specific integrations.
+
+What happens when something goes wrong:
+
+- The distribution, numerical aggregation, time-series, and bin methods return `{"data": []}` when required columns are missing or the input has no rows. `get_kpi_value` follows the selected aggregation: `count` returns the row count (including `0` for an empty frame), while a missing source column returns `None` for non-count aggregations.
+- `Analyzer(...)` raises `TypeError` on non-`DataFrame` inputs.
+- Filter and aggregation errors log warnings; unsafe or unsupported computed rules are skipped.
 
 ---
 
@@ -661,11 +780,7 @@ The four cached enrichment methods and `extract_entities_nlp` all run through on
 
 ## Cleaning method reference
 
-The accessor and the supported classes expose the same cleaning methods.
-
-- Accessor methods take no `inplace` argument.
-- Class methods accept `inplace` where in-place operation is meaningful.
-- `get_hierarchical_stats` and `profile` return statistics or reports and have no in-place mode.
+The accessor and the supported classes expose the same cleaning methods, and both accept `inplace` for the same transformations; `inplace` works as described in [Cleaning](#cleaning). `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the frame, so they do not accept `inplace`.
 
 > **Always use the method's return value.** Most methods skip missing source or target columns with a logged warning and return an unchanged copy. Invalid arguments that would otherwise give silently wrong results raise instead: an unknown `strategy`, an empty `file_path`, invalid `save_to_sql` connection settings, or an unusable `extract_entities_nlp` configuration.
 
@@ -675,7 +790,6 @@ Methods are grouped by the kind of job they do:
 - [Text and language](#text-and-language)
 - [Enrichment](#enrichment)
 - [Outliers, missing values, and statistics](#outliers-missing-values-and-statistics)
-- [Data profiling](#data-profiling-1)
 - [Saving data](#saving-data)
 - [Cache and object helpers](#cache-and-object-helpers)
 
@@ -824,14 +938,8 @@ imputed = test_schema.bynat.fill_missing_from(
 For `handle_outliers`, `drop_outliers`, `fill_missing`, and `fill_missing_from`, passing `get_hierarchical_stats=True` reuses `get_hierarchical_stats()`. The statistics are computed from the original data, before the operation changes any values or rows.
 
 - The return value is `(result, stats)`.
-- With `inplace=True`, the operation changes the original object and returns `stats` directly.
+- With `inplace=True`, the operation changes the original object in place and returns `stats` directly. This applies to the class methods and to `df.bynat`.
 - The outlier methods use the default hierarchical `median` statistic. `fill_missing` uses its requested `strategy`.
-
-### Data profiling
-
-| Method | Parameters | Purpose |
-| --- | --- | --- |
-| `profile` | `*columns`, keyword-only `output_type=None` | Returns a read-only data quality report for all columns or the ones you name. See [Data profiling](#data-profiling) for the report structure and `output_type` values. |
 
 ### Saving data
 
@@ -861,17 +969,18 @@ Use this table to find where things live if you want to read the source or impor
 
 | Module | Purpose | Contents |
 | --- | --- | --- |
-| `bynat.caching.manager` | Remembering results | `CacheManager` and `shared_cache_manager` |
-| `bynat.cleaning.columns` | Tidying and reshaping columns | Column renaming, dropping, reordering, moving, `melt_transform_pivot`, `split_list_objects` |
-| `bynat.cleaning.text` | Working with text | `extract_keywords`, `truncate_after_substring`, `categorize_by_reference` |
-| `bynat.cleaning.stats` | Outliers, gaps, and group statistics | `handle_outliers`, `drop_outliers`, `fill_missing`, `fill_missing_from`, `get_hierarchical_stats` |
-| `bynat.cleaning.profile` | Data quality profiling | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
-| `bynat.cleaning.enrich` | Adding information from outside the table | `translate`, `geocode`, `currency`, `nlp`, the shared cached-lookup `engine`, and `providers` |
-| `bynat.cleaning.io` | Reading and writing | `save_to_json`, `save_to_sql`, `read_json`, `read_csv` |
-| `bynat.cleaning.accessor` | The `df.bynat` entry point | The `df.bynat` accessor |
 | `bynat.cleaning.base` | The class-based API | `BaseData`, `JsonFile`, `CsvFile` |
-
-The legacy module paths `bynat.caching.Caching` and `bynat.cleaning.Cleaning` still import. They resolve to `bynat.caching.manager` and `bynat.cleaning.base`.
+| `bynat._accessors.dataframe` | The `df.bynat` entry point (private integration boundary) | The `df.bynat` accessor |
+| `bynat._accessors.dataframe.pyi` | Generated typing-only stub for the accessor | Typed `df.bynat` method signatures |
+| `bynat.pandas_typing` | Typing bridge for `df.bynat` | `DataFrame`, the same object as `pandas.DataFrame` at runtime |
+| `bynat.cleaning._stats` | Outliers, gaps, and group statistics | `handle_outliers`, `drop_outliers`, `fill_missing`, `fill_missing_from`, `get_hierarchical_stats` |
+| `bynat.cleaning.enrich` | Adding information from outside the table | `_translate`, `_geocode`, `_currency`, `_nlp`, the shared cached-lookup `_engine`, and `providers` |
+| `bynat.profiling` | Data quality profiling | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
+| `bynat.cleaning._columns` | Tidying and reshaping columns | Column renaming, dropping, reordering, moving, `melt_transform_pivot`, `split_list_objects` |
+| `bynat.cleaning._text` | Working with text | `extract_keywords`, `truncate_after_substring`, `categorize_by_reference` |
+| `bynat.cleaning.io` | Reading and writing | `save_to_json`, `save_to_sql`, `read_json`, `read_csv` |
+| `bynat.caching.manager` | Remembering results | `CacheManager` and `shared_cache_manager` |
+| `bynat.analytics.analyzer` | Summarizing and aggregating data | `Analyzer` (distributions, numerical aggregations, time series, KPIs, histogram bins) |
 
 ---
 
@@ -881,7 +990,16 @@ Read these before you rely on bynat in a pipeline.
 
 ### Optional integrations
 
-Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A method that needs an absent integration raises a clear `ImportError` when called.
+Optional integrations are lazy-loaded, so basic `bynat.cleaning` imports and core DataFrame methods work with only `numpy` and `pandas`. A feature that needs an absent extra raises an `ImportError` with the exact `pip install 'bynat[...]'` command, as listed in [Optional integrations](#optional-integrations).
+
+### Editor autocomplete
+
+Editors don't run your code. They only know about `df.bynat` (The Accessor) when they can tell your DataFrame came from bynat.
+
+- Suggestions might not show up when your DataFrame comes from somewhere else, like `pd.DataFrame(...)` or `pd.read_csv(...)`. Your code still runs fine. Your editor just can't see the `bynat` accessor on those frames.
+- Why? A package can't change how another package (pandas) is described to editors, so we can't fix this from our side.
+- Easy workaround: load your data with `bynat.read_csv()` or `bynat.read_json()`, or type your frame as `bynat.pandas_typing.DataFrame`.
+- The accessor name is always `bynat`. Writing `import bynat as x` does not create `df.x`.
 
 ### External services
 
@@ -936,6 +1054,7 @@ python -m pytest -q
 python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
+python tools/gen_accessor_stub.py --check
 ```
 
 To also run the tests that use the real `pyahocorasick` and SQLAlchemy/SQLite, install `".[categorization,sql]"`. Those tests are skipped otherwise.
@@ -944,7 +1063,24 @@ CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.13, plus Ruff, my
 
 ### Type checking
 
-Type checking is gradual. `python -m mypy` reads its scope from `[tool.mypy]` in `pyproject.toml`. That scope covers the cache manager and the cleaning helper modules (`_common`, `accessor`, `columns`, `text`, `stats`, `io`, `profile`, `enrich`), checked against `pandas-stubs`. The supported classes in `bynat/cleaning/base.py` remain a separate gradual-typing boundary.
+Type checking is gradual. `python -m mypy` reads its scope from `[tool.mypy]` in `pyproject.toml`. That scope covers the cache manager and cache internals, the cleaning core, `_internal` helpers, I/O and enrichment packages, the analytics API, the accessor boundary (`_accessors`), and the profiling API, checked against `pandas-stubs`. The supported classes in `bynat/cleaning/base.py` remain a separate gradual-typing boundary.
+
+For typed `df.bynat` signatures, construct or annotate frames with `bynat.pandas_typing.DataFrame`, which is backed by a generated typing-only stub (`bynat/_accessors/dataframe.pyi`):
+
+```python
+from typing import cast
+
+import pandas as pd
+from bynat.pandas_typing import DataFrame
+
+df = DataFrame({"value": [1, 2]})
+df.bynat.drop_by_substring("unused")
+
+existing_df = pd.DataFrame({"value": [1, 2]})
+typed_df = cast(DataFrame, existing_df)
+```
+
+At runtime `DataFrame` is `pandas.DataFrame`, so behavior is unchanged. A bare `pd.DataFrame` still resolves `df.bynat` as `Series[Any]` because pandas-stubs declares `DataFrame.__getattr__` that way; use `cast(DataFrame, existing_df)` as shown above.
 
 To bring a module into scope:
 

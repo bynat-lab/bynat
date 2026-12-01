@@ -3,6 +3,7 @@ name: Test
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,10 +21,16 @@ jobs:
           python-version: "3.11"
 
       - name: Install Ruff
-        run: python -m pip install ruff
+        run: python -m pip install ruff==0.17.4
 
       - name: Lint
         run: ruff check bynat tests benchmarks
+
+      - name: Install interrogate
+        run: python -m pip install interrogate==1.7.0
+
+      - name: Check docstring coverage
+        run: interrogate -c pyproject.toml bynat
 
   typecheck:
     runs-on: ubuntu-latest
@@ -37,10 +44,19 @@ jobs:
           python-version: "3.11"
 
       - name: Install package and type-checking tools
-        run: python -m pip install . mypy pandas-stubs
+        run: python -m pip install . mypy pandas-stubs pytest hypothesis
 
       - name: Type check
         run: python -m mypy
+
+      - name: Install Pyright
+        run: python -m pip install pyright==1.1.414
+
+      - name: Check generated accessor stub is current
+        run: python tools/gen_accessor_stub.py --check
+
+      - name: Type check typing samples with Pyright
+        run: python -m pyright tests/contracts/api/typing_samples/
 
   test:
     runs-on: ${{ matrix.os }}
@@ -59,19 +75,25 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package and test tooling
-        run: python -m pip install . pytest build
+        run: python -m pip install . pytest pytest-cov hypothesis build
 
       - name: Build wheel and source distribution
         run: python -m build
 
-      - name: Compile package
-        run: python -m compileall -q bynat
+      - name: Compile package and tests
+        run: python -m compileall -q bynat tests
 
-      - name: Run tests
+      - name: Run test suite with branch coverage and wheel verification (Ubuntu 3.11)
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        run: |
+          python -m pytest --cov=bynat --cov-branch --cov-report=term-missing --cov-report=xml
+          python tools/verify_installed_wheel.py
+
+      - name: Run test suite (matrix leg)
+        if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.11'
         run: python -m pytest -q
 
   test-extras:
-    # Light, offline-capable extras; network-backed integrations are covered by fakes.
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -82,8 +104,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install package with extras
-        run: python -m pip install ".[categorization,sql]" pytest
+      - name: Install package with all extras
+        run: python -m pip install ".[translation,geocoding,currency,categorization,nlp,sql]" pytest hypothesis
 
-      - name: Run tests
-        run: python -m pytest -q -rs
+      - name: Run optional-dependency tests
+        run: python -m pytest -m extras -rs

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.7.0]
+
+### Breaking changes
+
+- **`inplace` is now reserved on variadic `df.bynat` methods.** In `0.6.6`, `extract_keywords`, `split_list_objects`, `truncate_after_substring`, `melt_transform_pivot`, and `extract_entities_nlp` forwarded extra keywords through flexible arguments, so `inplace` could be treated as method data or passed on as an option instead of controlling mutation. It now controls mutation on supported transformations, so code that relied on `inplace` as another argument may behave differently.
+
+### Added
+
+- **New analytics API.** `bynat.analytics` is now available, with `Analyzer` providing `get_categorical_distribution`, `get_numerical_aggregation`, `get_time_series`, `get_kpi_value` and `get_bins`. Each one summarizes a `pandas.DataFrame` into a dictionary (`{"data": ...}`) that is ready for charts, dashboards and APIs.
+  - Use it either as `df.bynat.<method>` after `import bynat`, or as `Analyzer(df)` from `bynat.analytics`. Both give the same results.
+  - It needs only `pandas` and `numpy`, supports optional `filters` and post-aggregation `rules`, and is not tied to Power BI or any other application.
+  - `Analyzer` checks that it receives a `pandas.DataFrame`. Distribution, aggregation, time-series and bin methods return empty data when a required column is missing or the frame has no rows.
+  - KPI results follow the aggregation you choose: `count` returns `0` for an empty frame, while a missing source column returns `None` for the other aggregations.
+  - Filter and aggregation problems are logged as warnings, and unsafe or unsupported computed rules are skipped.
+- **`inplace=True` on `df.bynat`.** Every transformation that supports `inplace` on `BaseData` now supports it on the accessor too, such as `drop_by_substring`, `rename_by_substring`, `reorder_columns`, `move_column`, `extract_keywords`, `fill_missing`, `handle_outliers`, `drop_outliers`, `convert_to_usd` and `extract_entities_nlp`.
+  - `inplace=True` changes your DataFrame directly and returns `None`, and every reference you hold to it sees the change.
+  - The default (`inplace=False`) returns a new DataFrame and leaves the original untouched.
+  - Pass it by keyword on any method, or positionally where `BaseData` accepts it positionally, for example `df.bynat.rename_all_DOTS("_", True)`.
+  - `handle_outliers`, `drop_outliers`, `fill_missing` and `fill_missing_from` still return the hierarchical statistics frame when `get_hierarchical_stats=True`, even with `inplace=True`.
+- **IDE support for the new methods.** Autocomplete and static type checking now cover the new analytics methods and the `inplace` signatures.
+- **Better autocomplete and type checking in your IDE.** Parameters that accept a fixed set of strings now suggest their valid values and flag typos before you run the code: `strategy` (`"median"`, `"mean"`, `"mode"`), `position` (`"before"`, `"after"`), `orient` and `if_exists` on the JSON/SQL save methods, and `orient` on the analytics methods. This works on `df.bynat`, on `BaseData`, and on the module-level functions.
+- **"Did you mean?" suggestions for column names.** If you mistype a column name, the error now suggests the closest match, for example `Did you mean 'address'?`. The same hint is added to the analytics log warnings.
+- **Rich display of profiling results in Jupyter.** `ProfileReport`, `DatasetProfile` and `ColumnProfile` now render as formatted tables directly in a notebook cell. Large reports are truncated to the first 50 columns with a "... N more columns" note.
+- **A clearer "Optional features" section in the README.** It lists each extra, the features it enables, and the exact install command.
+
+### Changed
+- **Clearer errors for missing optional dependencies.** When a feature needs a package you have not installed, the error now includes the exact command, for example `pip install 'bynat[translation]'`.
+- **Clearer error when Python has no `sqlite3` module.** `import bynat` now fails with a single explanatory message instead of a bare `ModuleNotFoundError`. The README now lists this requirement. It is included in standard Python builds, so most users are not affected.
+- **Docstrings now name the required extra.** Every function that needs an optional dependency says which extra to install.
+- **Analytics aggregation docs.** The `agg_func` docs now list common values (`mean`, `sum`, `median`, `min`, `max`, `count`). Other pandas aggregation names are still accepted.
+
+### Fixed
+
+- **README corrections about optional features.** The README implied that some features worked without extra packages. Only core cleaning, profiling, analytics and keyword extraction (which has a regex fallback) work with a base install. Categorization, SQL export, currency conversion, NLP and translation need their extras.
+
 ## [0.6.6]
 
 ### Added

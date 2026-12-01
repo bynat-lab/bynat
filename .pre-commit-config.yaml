@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.4
+    hooks:
+      - id: ruff
+  - repo: https://github.com/econchick/interrogate
+    rev: 1.7.0
+    hooks:
+      - id: interrogate
+        args: [-c, pyproject.toml, bynat]
+        pass_filenames: false
+  - repo: local
+    hooks:
+      - id: graphify-update
+        name: graphify update
+        entry: sh -c 'graphify update . && git add graphify-out/ || true'
+        language: system
+        pass_filenames: false
+        always_run: true

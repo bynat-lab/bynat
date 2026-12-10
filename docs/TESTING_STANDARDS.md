@@ -249,6 +249,13 @@ Every public transformation and cleaning method MUST be tested against applicabl
 - **BYNAT-ASSERT-4: Caching Internals Assertion Exception.** As an exception to Rule A-3, tests residing strictly under `tests/integration/caching_persistence/`, `tests/integration/caching_concurrency/`, or `tests/integration/caching_migration/` MAY inspect SQLite tables and private cache metadata because the caching subsystem is the primary unit under test. [BP]
 - **BYNAT-ASSERT-5: AST / Source Guard Testing for Architectural Principles.** Tests MAY use AST inspection to enforce architectural invariants (e.g. verifying that `get_hierarchical_stats` contains no nested function definitions or `apply(axis=1)` calls). Such tests MUST complement, never replace, functional behavioral tests. [BP]
 
+#### Validation Runtime-Testing Contract (VAL-RUN-1 through VAL-RUN-4)
+
+- **VAL-RUN-1: Public entry point and ordered results.** `bynat.validation.validate(df, rules)` MUST be exercised through the public facade with real DataFrames and rule objects, and the report MUST contain one `CheckResult` per configured rule in input order with the correct `rule_index` and `rule_type`; a data-dependent failure MUST NOT stop later supported rules, and `ValidationReport.passed` MUST equal `all(check.passed for check in checks)`.
+- **VAL-RUN-2: Stable findings.** Missing targets MUST use `missing_column`, duplicated target labels `ambiguous_column`, and null cells `missing_value`, with target columns in configured order and zero-based integer row positions; row positions MUST NOT be derived from duplicate index labels. On an empty frame, present unambiguous targets pass because `RequiredColumns` concerns column presence, while absent or ambiguous targets still produce findings.
+- **VAL-RUN-3: Input immutability.** Calling `validate` MUST NOT modify the input DataFrame; tests MUST deep-copy the frame and compare it with `pd.testing.assert_frame_equal` after the call, including duplicate index labels and nullable/index dtypes where practical.
+- **VAL-RUN-4: Deferred families.** A valid call containing `Unique`, `NumericRange`, or `AllowedValues`, alone or mixed with supported rules, MUST raise `NotImplementedError` before evaluation and MUST NOT return a partial report.
+
 ### 3.3 Transformation-Specific Requirements
 
 #### 3.3.1 Shared Transformation Requirements (S-1 through S-7)
@@ -391,6 +398,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 | **MK-6:** Column in `match_cols` missing | Not applicable | Raises `ValueError` | Not applicable |
 
 #### 3.3.10 Mutation and Leakage Standards (ML-1 through ML-7)
+
 - **ML-1:** Frame transformations MUST return a new object by default and leave input data unmodified unless `inplace=True` is requested. [BP]
 - **ML-2:** Class API and accessor `inplace=True` mutate the original frame in place and return `None` or the documented statistics; standalone functions do not accept `inplace`. The accessor contract is pinned by `tests/parity/inplace/`. *(Note: the variadic standalone functions still absorb an unexpected `inplace` keyword into their `**kwargs`; that function-level defect remains tracked as PD-01 and pinned in `tests/regression/tracked_defects/test_variadic_inplace.py`.)* [BP]
 - **ML-3:** The `df.bynat` accessor MUST NOT mutate the underlying wrapped DataFrame unless `inplace=True` is requested, in which case the mutation MUST target that same object and preserve its identity. [BP]

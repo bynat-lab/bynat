@@ -6,11 +6,7 @@ import pytest
 
 import bynat.validation as validation_package
 from bynat.validation import (
-    AllowedValues,
-    NotNull,
-    NumericRange,
     RequiredColumns,
-    Unique,
     results,
     rules,
     validate,
@@ -41,6 +37,8 @@ def test_validation_package_exports_exact_public_all():
         "snapshot_allowed_values",
         "is_supported_allowed_value",
         "ensure_tuple",
+        "missing_value_positions",
+        "resolve_column_positions",
     ]
     helper_names = set(internal_module.__all__)
     assert not helper_names & set(validation_package.__all__)
@@ -109,19 +107,8 @@ def test_validate_rejects_non_rule_element(frame):
         validate(frame, [RequiredColumns("id"), "not-a-rule"])
 
 
-def test_validate_raises_not_implemented_for_valid_inputs(frame):
-    rules = [
-        RequiredColumns("id"),
-        NotNull("value"),
-        Unique("id"),
-        NumericRange("value", minimum=0, maximum=10),
-        AllowedValues("status", ["a", "b"]),
-    ]
-    with pytest.raises(NotImplementedError, match="Phase 3"):
-        validate(frame, rules)
-
-
-def test_validate_accepts_rule_generators_but_still_requires_evaluation(frame):
+def test_validate_accepts_rule_generators_for_supported_rules(frame):
     rule = RequiredColumns("id")
-    with pytest.raises(NotImplementedError, match="Phase 3"):
-        validate(frame, (rule for rule in [rule]))
+    report = validate(frame, (rule for rule in [rule]))
+    assert report.passed is True
+    assert [check.rule_type for check in report.checks] == ["RequiredColumns"]

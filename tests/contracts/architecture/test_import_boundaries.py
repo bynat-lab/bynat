@@ -9,7 +9,7 @@ pytestmark = pytest.mark.unit
 PACKAGE_ROOT = Path(__file__).resolve().parents[3] / "bynat"
 
 
-SIBLINGS = frozenset({"profiling", "analytics", "caching", "cleaning"})
+SIBLINGS = frozenset({"profiling", "analytics", "caching", "cleaning", "validation"})
 
 
 ACCESSOR = "_accessors"
@@ -24,6 +24,10 @@ PUBLIC_NAMES = {
     "bynat.profiling": frozenset({
         "profile", "ProfileReport", "DatasetProfile", "ColumnProfile",
     }),
+    "bynat.validation": frozenset({
+        "validate", "RequiredColumns", "NotNull", "Unique", "NumericRange",
+        "AllowedValues", "Violation", "CheckResult", "ValidationReport",
+    }),
 }
 
 
@@ -33,6 +37,8 @@ ACCESSOR_FORBIDDEN = frozenset({
     "bynat.cleaning", "bynat.cleaning.base", "bynat.cleaning.io",
     "bynat.cleaning.enrich", "bynat.cleaning.enrich.providers",
     "bynat.profiling", "bynat.profiling.profile", "bynat.profiling.report",
+    "bynat.validation", "bynat.validation._core", "bynat.validation._internal",
+    "bynat.validation.results", "bynat.validation.rules",
 })
 
 

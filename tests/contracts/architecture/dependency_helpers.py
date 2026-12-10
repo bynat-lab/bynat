@@ -10,7 +10,7 @@ PACKAGE_ROOT = REPO_ROOT / "bynat"
 
 PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
     "bynat": frozenset({"bynat.cleaning", "bynat.caching", "bynat.analytics",
-                        "bynat.profiling", "bynat._accessors", "bynat.cleaning.io"}),
+                        "bynat.profiling", "bynat.validation", "bynat._accessors", "bynat.cleaning.io"}),
     "_accessors": frozenset({"bynat._internal", "bynat.analytics._insights",
                              "bynat.caching._registry", "bynat.cleaning._columns",
                              "bynat.cleaning._stats", "bynat.cleaning._text",
@@ -29,7 +29,8 @@ PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
                            "bynat.cleaning.enrich.providers"}),
     "profiling": frozenset({"bynat._internal", "bynat._internal.suggestions", "bynat.profiling._builders", "bynat.profiling._internal",
                             "bynat.profiling.report"}),
-    "analytics": frozenset({"bynat._internal.suggestions"}), "caching": frozenset(), "_internal": frozenset(),
+    "analytics": frozenset({"bynat._internal.suggestions"}), "caching": frozenset(),
+    "validation": frozenset(), "_internal": frozenset(),
 }
 
 PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {

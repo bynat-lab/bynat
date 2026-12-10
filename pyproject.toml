@@ -128,6 +128,12 @@ files = [
     "bynat/profiling/__init__.py",
     "bynat/profiling/profile.py",
     "bynat/profiling/report.py",
+    "bynat/validation/__init__.py",
+    "bynat/validation/_core.py",
+    "bynat/validation/_internal.py",
+    "bynat/validation/results.py",
+    "bynat/validation/rules.py",
+    "bynat/validation/validate.py",
     "tests",
 ]
 check_untyped_defs = true

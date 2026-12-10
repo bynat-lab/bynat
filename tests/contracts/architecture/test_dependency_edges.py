@@ -23,6 +23,11 @@ def test_dependency_edges_stay_within_permitted_boundaries():
     ]
     assert violations == []
     assert PERMITTED_CROSS_PACKAGE["analytics"] == frozenset({"bynat._internal.suggestions"})
+    assert PERMITTED_CROSS_PACKAGE["validation"] == frozenset()
+    assert not any(
+        _owner(source) == "validation" and _owner(target) != "validation"
+        for source, target in edges
+    )
     assert all(
         ("bynat._accessors.dataframe", f"bynat.cleaning.enrich.{name}") in edges
         for name in ("_currency", "_geocode", "_nlp", "_translate")

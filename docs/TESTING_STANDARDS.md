@@ -446,7 +446,7 @@ The following requirements apply to all public frame-to-frame transformations ac
   Profiles are activated via `--hypothesis-profile=<name>` or `HYPOTHESIS_PROFILE=<name>`. [BP]
 - **BYNAT-CFG-4: Static Type Checking with Mypy.** `pyproject.toml` includes both `bynat` and `tests` in the `[tool.mypy]` scope with `explicit_package_bases = true`. Test files MUST maintain type safety without type checker errors. [BP]
 - **BYNAT-CFG-5: Strict Xfail Policy.** All `xfail` markers MUST set `strict=True` and reference a tracked issue identifier. If a bug is fixed, the strict `xfail` immediately fails CI, forcing prompt test updating. [SB]
-- **BYNAT-CFG-6: Pyright and Stub Freshness in CI.** The `typecheck` job MUST pin Pyright (`pyright==1.1.414`), run it on `tests/contracts/api/typing_samples/`, and run `python tools/gen_accessor_stub.py --check`. The sample MUST cover accessor, `BaseData`, and submodule-level fixed-choice and `inplace` contracts with `assert_type`/`reveal_type`. [BP]
+- **BYNAT-CFG-6: Pyright and Stub Freshness in CI.** The `typecheck` job MUST pin Pyright (`pyright==1.1.414`), run it on `tests/contracts/api/typing_samples/`, and run `python tools/gen_accessor_stub.py --check`. The sample MUST cover accessor, `BaseData`, and submodule-level fixed-choice and `inplace` contracts with `assert_type`/`reveal_type`. The validation sample MUST pin rule constructor/result types, `validation.validate(...) -> ValidationReport`, tuple-only stored result fields with list-accepting constructors, the `AllowedValue` alias, and the `passed` bool. [BP]
 
 ### 3.6 Coverage, Property Invariants, Mutation Testing, and Supporting Tooling (BYNAT-METRIC and BYNAT-TOOL)
 

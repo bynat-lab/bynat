@@ -1,10 +1,12 @@
 """Declarative DataFrame validation: rules, results, and the validate entry point.
 
 The package exposes immutable rule configurations, the central ``validate``
-function, and the initial structured result types. Rule evaluation is a later
-phase; ``validate`` delegates to the private validation core, which currently
-validates its arguments and raises :class:`NotImplementedError` instead of
-returning an empty passing report.
+function, and the structured result types. ``validate`` validates its inputs,
+evaluates every rule in declared order, and returns a
+:class:`~bynat.validation.ValidationReport` with one check per rule; data
+problems are reported as violations rather than stopping later rules, and the
+input DataFrame is never modified. Malformed inputs raise ``TypeError`` or
+``ValueError``.
 """
 
 from .results import CheckResult, ValidationReport, Violation

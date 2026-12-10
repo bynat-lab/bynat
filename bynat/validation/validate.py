@@ -18,25 +18,14 @@ __all__ = ["validate"]
 def validate(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationReport:
     """Validate a DataFrame against a collection of declarative rules.
 
-    The function validates the DataFrame and rule collection, then evaluates every
-    rule in the order supplied. Each rule produces exactly one
-    :class:`~bynat.validation.CheckResult`, and results are collected independently
+    Every rule is evaluated in the order supplied, and each rule produces exactly
+    one :class:`~bynat.validation.CheckResult`; results are collected independently
     so a failing data check does not stop later rules. ``ValidationReport.passed``
-    is ``True`` only when every check passed.
-
-    Malformed inputs raise before any evaluation: a non-DataFrame ``df``, a
-    non-iterable or string ``rules`` value, a single rule instead of a collection,
-    an empty collection, or a non-rule element raises ``TypeError`` or
-    ``ValueError``. Data problems are reported instead: missing or ambiguous target
-    columns and missing values appear as violations in the report.
-
-    Currently implemented rule families are ``RequiredColumns`` (column presence)
-    and ``NotNull`` (no missing values). Evaluation for ``Unique``,
-    ``NumericRange``, and ``AllowedValues`` is deferred; a valid call that includes
-    any of them raises :class:`NotImplementedError` before evaluation, so mixed rule
-    lists never return a partial report.
-
-    The input DataFrame is never modified.
+    is ``True`` only when every check passed. Data problems such as missing or
+    ambiguous target columns, missing values under ``missing_policy="fail"``,
+    duplicates, range violations, incompatible numeric dtypes, and disallowed
+    values are reported as violations instead of raised. The input DataFrame is
+    never modified.
 
     Args:
         df: The DataFrame to validate.
@@ -46,11 +35,21 @@ def validate(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationReport:
         A :class:`~bynat.validation.ValidationReport` with one check per rule.
 
     Raises:
-        TypeError: If ``df`` is not a pandas DataFrame, ``rules`` is not an
-            iterable, a single rule is passed instead of a collection, or an
+        TypeError: If ``df`` is not a pandas DataFrame, if ``rules`` is a string
+            or bytes, a single rule object, or otherwise not iterable, or if any
             element is not a rule object.
         ValueError: If ``rules`` is empty.
-        NotImplementedError: If any rule is ``Unique``, ``NumericRange``, or
-            ``AllowedValues``, whose evaluation is deferred to a later phase.
+
+    Example:
+        >>> import pandas as pd
+        >>> from bynat.validation import NotNull, RequiredColumns, validate
+        >>> df = pd.DataFrame({"status": ["ok", "bad"]})
+        >>> report = validate(df, [RequiredColumns("id"), NotNull("status")])
+        >>> report.passed
+        False
+        >>> report.checks[0].violations[0].reason
+        'missing_column'
+        >>> report.checks[1].passed
+        True
     """
     return _validate(df, rules)

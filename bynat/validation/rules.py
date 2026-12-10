@@ -136,11 +136,24 @@ class NotNull:
 
 @dataclass(frozen=True, slots=True)
 class Unique:
-    """Require that column combinations are unique.
+    """Require that configured columns form a unique key.
+
+    A single column is a one-column key; multiple columns form a composite key
+    whose full combination must be unique. The first complete occurrence of a
+    key is the reference, and later occurrences are reported as
+    ``duplicate_value`` violations using zero-based row positions (never index
+    labels). Rows with any missing key component are skipped under
+    ``"ignore"`` and reported as one ``missing_value`` violation covering the
+    key columns and every affected row under ``"fail"``; missing rows are
+    excluded from duplicate detection either way. Rows whose key contains an
+    unhashable value (for example a list or dict) are reported as an
+    ``incompatible_value`` violation with the affected positions and are also
+    excluded from duplicate detection.
 
     Attributes:
-        columns: Column combination that must be unique, normalized to a tuple.
-        missing_policy: Missing-value policy (default ``"ignore"``).
+        columns: Key columns in configured order, normalized to a tuple.
+        missing_policy: Missing-value policy; ``"ignore"`` (default) skips
+            incomplete keys, ``"fail"`` reports them.
 
     Returns:
         A frozen :class:`Unique` instance.
@@ -165,8 +178,12 @@ class Unique:
         """Create a uniqueness rule.
 
         Args:
-            columns: A column name or an iterable of column names.
-            missing_policy: Missing-value policy (default ``"ignore"``).
+            columns: A column name or an iterable of column names forming a
+                single-column or composite key.
+            missing_policy: Missing-value policy (default ``"ignore"``);
+                ``"ignore"`` skips rows with any missing key component and
+                ``"fail"`` reports them as one ``missing_value`` violation
+                covering the key columns and every affected row.
 
         Raises:
             TypeError: If ``columns`` is not a string or an iterable of strings,
@@ -184,6 +201,27 @@ class Unique:
 @dataclass(frozen=True, slots=True)
 class NumericRange:
     """Require that one numeric column falls within a configured range.
+
+    The rule targets one column and evaluates it with dtype-compatible numeric
+    comparisons only. Real numeric pandas dtypes are supported, including
+    nullable ``Int64``/``Float64`` columns; boolean and complex dtypes are
+    incompatible, as are text/object columns that are not coerced. Values are
+    compared against the exact configured bounds without casting integers or
+    bounds to float, so large integers retain precision. Bounds may be open-ended
+    and infinities are valid; ``NaN`` bounds are rejected because comparisons
+    are undefined. Inclusive flags mean a bound is violated only by values on
+    the wrong side (``minimum`` inclusive fails values ``< minimum``;
+    ``minimum`` exclusive fails values ``<= minimum``, and similarly for the
+    upper bound). Missing values are skipped under ``"ignore"`` (the default)
+    and reported as one ``missing_value`` finding with sorted row positions
+    under ``"fail"``; missing rows are excluded from range comparison either
+    way. ``out_of_range`` reports all violating positions in one finding in
+    ascending zero-based order (never index labels); ``incompatible_dtype``
+    reports one finding with no positions when the target dtype is not a
+    supported numeric dtype. With ``missing_policy="fail"`` and range
+    violations, findings are ordered ``missing_value`` then ``out_of_range``.
+    Empty frames pass vacuously when the target exists uniquely, even if its
+    dtype is object.
 
     Attributes:
         column: The single numeric column to check.
@@ -285,13 +323,30 @@ class AllowedValues:
     immutable tuples/frozensets of AllowedValue. Custom hashable mutable
     objects are rejected at construction.
 
+    Membership uses the supplied tuple and normal Python equality with no
+    implicit conversion, so ``1`` and ``"1"`` remain distinct candidates and a
+    text value never matches a numeric candidate. A row equal to a candidate is
+    valid. Missing values follow ``missing_policy``: ``"ignore"`` (default)
+    skips them and ``"fail"`` reports one ``missing_value`` finding with sorted
+    zero-based positions; missing rows never enter membership checks and a
+    configured ``None`` candidate does not override the policy. An empty
+    ``allowed_values`` collection is valid and allows no non-missing value.
+    Rows whose equality with a candidate raises or returns a
+    non-scalar/non-boolean result are ``incompatible_value`` unless a later
+    candidate produces a valid match; a value that compares cleanly false to
+    every candidate is ``not_allowed``. When both occur, findings are ordered
+    ``missing_value``, ``incompatible_value``, then ``not_allowed``, one
+    aggregated finding per category with ascending zero-based row positions,
+    and incompatible details never expose raw object data.
+
     Returns:
         A frozen :class:`AllowedValues` instance.
 
     Raises:
         TypeError: If ``column`` is not a string or one-element iterable, if
-            ``allowed_values`` is not a list, tuple, set, or frozenset, or if a
-            candidate is not an AllowedValue.
+            ``allowed_values`` is not a ``collections.abc.Collection`` or is a
+            string, bytes, bytearray, or mapping, or if a candidate is not an
+            AllowedValue.
         ValueError: If multiple columns are supplied.
 
     Example:
@@ -313,14 +368,17 @@ class AllowedValues:
 
         Args:
             column: The single column to check.
-            allowed_values: Collection of AllowedValue candidates; stored as a
-                tuple in its original order.
+            allowed_values: Collection of AllowedValue candidates; strings,
+                bytes, bytearrays, and mappings are rejected as containers,
+                other ``collections.abc.Collection`` instances are accepted,
+                and the candidates are snapshotted in iteration order.
             missing_policy: Missing-value policy (default ``"ignore"``).
 
         Raises:
             TypeError: If ``column`` is not a string or one-element iterable,
-                if ``allowed_values`` is not a list, tuple, set, or frozenset,
-                or if a candidate is not an AllowedValue.
+                if ``allowed_values`` is not a ``collections.abc.Collection``
+                or is a string, bytes, bytearray, or mapping, or if a candidate
+                is not an AllowedValue.
             ValueError: If multiple columns are supplied.
         """
         columns = normalize_columns(column, allow_multiple=False)

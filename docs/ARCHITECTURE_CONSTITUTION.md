@@ -586,12 +586,12 @@ public API.
 | `bynat/profiling/__init__.py` | Export profiling API | `profile`, 3 report models | `profiling.profile`, `profiling.report` | Public |
 | `bynat/profiling/profile.py` | Public profiling API | `profile` and input/output dispatch | `_builders`, `report` | Public API |
 | `bynat/profiling/report.py` | Report data models and thin HTML methods | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | profiling `_internal.html_repr` | Package-internal |
-| `bynat/validation/__init__.py` | Export validation API | `validate`, five rules, three result types | `validate`, `_core`, `results`, `rules`, `_internal` | Public |
-| `bynat/validation/validate.py` | Public validation facade | `validate` (stable signature; delegates to `_core`; evaluates `RequiredColumns` and `NotNull`, raising `NotImplementedError` for deferred families) | `_core`, `results`, `rules`, pandas | Public API |
-| `bynat/validation/_core.py` | Private validation implementation | `validate` (top-level/rule collection validation; evaluates `RequiredColumns` and `NotNull`; raises `NotImplementedError` for deferred families) | `_internal`, `rules`, `results`, pandas | Private |
+| `bynat/validation/__init__.py` | Export validation API | `validate`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Violation`, `CheckResult`, `ValidationReport` | `validate`, `_core`, `results`, `rules`, `_internal` | Public |
+| `bynat/validation/validate.py` | Public validation facade | `validate` (stable signature; input/rule preflight, ordered evaluation, one check per rule, data failures reported as violations; delegates to `_core`) | `_core`, `results`, `rules`, pandas | Public API |
+| `bynat/validation/_core.py` | Private validation implementation | `validate` (private input/rule preflight, dispatch to the rule-specific evaluators, and evaluation; not a public entry point) | `_internal`, `rules`, `results`, numpy, pandas | Private |
 | `bynat/validation/_internal.py` | Private cohesive validation helpers | `normalize_columns`, `validate_missing_policy`, `require_real`, `snapshot_allowed_values`, `is_supported_allowed_value`, `ensure_tuple`, `missing_value_positions`, `resolve_column_positions` | numpy, pandas | Private helpers |
 | `bynat/validation/results.py` | Structured validation result models | `ViolationReason`, `Violation`, `CheckResult`, `ValidationReport` (tuple-only stored fields; list-accepting constructors) | `_internal` | Public API |
-| `bynat/validation/rules.py` | Immutable rule configurations | five rule types plus recursive `AllowedValue` alias | `_internal` | Public API |
+| `bynat/validation/rules.py` | Immutable rule configurations | rule configuration types plus recursive `AllowedValue` alias | `_internal` | Public API |
 
 **Current organization (Current facts).** Public API modules expose supported interfaces; underscore-prefixed modules contain private core implementations; cohesive shared helper sets live in package-level `_internal/` directories; library-wide domain-independent value normalization lives in `bynat/_internal/`. Commit `946eb16` establishes this organization. Keep these file locations, names, import boundaries, and responsibility assignments as the standard; do not treat conditional growth examples as authorization to reorganize them.
 
@@ -839,23 +839,23 @@ consumers; no new cross-package private imports. Rollback: re-inline the provide
 
 **E5 — A new domain emerges (Stage D).**
 Premise: a coherent capability appears that is not cleaning, caching, analytics, or profiling. The
-roadmap's `DQ-02` “declarative DataFrame quality checks” meets that bar and is implemented as the
-independent `bynat.validation` package; rule configuration and result types are in place, and Phase 3
-now evaluates `RequiredColumns` and `NotNull`, while `Unique`, `NumericRange`, and `AllowedValues`
-remain deferred. Trigger evidence: a coherent capability with its own public contract and
-≥2–3 operations; no dependency on existing package internals; a distinct user workflow.
+roadmap's `DQ-02` “declarative DataFrame quality checks” meets that bar as the
+independent `bynat.validation` package, owning declarative rule configuration, structured results,
+and ordered evaluation behind a public `validate` facade. Trigger evidence: a coherent capability
+with its own public contract and ≥2–3 operations; no dependency on existing package internals; a
+distinct user workflow.
 
 ```text
-bynat/validation/               # independent domain (DQ-02, Phase 3: RequiredColumns and NotNull)
-├── __init__.py                 # exports validate, five rules, three result types
-├── validate.py                 # public facade; delegates to _core
-├── _core.py                    # input/rule validation; evaluates two families; NotImplementedError for deferred ones
+bynat/validation/               # independent domain (DQ-02)
+├── __init__.py                 # exports validate, the five rule types, and three result types
+├── validate.py                 # public facade; preflight, dispatch, and evaluation
+├── _core.py                    # private implementation behind the public facade
 ├── _internal.py                # cohesive private helpers
 ├── results.py                  # ViolationReason, Violation, CheckResult, ValidationReport
 └── rules.py                    # immutable rule configurations
 ```
 
-Acceptance: the package has its own `__all__` and boundary checks; it imports no functional package and has zero cross-package dependencies; the root exposes the package object only and does not re-export its symbols; the dependency matrix and import-boundary contracts include it. `RequiredColumns` and `NotNull` evaluation is implemented; `Unique`, `NumericRange`, and `AllowedValues` remain deferred. Rollback: remove the new package; no other package depends on it.
+Acceptance: the package has its own `__all__` and boundary checks; it imports no functional package and has zero cross-package dependencies; the root exposes the package object only and does not re-export its symbols; the dependency matrix and import-boundary contracts include it.
 
 **E6 — Cross-domain shared logic grows (M4, module addition).**
 Premise: more domain-independent helpers appear with real consumers in ≥2 packages. Trigger evidence: ≥2
@@ -976,7 +976,7 @@ These rows preserve earlier decisions and unresolved questions. They do not defi
 | AE-Q4 | How should SQL URL construction be owned? | Resolved by commit `946eb16`: `build_engine_url` lives in `cleaning/_internal/sql.py`; `save_to_sql` remains in `cleaning/io.py` and owns the export flow. No further move is implied. | A separate explicit architecture decision |
 | AE-Q5 | Should dependency-boundary enforcement be hardened now? | No | A demonstrated repository enforcement need (Phase 2) |
 | AE-Q6 | When a derived `BaseData` frame's `CacheManager` is cleared or replaced, should the recreated manager inherit the originating custom `cache_dir`? | Missing behavioral contract; no intended contract is stated in repository evidence, so none is invented | A user report or a decision to propagate `_bynat_cache_dir` through pandas metadata |
-| AE-Q7 | Should a `validation` domain be created? | Approved — `bynat.validation` is an independent top-level package under DQ-02; Phase 2 delivers immutable rule configurations and result types, and Phase 3 evaluates `RequiredColumns` and `NotNull`, with `Unique`, `NumericRange`, and `AllowedValues` deferred. The root exposes the package object only. | Rule evaluation expansion or a validation contract change |
+| AE-Q7 | Should a `validation` domain be created? | Approved — `bynat.validation` is an independent top-level package under DQ-02 owning immutable rule configurations, result types, and ordered evaluation behind a public `validate` facade; the root exposes the package object only and does not re-export its symbols. | Rule evaluation expansion or a validation contract change |
 | AE-Q8 | Should a second cache backend be added? | Defer | A concrete backend requirement |
 | AE-Q9 | Should `_internal` expand? | Defer | ≥2 domain-independent helpers with real consumers |
 | AE-Q10 | Should the flat layout move to `src/`? | No | A packaging reason (none now) |
@@ -1083,7 +1083,7 @@ require a boundary to be verifiable, but they do not prescribe how that verifica
 | 9 | ARCH-022 as previously written omitted the accessor's imports of the `cleaning.enrich` feature modules, while `_accessors/dataframe.py` imports `currency`, `geocode`, `nlp`, and `translate`. | Verified correction: the actual delegation imports are now permitted edges in ARCH-022 (`_accessors` → `cleaning.enrich.{currency,geocode,nlp,translate}`) because the accessor must directly delegate those public functions; the dependency matrix in §2.4 records them. Rationale: preserve the accessor's required direct delegation without routing through a facade. Rollback would remove these imports only together with an approved alternate permitted delegation path. No public API change; stable ARCH IDs preserved. |
 | 10 | Earlier rules described moving the `save_to_sql` implementation out of `cleaning/io.py`, which conflicts with the responsibility split implemented by commit `946eb16`. | Resolved: `save_to_sql` remains in `cleaning/io.py`; `build_engine_url` is in `cleaning/_internal/sql.py` (ARCH-036). No further move is authorized by the earlier proposal. |
 | 11 | ARCH-092(a)/ARCH-096 kept a single-consumer helper in its file, while ARCH-104 requires helpers to be separate from the core implementation they support. | Harmonized: ARCH-104 is the distinct architectural requirement that overrides the one-file default; the helper goes to the narrowest common scope under ARCH-092 with `_internal` naming (ARCH-094), cohesion (ARCH-093), and no artificial fragmentation. A single helper uses `_internal.py` rather than `_internal/`; related helpers may share a module. |
-| 12 | ARCH-006/007/022 and the E5/AE-Q7 rows still described validation as conditional or deferred. | Resolved by the approved DQ-02 decision: `bynat.validation` is an implemented independent top-level package; the root exposes the package object only; Phase 3 evaluates `RequiredColumns` and `NotNull`, while the other three rule families remain deferred. Stable IDs preserved; ARCH-108 records the ownership boundary. |
+| 12 | ARCH-006/007/022 and the E5/AE-Q7 rows described validation as conditional or deferred. | Resolved by the approved DQ-02 decision: `bynat.validation` is an independent top-level package owning immutable rule configurations, result types, and ordered evaluation behind a public `validate` facade; the root exposes the package object only. Stable IDs preserved; ARCH-108 records the ownership boundary. |
 
 ### 8.2 Rule-to-source mapping
 

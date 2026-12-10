@@ -51,31 +51,64 @@ def test_validate_emits_one_check_per_rule_in_input_order():
     assert all(check.passed for check in report.checks)
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [
-        pytest.param(Unique("id"), id="unique"),
-        pytest.param(NumericRange("value", minimum=0, maximum=10), id="numeric_range"),
-        pytest.param(AllowedValues("status", ["a", "b"]), id="allowed_values"),
-    ],
-)
-def test_validate_raises_not_implemented_for_each_unsupported_rule(frame, rule):
-    with pytest.raises(NotImplementedError, match="is not implemented yet"):
-        validate(frame, [rule])
+def test_validate_evaluates_allowed_values_alongside_supported_rules(frame):
+    report = validate(
+        frame,
+        [
+            RequiredColumns("id"),
+            AllowedValues("status", ["a", "b"]),
+            NotNull("value"),
+        ],
+    )
+    assert [check.rule_index for check in report.checks] == [0, 1, 2]
+    assert [check.rule_type for check in report.checks] == [
+        "RequiredColumns",
+        "AllowedValues",
+        "NotNull",
+    ]
+    assert [check.passed for check in report.checks] == [True, True, True]
+    assert report.passed is True
 
 
-def test_validate_preflights_unsupported_rules_before_supported_evaluation(frame):
-    with pytest.raises(NotImplementedError, match="is not implemented yet"):
-        validate(frame, [NotNull("missing"), Unique("id")])
-    with pytest.raises(NotImplementedError, match="is not implemented yet"):
-        validate(frame, [Unique("id"), RequiredColumns("id")])
+def test_validate_continues_with_later_rules_after_allowed_values_failure(frame):
+    report = validate(
+        frame,
+        [
+            AllowedValues("status", ["a"]),
+            NotNull("value"),
+            RequiredColumns("id"),
+        ],
+    )
+    assert [check.rule_index for check in report.checks] == [0, 1, 2]
+    assert [check.passed for check in report.checks] == [False, True, True]
+    assert report.checks[0].violations[0].reason == "not_allowed"
+    assert report.checks[0].violations[0].row_positions == (1,)
+    assert report.passed is False
 
 
-def test_validate_mixed_supported_and_unsupported_rules_never_returns_partial_report(
-    frame,
-):
-    with pytest.raises(NotImplementedError, match="is not implemented yet"):
-        validate(frame, [RequiredColumns("id"), Unique("id"), NotNull("value")])
+def test_validate_continues_with_later_rules_after_unique_failure():
+    frame = pd.DataFrame({"id": [1, 1], "value": [1.0, 2.0]})
+    report = validate(frame, [Unique("id"), NotNull("value"), RequiredColumns("id")])
+    assert [check.rule_index for check in report.checks] == [0, 1, 2]
+    assert [check.passed for check in report.checks] == [False, True, True]
+    assert report.checks[0].violations[0].reason == "duplicate_value"
+    assert report.passed is False
+
+
+def test_validate_continues_with_later_rules_after_numeric_range_failure():
+    frame = pd.DataFrame({"id": [1, 2], "value": [1.0, 99.0]})
+    report = validate(
+        frame,
+        [
+            NumericRange("value", minimum=0, maximum=10),
+            NotNull("value"),
+            RequiredColumns("id"),
+        ],
+    )
+    assert [check.rule_index for check in report.checks] == [0, 1, 2]
+    assert [check.passed for check in report.checks] == [False, True, True]
+    assert report.checks[0].violations[0].reason == "out_of_range"
+    assert report.passed is False
 
 
 def test_validate_does_not_mutate_the_input_frame():

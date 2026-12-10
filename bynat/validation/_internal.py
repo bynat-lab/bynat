@@ -159,22 +159,27 @@ def snapshot_allowed_values(values: object) -> tuple[object, ...]:
     """Return an immutable snapshot of allowed values.
 
     Accepted candidates are ``None``, Python immutable scalars (``bool``,
-        ``int``, ``float``, ``complex``, ``str``, ``bytes``), date/time/timedelta
-        values, ``Decimal``, ``Fraction``, NumPy scalars, and tuples/frozensets
-        whose elements are recursively accepted. Only exact built-in and NumPy
-        scalar types are accepted; subclasses with mutable state or custom
-        hash/equality are rejected, as are custom hashable mutable objects.
+    ``int``, ``float``, ``complex``, ``str``, ``bytes``), date/time/timedelta
+    values, ``Decimal``, ``Fraction``, NumPy scalars, and tuples/frozensets
+    whose elements are recursively accepted. Only exact built-in and NumPy
+    scalar types are accepted; subclasses with mutable state or custom
+    hash/equality are rejected, as are custom hashable mutable objects.
 
     Args:
-        values: Candidate collection of allowed values.
+        values: Candidate collection of allowed values. Strings, bytes,
+            bytearrays, and mappings are rejected even though they are
+            iterable or sized; any other ``collections.abc.Collection`` is
+            accepted and consumed once in iteration order.
 
     Returns:
-        A tuple containing the supplied values in their original order.
+        A tuple containing the supplied values in their original iteration
+        order.
 
     Raises:
-        TypeError: If ``values`` is not a list, tuple, set, or frozenset, or if
-            any candidate is not an accepted immutable scalar or recursively
-            immutable tuple/frozenset.
+        TypeError: If ``values`` is not a ``collections.abc.Collection`` (or
+            is a string, bytes, bytearray, or mapping) or if any candidate is
+            not an accepted immutable scalar or recursively immutable
+            tuple/frozenset.
     """
     if isinstance(values, (str, bytes, bytearray, Mapping)) or not isinstance(
         values, Collection

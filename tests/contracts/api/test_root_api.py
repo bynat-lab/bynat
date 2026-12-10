@@ -1,6 +1,8 @@
 import importlib
 import inspect
 import json
+import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +16,11 @@ pytestmark = pytest.mark.unit
 
 
 PACKAGE_ROOT = Path(bynat.__file__).resolve().parent
+
+REPO_ROOT = Path(
+    os.environ.get("BYNAT_VERIFY_SOURCE_ROOT", str(Path(__file__).resolve().parents[3]))
+).resolve()
+VERIFIER_PATH = REPO_ROOT / "tools" / "verify_installed_wheel.py"
 
 
 EXPECTED_ALL = ["cleaning", "caching", "analytics", "profiling", "validation", "read_csv", "read_json"]
@@ -51,6 +58,15 @@ FORBIDDEN_ATTRIBUTES = (
 def test_root_all_is_exactly_the_seven_names_in_order():
     assert bynat.__all__ == EXPECTED_ALL
     assert set(bynat.__all__) == set(EXPECTED_ALL)
+
+
+def test_installed_wheel_verifier_expectation_matches_the_root_api():
+    # runpy loads the verifier without executing its main; the expected export
+    # order must stay pinned to the public API.
+    module = runpy.run_path(str(VERIFIER_PATH), run_name="verify_installed_wheel_contract")
+    top_level_exports = module["TOP_LEVEL_EXPORTS"]
+    assert isinstance(top_level_exports, (list, tuple)), type(top_level_exports)
+    assert tuple(top_level_exports) == tuple(EXPECTED_ALL)
 
 
 def test_root_exposes_the_package_objects():

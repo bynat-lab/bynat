@@ -15,6 +15,15 @@ import pandas as pd
 
 from bynat.caching import CacheManager
 from bynat.profiling import ProfileReport, profile
+from bynat.validation import (
+    AllowedValues,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+    ValidationReport,
+    validate,
+)
 
 if TYPE_CHECKING:
     from bynat.profiling.report import ProfileReportDict
@@ -35,26 +44,10 @@ __all__ = ['BaseData', 'JsonFile', 'CsvFile']
 
 
 class BaseData(pd.DataFrame):
-    """Extend `pandas.DataFrame` with cleaning and enrichment helpers.
+    """A pandas DataFrame with extra cleaning and enrichment methods.
 
-    Every transformation returns a new object by default and leaves the
-    receiver untouched. The transformations that support in-place behavior
-    accept `inplace=True`, which mutates the receiver and returns `None`
-    (or the hierarchical statistics DataFrame for `handle_outliers`,
-    `drop_outliers`, `fill_missing`, and `fill_missing_from` when
-    `get_hierarchical_stats=True`). `inplace` is positional-or-keyword on
-    most methods and keyword-only where the wrapped function takes variadic
-    positional arguments.
-
-    `df.bynat` is the equivalent accessor API for plain `pandas.DataFrame`
-    objects; `BaseData` is a `DataFrame` subclass and keeps its subclass
-    through pandas operations.
-
-    Notes:
-        Instances keep a `CacheManager` in metadata so cached helper methods can
-        reuse translation, geocoding, and currency results across runs. It is
-        created on first use and shared with the frames pandas derives from
-        this one, so pandas operations do not build new managers.
+    By default, methods return a new frame and leave this one unchanged.
+    Pass `inplace=True` to modify this frame instead.
     """
 
     _metadata = ['cache_manager']
@@ -222,14 +215,12 @@ class BaseData(pd.DataFrame):
         Args:
             substring (str): The text to search for; any column containing this
                 string will be removed.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe without the matching columns;
-            the input is not modified. With `inplace=True`, the receiver is mutated in place
+            the input is not modified. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Example:
@@ -259,14 +250,12 @@ class BaseData(pd.DataFrame):
         literally.
 
         Args:
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe without the matching columns;
-            the input is not modified. With `inplace=True`, the receiver is mutated in place
+            the input is not modified. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Example:
@@ -296,16 +285,14 @@ class BaseData(pd.DataFrame):
             old_substring (str): The text to search for within the column names.
                 Matched literally and replaced everywhere it occurs.
             new_substring (str): The text to replace the old substring with.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with renamed columns;
             the input is not modified. Columns without the substring are kept
             unchanged, and when no column name contains `old_substring` a copy of
-            the input is returned. With `inplace=True`, the receiver is mutated in
+            the input is returned. With `inplace=True`, this frame is mutated in
             place and None is returned.
 
         Example:
@@ -334,15 +321,13 @@ class BaseData(pd.DataFrame):
         Args:
             unified_separator (str): The new string to replace dots with.
                 Defaults to "_".
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with renamed columns;
             the input is not modified. Column names without a dot are kept
-            unchanged. With `inplace=True`, the receiver is mutated in place and
+            unchanged. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -374,16 +359,14 @@ class BaseData(pd.DataFrame):
         Args:
             first_cols (tuple): Column names that should appear first. Names that
                 are not present in `df.columns` are ignored.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with reordered columns;
             the input is not modified. Unlisted columns keep their relative order
             at the end, and when none of `first_cols` exist a copy of the input is
-            returned. With `inplace=True`, the receiver is mutated in place and None
+            returned. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Example:
@@ -467,7 +450,7 @@ class BaseData(pd.DataFrame):
             Use `pivot_index` and `pivot_columns` only when you want a different
             pivot layout from the melted dataframe.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             id_vars (list | str): Column(s) to use as identifier variables.
@@ -489,14 +472,12 @@ class BaseData(pd.DataFrame):
                 dataframe to use as pivot columns. Allowed columns are `id_vars`
                 and `var_name`. Defaults to `var_name`.
             **kwargs: Additional keyword arguments to pass to `transform_func`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new, reshaped dataframe; the input is
-            not modified. With `inplace=True`, the receiver is mutated in place and
+            not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -549,15 +530,13 @@ class BaseData(pd.DataFrame):
             col_target (str): The reference column where the move will happen.
             position (str): Whether to place the column "after" or "before" the
                 target column. Defaults to "after".
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the column moved;
             the input is not modified. If either column is absent, an unchanged
-            copy is returned. With `inplace=True`, the receiver is mutated in place
+            copy is returned. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Raises:
@@ -594,15 +573,13 @@ class BaseData(pd.DataFrame):
         (e.g., 'lat' or 'LONG'), the alignment will not occur.
 
         Args:
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with aligned coordinate
             columns; the input is not modified, and when either column is absent an
-            unchanged copy is returned. With `inplace=True`, the receiver is
+            unchanged copy is returned. With `inplace=True`, this frame is
             mutated in place and None is returned.
 
         Example:
@@ -676,7 +653,7 @@ class BaseData(pd.DataFrame):
               neither raises when the dependency is missing.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols: Variable number of column names to search within. Column
@@ -688,14 +665,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_keywords: Keyword arguments where the key is the new
                 column name and the value is a list of strings to search for. A
                 single string is treated as a one-item list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the extracted columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -782,7 +757,7 @@ class BaseData(pd.DataFrame):
             - **Sentinel Values**: An index of `None` or `'all'` copies the whole
               source list into the target column.
             - Exploding rows changes the row count and resets the index.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
               unchanged copy.
 
         Args:
@@ -797,14 +772,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_indices: Keyword arguments where the key is the new
                 column name and the value is the index (int), the sentinel `None` or
                 `'all'`, or a list of indices (list) to extract from the source list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the extracted columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -884,7 +857,7 @@ class BaseData(pd.DataFrame):
                 3. Auto-Generation: If no valid translation is found, it generates a fallback name by title-casing the reference column.
             - **Deterministic Output**:
                 The `langdetect` seed is fixed to 0 to ensure consistent results across multiple runs.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
                 target column that is not present in `df` is skipped, and a frame
                 with no valid target column is returned unchanged.
 
@@ -893,14 +866,12 @@ class BaseData(pd.DataFrame):
             *target_cols: One or more columns to be updated/imputed (e.g., 'category_name').
                 Names that do not exist in `df` are skipped.
             target_lang (str): The ISO 639-1 language code to prefer. Defaults to 'en'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with imputed columns; the input
-            is not modified. With `inplace=True`, the receiver is mutated in place and None
+            is not modified. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Raises:
@@ -996,7 +967,7 @@ class BaseData(pd.DataFrame):
         A partition is skipped when it has no detectable text, and its rows keep
         their original values. A translated value is Title-Cased, and a value
         that came back empty or as an error string is left untranslated and
-        uncached. With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. When any of the three
+        uncached. With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. When any of the three
         required columns is missing an unchanged copy is returned.
 
         Args:
@@ -1018,14 +989,12 @@ class BaseData(pd.DataFrame):
                 unseeded sampling. Defaults to 0.
             provider (Translator | None): Translation provider. Defaults to
                 Google Translate through `deep-translator`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with translated values; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1113,7 +1082,7 @@ class BaseData(pd.DataFrame):
         Notes:
             Cache keys are stored as strings so non-string categories remain
             reusable after the cache is saved and loaded again.
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
             with no non-null values returns an unchanged copy, and a translation
             that came back empty is left untranslated and uncached.
 
@@ -1125,14 +1094,12 @@ class BaseData(pd.DataFrame):
                 Defaults to 1000.
             provider (Translator | None): Translation provider. Defaults to
                 Google Translate through `deep-translator`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with translated values; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1186,14 +1153,12 @@ class BaseData(pd.DataFrame):
                 Defaults to True.
             **target_cols_and_substrings: Keyword arguments where the key is the column
                 name and the value is a string or a list of strings at which to cut off the text.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with truncated columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -1281,7 +1246,7 @@ class BaseData(pd.DataFrame):
             values. A failed query drops its leftmost comma-separated part and is
             retried until it resolves or runs out of parts.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
             usable fallback column returns an unchanged copy; an internal helper
             query column is always removed before returning.
 
@@ -1300,15 +1265,13 @@ class BaseData(pd.DataFrame):
             provider (Geocoder | None): Geocoding provider. Defaults to
                 Nominatim through `geopy`, rate-limited to one request per
                 second.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with completed
             coordinates; the input is not modified and existing valid coordinates
-            are preserved. With `inplace=True`, the receiver is mutated in place and
+            are preserved. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1390,7 +1353,7 @@ class BaseData(pd.DataFrame):
             value. Conversion divides the value by the rate, so the rate is the
             amount of local currency per one USD.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
             no valid target column, or an empty frame returns an unchanged copy
             (a warning is logged for the first two).
 
@@ -1407,14 +1370,12 @@ class BaseData(pd.DataFrame):
                 round the converted values to. Defaults to None.
             provider (RateSource | None): Exchange-rate provider. Defaults to
                 Yahoo Finance through `yfinance`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with converted values; the input
-            is not modified. With `inplace=True`, the receiver is mutated in place and None
+            is not modified. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Raises:
@@ -1503,7 +1464,7 @@ class BaseData(pd.DataFrame):
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 the values are returned unchanged.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *target_cols: Numeric columns to evaluate for outliers. Names that do
@@ -1516,15 +1477,13 @@ class BaseData(pd.DataFrame):
                 statistics computed from the original data before outliers are
                 replaced. The default `median` strategy is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new cleaned dataframe, or
             `(cleaned_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
         """
@@ -1605,7 +1564,7 @@ class BaseData(pd.DataFrame):
             - `min_samples` is not validated; it is compared against group sizes
                 as given. When `hierarchy_cols` is empty a warning is logged and
                 no rows are dropped.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *target_cols: Numeric columns to inspect for outliers. Names that do
@@ -1618,15 +1577,13 @@ class BaseData(pd.DataFrame):
                 statistics computed from the original data before outlier rows are
                 dropped. The default `median` strategy is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new filtered dataframe, or
             `(filtered_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
         """
@@ -1720,7 +1677,7 @@ class BaseData(pd.DataFrame):
                 Hierarchy columns that are not present in `df` are ignored.
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
@@ -1746,15 +1703,13 @@ class BaseData(pd.DataFrame):
                 hierarchical statistics computed from the original data before
                 imputation. The requested `strategy` is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new imputed dataframe, or
             `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
 
@@ -1902,7 +1857,7 @@ class BaseData(pd.DataFrame):
             - Target columns that are not present in `df` are ignored; when none are
                 valid a warning is logged and an unchanged copy is returned. Hierarchy
                 columns must exist in both `df` and `dataset`.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
 
         Args:
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
@@ -1931,16 +1886,14 @@ class BaseData(pd.DataFrame):
                 Defaults to False.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from `dataset`. Defaults to False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new imputed dataframe, or
             `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            neither `df` nor `dataset` is modified. With `inplace=True`, the
-            receiver is mutated in place, `dataset` is still not modified, and the
+            neither `df` nor `dataset` is modified. With `inplace=True`, this
+            frame is mutated in place, `dataset` is still not modified, and the
             statistics dataframe is returned when `get_hierarchical_stats=True`,
             otherwise None.
 
@@ -2149,7 +2102,7 @@ class BaseData(pd.DataFrame):
         count/proportion, uniqueness flag, and kind-specific descriptive statistics).
 
         Notes:
-            - This method never mutates the receiver.
+            - This method never modifies the frame.
             - Duplicate rows are counted using ``keep='first'`` semantics: the first
               occurrence of a unique row is not counted, and each subsequent identical
               row is counted as a duplicate.
@@ -2167,7 +2120,7 @@ class BaseData(pd.DataFrame):
                 columns. Can be passed as positional arguments
                 (``df.profile('col1', 'col2')``) or as a single collection
                 (``df.profile(['col1', 'col2'])``). When omitted, all columns in
-                the receiver are profiled.
+                this frame are profiled.
             output_type (type | None, optional): Desired return type for the report:
                 - ``None`` (default) or :class:`ProfileReport`: returns a
                   :class:`ProfileReport` instance.
@@ -2183,8 +2136,8 @@ class BaseData(pd.DataFrame):
 
         Raises:
             TypeError: If ``output_type`` is not one of the supported types.
-            KeyError: If any column specified in ``*columns`` does not exist in the
-                receiver.
+            KeyError: If any column specified in ``*columns`` does not exist in this
+                frame.
 
         Example:
         ```
@@ -2220,6 +2173,56 @@ class BaseData(pd.DataFrame):
             output_type=output_type,
         )
 
+
+    def validate(
+        self,
+        rules: Iterable[RequiredColumns | NotNull | Unique | NumericRange | AllowedValues],
+    ) -> ValidationReport:
+        """Validate this frame against declarative rules without modifying it.
+
+        Validation is read-only: rules are evaluated in the order supplied and
+        findings are returned, but no value is filled, dropped, renamed, or
+        corrected. A data-dependent failure does not stop the remaining rules,
+        and ``report.passed`` is ``True`` only when every check passes. This
+        frame is left unchanged, including when it has duplicate index
+        labels; findings always use zero-based row positions rather than index
+        labels.
+
+        Args:
+            rules: A non-empty iterable of rule objects built from
+                :class:`~bynat.validation.RequiredColumns`,
+                :class:`~bynat.validation.NotNull`,
+                :class:`~bynat.validation.Unique`,
+                :class:`~bynat.validation.NumericRange`, or
+                :class:`~bynat.validation.AllowedValues`.
+
+        Returns:
+            ValidationReport: One :class:`~bynat.validation.CheckResult` per
+                rule, in the order supplied. Each check exposes ``rule_index``,
+                ``rule_type``, ``columns``, ``passed``, and ``violations``.
+
+        Raises:
+            TypeError: If ``rules`` is a string or bytes, a single rule object,
+                or otherwise not iterable, or if any element is not a rule
+                object.
+            ValueError: If ``rules`` is empty.
+
+        Example:
+        ```
+            import pandas as pd
+            from bynat.cleaning import BaseData
+            from bynat.validation import NotNull, RequiredColumns, Unique
+
+            df = pd.DataFrame({"id": [1, 1, 2], "status": ["active", "paused", "unknown"]})
+
+            report = BaseData(df).validate(
+                [RequiredColumns("id"), NotNull("status"), Unique("id")]
+            )
+            print(report.passed)  # False
+            print(report.checks[2].violations[0].reason)  # duplicate_value
+        ```
+        """
+        return validate(self, rules)
 
     @overload
     def categorize_by_reference(
@@ -2278,7 +2281,7 @@ class BaseData(pd.DataFrame):
               every row.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols (str): Source columns containing the raw text to search.
@@ -2289,14 +2292,12 @@ class BaseData(pd.DataFrame):
                 a one-item list, and a non-dictionary value is treated as empty.
             default_category (str): The fallback value if no keywords are matched.
                 Defaults to 'Other'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the category column; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -2438,14 +2439,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_json_keys: Mapping where each key is an output
                 column name and each value is a lexicon key or list of keys to
                 collect terms from.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with extracted entity-list
-            columns; the input is not modified. With `inplace=True`, the receiver is mutated
+            columns; the input is not modified. With `inplace=True`, this frame is mutated
             in place and None is returned.
 
         Raises:

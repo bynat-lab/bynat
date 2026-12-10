@@ -22,6 +22,7 @@ from bynat.caching._registry import resolve_cache_manager
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp, _translate
 from bynat.profiling._builders import ProfileReport
+from bynat.validation import _core
 
 from . import _profile_dispatch
 from ._binding import _analytics_frame_method, _cached_frame_method, _frame_method
@@ -42,22 +43,9 @@ else:
 __all__ = ['BynatAccessor']
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 @pd.api.extensions.register_dataframe_accessor("bynat")
 class BynatAccessor:
-    """bynat cleaning, enrichment, and export methods for any `pandas.DataFrame`.
+    """bynat cleaning, enrichment, validation, and export methods for any `pandas.DataFrame`.
 
     Notes:
         Every transformation returns a new DataFrame and leaves the original
@@ -71,7 +59,8 @@ class BynatAccessor:
         original untouched. Cached methods (translation, geocoding, currency
         conversion, and NLP) use one shared `CacheManager` per cache directory:
         the `BYNAT_CACHE_DIR` environment variable or the default directory,
-        unless `with_cache(...)` selects another one.
+        unless `with_cache(...)` selects another one. `validate` is read-only:
+        it returns a `ValidationReport` and never modifies the wrapped frame.
 
     Example:
     ```
@@ -1018,6 +1007,50 @@ class BynatAccessor:
             summary_df = df.bynat.profile(output_type=pd.DataFrame)
             summary_dict = df.bynat.profile("age", output_type=dict)
         ```""",
+    )
+
+    validate = _frame_method(
+        _core.validate,
+        doc = """Validate a DataFrame against a collection of declarative rules.
+
+        This is the `df.bynat` surface of `bynat.validation.validate`: rules are
+        evaluated in the order supplied, each check is reported independently,
+        and a data-dependent failure does not stop later rules.
+        `ValidationReport.passed` is True only when every check passes. The
+        wrapped frame is never modified, including when it has duplicate index
+        labels; findings use zero-based row positions rather than index labels.
+
+        Args:
+            rules: A non-empty iterable of rule objects.
+
+        Returns:
+            ValidationReport: One `CheckResult` per rule, in the order supplied.
+            Each check exposes `rule_index`, `rule_type`, `columns`, `passed`,
+            and `violations`.
+
+        Raises:
+            TypeError: If `rules` is a string or bytes, a single rule object, or
+                otherwise not iterable, or if any element is not a rule object.
+            ValueError: If `rules` is empty.
+
+        Notes:
+            The wrapped frame is not modified and there is no `inplace`
+            parameter. `BaseData.validate` and `bynat.validation.validate`
+            expose the same evaluator for other frame types.
+
+        Example:
+        ```
+            import bynat
+            import pandas as pd
+            from bynat.validation import NotNull, RequiredColumns, Unique
+
+            df = pd.DataFrame({"id": [1, 1, 2], "status": ["active", "paused", "unknown"]})
+
+            report = df.bynat.validate([RequiredColumns("id"), NotNull("status"), Unique("id")])
+            print(report.passed)  # False
+            print(report.checks[2].violations[0].reason)  # duplicate_value
+        ```
+        """
     )
 
     get_categorical_distribution = _analytics_frame_method(

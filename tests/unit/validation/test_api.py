@@ -68,7 +68,7 @@ def test_validate_public_signature():
 
 def test_validate_facade_delegates_to_private_core(monkeypatch):
     sentinel = object()
-    monkeypatch.setattr(validate_module, "_validate", lambda df, rules: sentinel)
+    monkeypatch.setattr(core_module, "validate", lambda df, rules: sentinel)
     assert validate(object(), []) is sentinel
 
 

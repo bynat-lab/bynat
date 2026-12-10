@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **New validation API.** `bynat.validation` is now available, with `validate(df, rules)` checking a `pandas.DataFrame` against rules you write and telling you what fails. It reads your data and never changes it.
+  - Five rules ship with it: `RequiredColumns`, `NotNull`, `Unique`, `NumericRange` and `AllowedValues`.
+  - Rules run in the order you give them, and you get back a `ValidationReport` with one check per rule.
+  - Each finding has a stable reason code, such as `missing_value` or `duplicate_value`. Findings tied to rows report their row positions, counting from 0.
+  - Use it any of three ways: `validate(df, rules)` from `bynat.validation`, `BaseData(df).validate(rules)`, or `df.bynat.validate(rules)` after `import bynat`. All three give the same report.
+  - It needs only `pandas` and `numpy`, with no optional extras.
+
 ## [0.7.0]
 
 ### Breaking changes

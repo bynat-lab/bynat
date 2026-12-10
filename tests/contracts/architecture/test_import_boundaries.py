@@ -41,6 +41,13 @@ ACCESSOR_FORBIDDEN = frozenset({
     "bynat.validation.results", "bynat.validation.rules",
 })
 
+# Exact allowlist for the accessor's validation imports: the private core
+# implementation it binds, plus the public entry point for direct calls. Every
+# other sibling import remains rejected by the broad prohibition below.
+ALLOWED_ACCESSOR_PUBLIC_IMPORTS: dict[tuple[str, str], frozenset[str]] = {
+    ("bynat._accessors.dataframe", "bynat.validation"): frozenset({"validate", "_core"}),
+}
+
 
 INTERNAL_OWNERS = {
     "bynat._internal": "*",
@@ -103,15 +110,19 @@ def check_rules(source: str, module: str, is_package: bool = False) -> list[str]
 
         # Rule 2: the accessor uses private cores only; never a public interface.
         if owner == ACCESSOR and len(parts) > 1 and parts[1] in SIBLINGS:
-            public_module = any(forbidden == target or forbidden.startswith(target + ".")
-                                for forbidden in ACCESSOR_FORBIDDEN)
-            private = any(part.startswith("_") for part in parts[2:]) or (
-                bool(names) and all(name.startswith("_") for name in names)
-            )
-            if public_module and not private:
-                problems.append(f"R2: {module} imports public {target}")
-            elif not private:
-                problems.append(f"R2: {module} imports non-private {target} names={names}")
+            allowed_names = ALLOWED_ACCESSOR_PUBLIC_IMPORTS.get((module, target))
+            if allowed_names is None:
+                public_module = any(forbidden == target or forbidden.startswith(target + ".")
+                                    for forbidden in ACCESSOR_FORBIDDEN)
+                private = any(part.startswith("_") for part in parts[2:]) or (
+                    bool(names) and all(name.startswith("_") for name in names)
+                )
+                if public_module and not private:
+                    problems.append(f"R2: {module} imports public {target}")
+                elif not private:
+                    problems.append(f"R2: {module} imports non-private {target} names={names}")
+            elif not names or not set(names) <= allowed_names:
+                problems.append(f"R2: {module} imports public {target} names={names}")
 
         # Rule 1: a subpackage reaches a sibling only through its public API.
         if owner in SIBLINGS and len(parts) > 1 and parts[1] in SIBLINGS and parts[1] != owner:
@@ -169,6 +180,21 @@ def test_rule_2_fixture_is_rejected():
     bad = "import bynat.analytics\nfrom bynat.caching import CacheManager\n"
     problems = check_rules(bad, "bynat._accessors.dataframe")
     assert sum(problem.startswith("R2:") for problem in problems) == 2
+
+
+def test_rule_2_validation_allowlist_is_exact():
+    allowed = "from bynat.validation import validate\n"
+    assert check_rules(allowed, "bynat._accessors.dataframe") == []
+
+    rejected = (
+        "from bynat.validation import ValidationReport\n",
+        "from bynat.validation import RequiredColumns\n",
+        "import bynat.validation\n",
+        "from bynat.validation.rules import RequiredColumns\n",
+    )
+    for source in rejected:
+        problems = check_rules(source, "bynat._accessors.dataframe")
+        assert sum(problem.startswith("R2:") for problem in problems) == 1, source
 
 
 def test_rule_3_fixture_is_rejected():

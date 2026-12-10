@@ -32,6 +32,10 @@ def test_dependency_edges_stay_within_permitted_boundaries():
         ("bynat._accessors.dataframe", f"bynat.cleaning.enrich.{name}") in edges
         for name in ("_currency", "_geocode", "_nlp", "_translate")
     )
+    assert ("bynat._accessors.dataframe", "bynat.validation._core") in edges
+    assert ("bynat._accessors.dataframe", "bynat.validation.validate") not in edges
+    assert ("bynat.cleaning.base", "bynat.validation") in edges
+    assert ("bynat.cleaning.base", "bynat.validation.validate") in edges
 
 
 def test_analytics_still_rejects_any_second_internal_import():

@@ -132,10 +132,18 @@ class _Imports:
         for module, statement in self.modules.items():
             groups[_group(module)].append(statement)
         for module, names in self.names.items():
-            joined = ", ".join(sorted(names))
-            groups[_group(module)].append(f"from {module} import {joined}")
+            groups[_group(module)].append(self._from_import(module, sorted(names)))
         blocks = [sorted(groups[group]) for group in (0, 1, 2)]
         return "\n\n".join("\n".join(block) for block in blocks if block)
+
+    @staticmethod
+    def _from_import(module: str, names: list[str]) -> str:
+        """Render a from-import, splitting it when the one-line form is too long."""
+        statement = f"from {module} import {', '.join(names)}"
+        if len(statement) <= 88:
+            return statement
+        body = ",\n    ".join(names)
+        return f"from {module} import (\n    {body},\n)"
 
 
 def _group(module: str) -> int:

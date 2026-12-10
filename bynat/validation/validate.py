@@ -8,7 +8,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from ._core import validate as _validate
+from . import _core
 from .results import ValidationReport
 from .rules import Rule
 
@@ -52,4 +52,4 @@ def validate(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationReport:
         >>> report.checks[1].passed
         True
     """
-    return _validate(df, rules)
+    return _core.validate(df, rules)

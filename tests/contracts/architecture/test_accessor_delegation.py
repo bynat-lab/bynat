@@ -1,4 +1,5 @@
 import importlib
+import inspect
 
 import pandas as pd
 import pytest
@@ -128,3 +129,12 @@ def test_accessor_profile_owns_its_interface_and_calls_the_shared_core():
     assert dispatch.build_report is builders.build_report
     assert not hasattr(dispatch, "_profiling_profile")
     assert not hasattr(dispatch, "is_basedata_type")
+
+
+@pytest.mark.unit
+def test_accessor_validate_delegates_to_the_private_core():
+    from bynat.validation import _core
+
+    assert BynatAccessor.validate.__wrapped__ is _core.validate
+    assert BynatAccessor.validate.__doc__ is not None
+    assert "inplace" not in inspect.signature(BynatAccessor.validate).parameters

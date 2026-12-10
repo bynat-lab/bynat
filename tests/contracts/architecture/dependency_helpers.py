@@ -17,8 +17,9 @@ PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
                              "bynat.cleaning._writers",
                              "bynat.cleaning.enrich._currency", "bynat.cleaning.enrich._geocode",
                              "bynat.cleaning.enrich._nlp", "bynat.cleaning.enrich._translate",
-                             "bynat.profiling._builders"}),
+                             "bynat.profiling._builders", "bynat.validation._core"}),
     "cleaning": frozenset({"bynat.caching", "bynat.profiling", "bynat.profiling.profile",
+                           "bynat.validation", "bynat.validation.validate",
                            "bynat._internal", "bynat._internal.suggestions",
                            "bynat.cleaning._internal", "bynat.cleaning._columns",
                            "bynat.cleaning._readers", "bynat.cleaning._writers",
@@ -52,6 +53,7 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._geocode"): frozenset({"_geocode"}),
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._nlp"): frozenset({"_nlp"}),
     ("bynat._accessors.dataframe", "bynat.cleaning.enrich._translate"): frozenset({"_translate"}),
+    ("bynat._accessors.dataframe", "bynat.validation._core"): frozenset({"_core"}),
     ("bynat._accessors.dataframe", "bynat.profiling._builders"): frozenset({"ProfileReport"}),
     ("bynat._accessors._profile_dispatch", "bynat._internal"): frozenset({
         "is_named_type_from_module",

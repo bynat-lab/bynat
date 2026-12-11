@@ -13,29 +13,70 @@ _DOUBLE_Y_RULE = [{"new_col": "double_y", "expression": "y * 2"}]
 
 
 DELEGATION_CASES = [
-    pytest.param("get_categorical_distribution", ("region",),
-                 {"top_n": 2, "show_others": True,
-                  "filters": {"region": ["north", "south"]},
-                  "rules": _DOUBLE_Y_RULE, "orient": "list", "title": "By region"},
-                 id="categorical_distribution"),
-    pytest.param("get_numerical_aggregation", ("region", "revenue"),
-                 {"agg_func": "sum", "round_value": 1, "top_n": 2, "show_others": True,
-                  "filters": {"region": ["north", "south"]},
-                  "rules": _DOUBLE_Y_RULE, "orient": "list"},
-                 id="numerical_aggregation"),
-    pytest.param("get_time_series", ("order_date",),
-                 {"time_period": "M", "num_col": "revenue", "agg_func": "sum",
-                  "filters": {"region": "north"},
-                  "rules": _DOUBLE_Y_RULE, "orient": "list"},
-                 id="time_series"),
-    pytest.param("get_kpi_value", ("revenue",),
-                 {"agg_func": "sum", "round_value": 1, "filters": {"region": "north"},
-                  "title": "Total revenue", "subtitle": "USD"},
-                 id="kpi_value"),
-    pytest.param("get_bins", ("revenue",),
-                 {"bins": 2, "filters": {"region": "north"},
-                  "rules": _DOUBLE_Y_RULE, "orient": "list", "unit": "orders"},
-                 id="bins"),
+    pytest.param(
+        "get_categorical_distribution",
+        ("region",),
+        {
+            "top_n": 2,
+            "show_others": True,
+            "filters": {"region": ["north", "south"]},
+            "rules": _DOUBLE_Y_RULE,
+            "orient": "list",
+            "title": "By region",
+        },
+        id="categorical_distribution",
+    ),
+    pytest.param(
+        "get_numerical_aggregation",
+        ("region", "revenue"),
+        {
+            "agg_func": "sum",
+            "round_value": 1,
+            "top_n": 2,
+            "show_others": True,
+            "filters": {"region": ["north", "south"]},
+            "rules": _DOUBLE_Y_RULE,
+            "orient": "list",
+        },
+        id="numerical_aggregation",
+    ),
+    pytest.param(
+        "get_time_series",
+        ("order_date",),
+        {
+            "time_period": "M",
+            "num_col": "revenue",
+            "agg_func": "sum",
+            "filters": {"region": "north"},
+            "rules": _DOUBLE_Y_RULE,
+            "orient": "list",
+        },
+        id="time_series",
+    ),
+    pytest.param(
+        "get_kpi_value",
+        ("revenue",),
+        {
+            "agg_func": "sum",
+            "round_value": 1,
+            "filters": {"region": "north"},
+            "title": "Total revenue",
+            "subtitle": "USD",
+        },
+        id="kpi_value",
+    ),
+    pytest.param(
+        "get_bins",
+        ("revenue",),
+        {
+            "bins": 2,
+            "filters": {"region": "north"},
+            "rules": _DOUBLE_Y_RULE,
+            "orient": "list",
+            "unit": "orders",
+        },
+        id="bins",
+    ),
 ]
 
 
@@ -45,7 +86,10 @@ def frame():
         "region": ["north", "south", "north", "east"],
         "revenue": [10.0, 20.5, 30.25, 40.0],
         "order_date": pd.to_datetime([
-            "2026-01-05", "2026-01-20", "2026-02-11", "2026-02-28",
+            "2026-01-05",
+            "2026-01-20",
+            "2026-02-11",
+            "2026-02-28",
         ]),
     })
 
@@ -70,7 +114,7 @@ def test_accessor_analytics_delegates_to_shared_core_and_forwards_arguments(
     member = getattr(BynatAccessor, method_name)
 
     assert member.__wrapped__ is original
-    before = frame.copy(deep = True)
+    before = frame.copy(deep=True)
     actual = getattr(frame.copy().bynat, method_name)(*args, **kwargs)
     expected = original(frame.copy(), *args, **kwargs)
 
@@ -135,6 +179,13 @@ def test_accessor_profile_owns_its_interface_and_calls_the_shared_core():
 def test_accessor_validate_delegates_to_the_private_core():
     from bynat.validation import _core
 
-    assert BynatAccessor.validate.__wrapped__ is _core.validate
+    assert BynatAccessor.validate.__wrapped__ is _core.run_validation
     assert BynatAccessor.validate.__doc__ is not None
     assert "inplace" not in inspect.signature(BynatAccessor.validate).parameters
+
+
+@pytest.mark.unit
+def test_accessor_suggest_delegates_to_the_private_suggestions_core():
+    from bynat.validation import _suggestions
+
+    assert BynatAccessor.suggest_rules.__wrapped__ is _suggestions.build_suggestion

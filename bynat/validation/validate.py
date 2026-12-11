@@ -65,4 +65,4 @@ def validate(
         >>> report.checks[1].passed
         True
     """
-    return _core.validate(df, rules)
+    return _core.run_validation(df, rules)

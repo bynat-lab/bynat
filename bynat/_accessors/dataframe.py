@@ -22,8 +22,7 @@ from bynat.caching._registry import resolve_cache_manager
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp, _translate
 from bynat.profiling._builders import ProfileReport
-from bynat.validation import _core
-from bynat.validation import suggest_rules as _suggest_rules
+from bynat.validation import _core, _suggestions
 
 from . import _profile_dispatch
 from ._binding import _analytics_frame_method, _cached_frame_method, _frame_method
@@ -35,13 +34,14 @@ if TYPE_CHECKING:
     from bynat.profiling.report import ProfileReportDict
 else:
     from bynat.caching._registry import CacheManager
+
     # R2 forbids importing the public bynat.profiling.report module here.
     # Bind the same TypedDict from the already-imported ProfileReport model so
     # string annotations resolve under get_type_hints(); static checkers use
     # the TYPE_CHECKING import above and keep the precise type.
     ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
-__all__ = ['BynatAccessor']
+__all__ = ["BynatAccessor"]
 
 
 @pd.api.extensions.register_dataframe_accessor("bynat")
@@ -75,7 +75,9 @@ class BynatAccessor:
     ```
     """
 
-    def __init__(self, pandas_obj: pd.DataFrame, cache_manager: CacheManager | None = None) -> None:
+    def __init__(
+        self, pandas_obj: pd.DataFrame, cache_manager: CacheManager | None = None
+    ) -> None:
         """Bind the accessor to a frame and an optional cache manager.
 
         Notes:
@@ -110,7 +112,9 @@ class BynatAccessor:
 
         return self._cache_manager
 
-    def with_cache(self, cache: str | os.PathLike | CacheManager | None) -> "BynatAccessor":
+    def with_cache(
+        self, cache: str | os.PathLike | CacheManager | None
+    ) -> "BynatAccessor":
         """Return an accessor for the same frame that caches in another place.
 
         Args:
@@ -122,7 +126,7 @@ class BynatAccessor:
             BynatAccessor: An accessor bound to that cache.
         """
         manager = resolve_cache_manager(cache)
-        return BynatAccessor(self._obj, cache_manager = manager)
+        return BynatAccessor(self._obj, cache_manager=manager)
 
     def clear_cache_for_column(self, func_name: str, target_col: str) -> None:
         """Delete a cached column bucket for one of the cached methods.
@@ -134,8 +138,9 @@ class BynatAccessor:
         self.cache_manager.delete_column_cache(func_name, target_col)
 
     drop_by_substring = _frame_method(
-        _columns.drop_by_substring, inplace = True,
-        doc = """Drop all columns that contain a specific substring within their names.
+        _columns.drop_by_substring,
+        inplace=True,
+        doc="""Drop all columns that contain a specific substring within their names.
 
         Columns are matched with a plain ``substring in col`` test, so the value is
         literal text rather than a regular expression. A column whose name does not
@@ -163,8 +168,9 @@ class BynatAccessor:
         ```""",
     )
     drop_CLASS_columns = _frame_method(
-        _columns.drop_CLASS_columns, inplace = True,
-        doc = """Drop all columns that contain the substring "__CLASS__" from the data.
+        _columns.drop_CLASS_columns,
+        inplace=True,
+        doc="""Drop all columns that contain the substring "__CLASS__" from the data.
 
         Equivalent to `df.bynat.drop_by_substring("__CLASS__")`; the marker is matched
         literally.
@@ -188,8 +194,9 @@ class BynatAccessor:
         ```""",
     )
     rename_by_substring = _frame_method(
-        _columns.rename_by_substring, inplace = True,
-        doc = """Rename columns by replacing a specific substring with a new one.
+        _columns.rename_by_substring,
+        inplace=True,
+        doc="""Rename columns by replacing a specific substring with a new one.
 
         Args:
             old_substring (str): The text to search for within the column names.
@@ -214,8 +221,9 @@ class BynatAccessor:
         ```""",
     )
     rename_all_DOTS = _frame_method(
-        _columns.rename_all_DOTS, inplace = True,
-        doc = """Replace dots in column names with a unified separator.
+        _columns.rename_all_DOTS,
+        inplace=True,
+        doc="""Replace dots in column names with a unified separator.
 
         Args:
             unified_separator (str): The new string to replace dots with.
@@ -239,8 +247,9 @@ class BynatAccessor:
         ```""",
     )
     reorder_columns = _frame_method(
-        _columns.reorder_columns, inplace = True,
-        doc = """Reorder the dataframe by moving a specified list of columns to the front.
+        _columns.reorder_columns,
+        inplace=True,
+        doc="""Reorder the dataframe by moving a specified list of columns to the front.
 
         Any columns not mentioned in `first_cols` will be appended to the end
         preserving their original relative order.
@@ -267,8 +276,9 @@ class BynatAccessor:
         ```""",
     )
     melt_transform_pivot = _frame_method(
-        _columns.melt_transform_pivot, inplace = True,
-        doc = """Reshape, transform, and pivot selected columns back to wide form.
+        _columns.melt_transform_pivot,
+        inplace=True,
+        doc="""Reshape, transform, and pivot selected columns back to wide form.
 
         Notes:
             This helper is useful when the same vectorized operation should be
@@ -330,8 +340,9 @@ class BynatAccessor:
         ```""",
     )
     move_column = _frame_method(
-        _columns.move_column, inplace = True,
-        doc = """Move a specific column to a new position relative to a target column.
+        _columns.move_column,
+        inplace=True,
+        doc="""Move a specific column to a new position relative to a target column.
 
         Args:
             col_to_move (str): The name of the column you want to relocate.
@@ -362,8 +373,9 @@ class BynatAccessor:
         ```""",
     )
     align_lat_lng = _frame_method(
-        _columns.align_lat_lng, inplace = True,
-        doc = """Place the longitude column immediately after the latitude column.
+        _columns.align_lat_lng,
+        inplace=True,
+        doc="""Place the longitude column immediately after the latitude column.
 
         .. note::
         This method strictly expects the column names to be exactly **'latitude'**
@@ -387,8 +399,9 @@ class BynatAccessor:
         ```""",
     )
     split_list_objects = _frame_method(
-        _columns.split_list_objects, inplace = True,
-        doc = """Extract specific elements from lists stored within a column into new columns.
+        _columns.split_list_objects,
+        inplace=True,
+        doc="""Extract specific elements from lists stored within a column into new columns.
 
         This method allows you to pull items out of list-like objects by their index.
         It can either join multiple indices into a string, explode them into parallel
@@ -454,8 +467,9 @@ class BynatAccessor:
     )
 
     extract_keywords = _frame_method(
-        _text.extract_keywords, inplace = True,
-        doc = """Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
+        _text.extract_keywords,
+        inplace=True,
+        doc="""Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
 
         Notes:
             - **Keyword Priority**: Keywords are extracted based on list order. The first item in the list has the highest precedence.
@@ -514,8 +528,9 @@ class BynatAccessor:
         ```""",
     )
     truncate_after_substring = _frame_method(
-        _text.truncate_after_substring, inplace = True,
-        doc = """Remove specific substrings and everything following them from target columns.
+        _text.truncate_after_substring,
+        inplace=True,
+        doc="""Remove specific substrings and everything following them from target columns.
 
         Each named column is processed independently. The first occurrence of each
         substring cuts the text, and the remaining text is stripped of surrounding
@@ -553,8 +568,9 @@ class BynatAccessor:
         ```""",
     )
     categorize_by_reference = _frame_method(
-        _text.categorize_by_reference, inplace = True,
-        doc = """Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
+        _text.categorize_by_reference,
+        inplace=True,
+        doc="""Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
 
         This method scans one or more source text columns for specific keywords defined in a
         lexicon dictionary. If a match is found, the dictionary's key (the category)
@@ -615,8 +631,10 @@ class BynatAccessor:
     )
 
     handle_outliers = _frame_method(
-        _stats.handle_outliers, inplace = True, stats = True,
-        doc = """Replace outlier values with missing values using hierarchical IQR rules.
+        _stats.handle_outliers,
+        inplace=True,
+        stats=True,
+        doc="""Replace outlier values with missing values using hierarchical IQR rules.
 
         Notes:
             - The method starts with the full grouping hierarchy and progressively
@@ -652,8 +670,10 @@ class BynatAccessor:
             With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.""",
     )
     drop_outliers = _frame_method(
-        _stats.drop_outliers, inplace = True, stats = True,
-        doc = """Remove rows that contain outlier values based on hierarchical IQR rules.
+        _stats.drop_outliers,
+        inplace=True,
+        stats=True,
+        doc="""Remove rows that contain outlier values based on hierarchical IQR rules.
 
         Notes:
             - This method shares the same grouping logic as `handle_outliers`, but
@@ -688,8 +708,10 @@ class BynatAccessor:
             With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.""",
     )
     fill_missing = _frame_method(
-        _stats.fill_missing, inplace = True, stats = True,
-        doc = """Impute missing values by progressively relaxing a grouping hierarchy.
+        _stats.fill_missing,
+        inplace=True,
+        stats=True,
+        doc="""Impute missing values by progressively relaxing a grouping hierarchy.
 
         Notes:
             - Supported strategies are `median`, `mean`, and `mode`. The method
@@ -753,8 +775,10 @@ class BynatAccessor:
         ```""",
     )
     fill_missing_from = _frame_method(
-        _stats.fill_missing_from, inplace = True, stats = True,
-        doc = """Impute missing values using statistics calculated from a reference dataset.
+        _stats.fill_missing_from,
+        inplace=True,
+        stats=True,
+        doc="""Impute missing values using statistics calculated from a reference dataset.
 
         Statistics are computed exclusively from `dataset` to avoid statistical
         leakage from `df`, making this suitable for train/test workflows. The
@@ -856,7 +880,7 @@ class BynatAccessor:
     )
     get_hierarchical_stats = _frame_method(
         _stats.get_hierarchical_stats,
-        doc = """Extract statistics for each progressively relaxed hierarchy level.
+        doc="""Extract statistics for each progressively relaxed hierarchy level.
 
         The full valid hierarchy is aggregated first, then its last grouping
         column is removed for each subsequent level. No global level is added,
@@ -942,7 +966,7 @@ class BynatAccessor:
     )
     profile = _frame_method(
         _profile_dispatch.profile,
-        doc = """Generate a structured data quality profile for a DataFrame.
+        doc="""Generate a structured data quality profile for a DataFrame.
 
         Computes dataset-wide metrics (row count, column count, total cells, missing
         cell count and proportion, duplicate row count and proportion using
@@ -1011,8 +1035,8 @@ class BynatAccessor:
     )
 
     validate = _frame_method(
-        _core.validate,
-        doc = """Validate a DataFrame against a collection of declarative rules.
+        _core.run_validation,
+        doc="""Validate a DataFrame against a collection of declarative rules.
 
         This is the `df.bynat` surface of `bynat.validation.validate`: rules are
         evaluated in the order supplied, each check is reported independently,
@@ -1057,12 +1081,12 @@ class BynatAccessor:
             print(report.passed)  # False
             print(report.checks[2].violations[0].reason)  # duplicate_value
         ```
-        """
+        """,
     )
 
     suggest_rules = _frame_method(
-        _suggest_rules,
-        doc = """Build a readable, copy-pasteable starter schema for a DataFrame.
+        _suggestions.build_suggestion,
+        doc="""Build a readable, copy-pasteable starter schema for a DataFrame.
 
         The suggestions are heuristics over the current data and should be
         reviewed before use; observed minima and maxima are starting points,
@@ -1090,14 +1114,14 @@ class BynatAccessor:
             schema = df.bynat.suggest_rules()
             print(df.bynat.validate(schema).passed)  # True
         ```
-        """
+        """,
     )
 
     get_categorical_distribution = _analytics_frame_method(
         build_categorical_distribution,
-        name = "get_categorical_distribution",
-        frame_type = pd.DataFrame,
-        doc = """Return distribution counts for a categorical column.
+        name="get_categorical_distribution",
+        frame_type=pd.DataFrame,
+        doc="""Return distribution counts for a categorical column.
 
         Rows are counted with `value_counts()` and returned in descending
         count order. With `show_others=True` the rows beyond `top_n` are
@@ -1146,9 +1170,9 @@ class BynatAccessor:
     )
     get_numerical_aggregation = _analytics_frame_method(
         build_numerical_aggregation,
-        name = "get_numerical_aggregation",
-        frame_type = pd.DataFrame,
-        doc = """Aggregate a numeric column by category.
+        name="get_numerical_aggregation",
+        frame_type=pd.DataFrame,
+        doc="""Aggregate a numeric column by category.
 
         Rows with a null `y_col` are dropped before grouping, and the groups
         are returned sorted by aggregated value in descending order. Numeric
@@ -1194,9 +1218,9 @@ class BynatAccessor:
     )
     get_time_series = _analytics_frame_method(
         build_time_series,
-        name = "get_time_series",
-        frame_type = pd.DataFrame,
-        doc = """Build a time-series aggregation from a date/datetime column.
+        name="get_time_series",
+        frame_type=pd.DataFrame,
+        doc="""Build a time-series aggregation from a date/datetime column.
 
         The date column is parsed with `pd.to_datetime(errors="coerce")` and
         rows whose date is missing or unparseable are dropped. timezone-aware
@@ -1242,9 +1266,9 @@ class BynatAccessor:
     )
     get_kpi_value = _analytics_frame_method(
         build_kpi_value,
-        name = "get_kpi_value",
-        frame_type = pd.DataFrame,
-        doc = """Compute a single KPI metric.
+        name="get_kpi_value",
+        frame_type=pd.DataFrame,
+        doc="""Compute a single KPI metric.
 
         With `agg_func="count"` the value is the number of filtered rows and
         `column` is only used as the default title. Otherwise the value is
@@ -1277,9 +1301,9 @@ class BynatAccessor:
     )
     get_bins = _analytics_frame_method(
         build_bins,
-        name = "get_bins",
-        frame_type = pd.DataFrame,
-        doc = """Create histogram bins for a numeric column.
+        name="get_bins",
+        frame_type=pd.DataFrame,
+        doc="""Create histogram bins for a numeric column.
 
         The column is coerced with `pd.to_numeric(errors="coerce")` and nulls
         are dropped, so non-numeric text is ignored rather than raising. Bins
@@ -1312,8 +1336,9 @@ class BynatAccessor:
     )
 
     impute_by_language = _frame_method(
-        _translate.impute_by_language, inplace = True,
-        doc = """Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
+        _translate.impute_by_language,
+        inplace=True,
+        doc="""Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         Notes:
             - **Dependencies**: This method requires the `langdetect` library.
@@ -1360,8 +1385,10 @@ class BynatAccessor:
         ```""",
     )
     translate_conditional_column = _cached_frame_method(
-        _translate.translate_conditional_column, inplace = True, inplace_before = "random_state",
-        doc = """Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
+        _translate.translate_conditional_column,
+        inplace=True,
+        inplace_before="random_state",
+        doc="""Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method groups data by `partition_col`, samples text from `detect_col` to determine
         if the language matches `target_lang`. If the percentage of matches is below the
@@ -1424,8 +1451,9 @@ class BynatAccessor:
         ```""",
     )
     translate_categorical_column = _cached_frame_method(
-        _translate.translate_categorical_column, inplace = True,
-        doc = """Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
+        _translate.translate_categorical_column,
+        inplace=True,
+        doc="""Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
 
         This method optimizes performance and API usage by translating only unique
         values (categories) and utilizing a caching mechanism to avoid re-translating
@@ -1473,8 +1501,9 @@ class BynatAccessor:
         ```""",
     )
     fill_missing_coordinates = _cached_frame_method(
-        _geocode.fill_missing_coordinates, inplace = True,
-        doc = """Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
+        _geocode.fill_missing_coordinates,
+        inplace=True,
+        doc="""Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
 
         Notes:
             The method builds a location query from the supplied fallback
@@ -1523,8 +1552,9 @@ class BynatAccessor:
                 is not installed and no `provider` is given.""",
     )
     convert_to_usd = _cached_frame_method(
-        _currency.convert_to_usd, inplace = True,
-        doc = """Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
+        _currency.convert_to_usd,
+        inplace=True,
+        doc="""Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
 
         Notes:
             Currency codes and exchange rates are cached to reduce repeated
@@ -1570,8 +1600,9 @@ class BynatAccessor:
                 dependency is not installed and no `provider` is given.""",
     )
     extract_entities_nlp = _cached_frame_method(
-        _nlp.extract_entities_nlp, inplace = True,
-        doc = """Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
+        _nlp.extract_entities_nlp,
+        inplace=True,
+        doc="""Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
 
         Notes:
             Terms are loaded from a JSON file or dictionary, grouped by target
@@ -1659,7 +1690,7 @@ class BynatAccessor:
 
     save_to_json = _frame_method(
         _save_to_json,
-        doc = """Save the dataframe to a JSON file only when content has changed.
+        doc="""Save the dataframe to a JSON file only when content has changed.
 
         Notes:
             Before writing, the method compares the current dataframe payload to
@@ -1695,7 +1726,7 @@ class BynatAccessor:
     )
     save_to_sql = _frame_method(
         _save_to_sql,
-        doc = """Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
+        doc="""Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:
             The method supports standard SQLAlchemy URL styles and includes

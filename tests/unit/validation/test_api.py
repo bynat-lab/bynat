@@ -32,16 +32,35 @@ def test_validation_package_exports_exact_public_all():
         "Custom",
     ]
     assert validate_module.__all__ == ["validate"]
-    assert core_module.__all__ == ["validate"]
+    assert core_module.__all__ == ["run_validation"]
     assert internal_module.__all__ == [
-        "normalize_columns",
-        "validate_missing_policy",
-        "require_real",
-        "snapshot_allowed_values",
-        "is_supported_allowed_value",
+        "MissingPolicy",
+        "append_examples",
+        "collapse_whitespace",
+        "collect_distinct_values",
+        "describe_ambiguous_column",
+        "describe_custom_error",
+        "describe_custom_failed",
+        "describe_duplicates",
+        "describe_incompatible",
+        "describe_missing",
+        "describe_missing_column",
+        "describe_wrong_dtype",
         "ensure_tuple",
+        "has_unrepresentable_values",
+        "infer_dtype_rule",
+        "is_real_numeric_dtype",
+        "is_supported_allowed_value",
+        "matches_dtype_kind",
         "missing_value_positions",
+        "normalize_columns",
+        "require_real",
         "resolve_column_positions",
+        "sample_cell_values",
+        "snapshot_allowed_values",
+        "sort_distinct_values",
+        "supports_allowed_rule",
+        "validate_missing_policy",
     ]
     helper_names = set(internal_module.__all__)
     assert not helper_names & set(validation_package.__all__)
@@ -66,12 +85,12 @@ def test_validate_public_signature():
     assert signature.parameters["rules"].annotation is not inspect.Parameter.empty
     assert signature.return_annotation is results.ValidationReport
     assert validate.__module__ == "bynat.validation.validate"
-    assert core_module.validate.__module__ == "bynat.validation._core"
+    assert core_module.run_validation.__module__ == "bynat.validation._core"
 
 
 def test_validate_facade_delegates_to_private_core(monkeypatch):
     sentinel = object()
-    monkeypatch.setattr(core_module, "validate", lambda df, rules: sentinel)
+    monkeypatch.setattr(core_module, "run_validation", lambda df, rules: sentinel)
     assert validate(object(), []) is sentinel
 
 

@@ -22,10 +22,13 @@ def test_dependency_edges_stay_within_permitted_boundaries():
         and target not in PERMITTED_CROSS_PACKAGE[_owner(source)]
     ]
     assert violations == []
-    assert PERMITTED_CROSS_PACKAGE["analytics"] == frozenset({"bynat._internal.suggestions"})
+    assert PERMITTED_CROSS_PACKAGE["analytics"] == frozenset({
+        "bynat._internal.suggestions"
+    })
     assert PERMITTED_CROSS_PACKAGE["validation"] == frozenset({
-        "bynat.profiling._internal.computations",
-        "bynat.profiling._internal.processing",
+        "bynat._internal",
+        "bynat._internal.column_stats",
+        "bynat._internal.scalars",
     })
     assert not any(
         _owner(source) == "validation"
@@ -33,8 +36,11 @@ def test_dependency_edges_stay_within_permitted_boundaries():
         and target not in PERMITTED_CROSS_PACKAGE["validation"]
         for source, target in edges
     )
-    assert ("bynat.validation.suggest", "bynat.profiling._internal.computations") in edges
-    assert ("bynat.validation.suggest", "bynat.profiling._internal.processing") in edges
+    assert ("bynat.validation._suggestions", "bynat._internal") in edges
+    assert ("bynat.validation._internal.inference", "bynat._internal") in edges
+    assert ("bynat._internal.column_stats", "bynat._internal.scalars") in edges
+    assert ("bynat._internal.column_stats", "bynat._internal.keys") in edges
+    assert ("bynat.profiling._internal", "bynat._internal") in edges
     assert all(
         ("bynat._accessors.dataframe", f"bynat.cleaning.enrich.{name}") in edges
         for name in ("_currency", "_geocode", "_nlp", "_translate")
@@ -63,7 +69,9 @@ def test_analytics_still_rejects_any_second_internal_import():
 
 def test_private_module_imports_match_documented_allowances_exactly():
     expected = {
-        (s, t, sym) for (s, t), syms in PRIVATE_IMPORT_EXCEPTIONS.items() for sym in syms
+        (s, t, sym)
+        for (s, t), syms in PRIVATE_IMPORT_EXCEPTIONS.items()
+        for sym in syms
     } | {("bynat", "bynat._accessors", "_accessors")}  # root __init__ self-registration
     assert _private_imports() == expected
 

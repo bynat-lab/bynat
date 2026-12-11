@@ -181,5 +181,5 @@ def test_facade_signatures_expose_only_rules_and_return_validation_report() -> N
     from bynat.validation import _core
 
     accessor_wrapped = getattr(BynatAccessor.validate, "__wrapped__", None)
-    assert accessor_wrapped is _core.validate
+    assert accessor_wrapped is _core.run_validation
     assert list(inspect.signature(accessor_wrapped).parameters) == ["df", "rules"]

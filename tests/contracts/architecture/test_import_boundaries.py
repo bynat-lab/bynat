@@ -18,43 +18,67 @@ ACCESSOR = "_accessors"
 PUBLIC_NAMES = {
     "bynat.analytics": frozenset({"Analyzer"}),
     "bynat.caching": frozenset({
-        "CacheManager", "CACHE_DIR_ENV_VAR", "DEFAULT_CACHE_DIR", "shared_cache_manager",
+        "CacheManager",
+        "CACHE_DIR_ENV_VAR",
+        "DEFAULT_CACHE_DIR",
+        "shared_cache_manager",
     }),
     "bynat.cleaning": frozenset({"BaseData", "CsvFile", "JsonFile"}),
     "bynat.profiling": frozenset({
-        "profile", "ProfileReport", "DatasetProfile", "ColumnProfile",
+        "profile",
+        "ProfileReport",
+        "DatasetProfile",
+        "ColumnProfile",
     }),
     "bynat.validation": frozenset({
-            "validate", "suggest_rules", "RequiredColumns", "NotNull", "Unique",
-            "NumericRange", "AllowedValues", "Violation", "CheckResult", "ValidationReport",
-        }),
+        "validate",
+        "suggest_rules",
+        "RequiredColumns",
+        "NotNull",
+        "Unique",
+        "NumericRange",
+        "AllowedValues",
+        "Violation",
+        "CheckResult",
+        "ValidationReport",
+    }),
 }
 
 
 ACCESSOR_FORBIDDEN = frozenset({
-    "bynat.analytics", "bynat.analytics.analyzer",
-    "bynat.caching", "bynat.caching.manager",
-    "bynat.cleaning", "bynat.cleaning.base", "bynat.cleaning.io",
-    "bynat.cleaning.enrich", "bynat.cleaning.enrich.providers",
-    "bynat.profiling", "bynat.profiling.profile", "bynat.profiling.report",
-    "bynat.validation", "bynat.validation._core", "bynat.validation._internal",
-    "bynat.validation.results", "bynat.validation.rules",
+    "bynat.analytics",
+    "bynat.analytics.analyzer",
+    "bynat.caching",
+    "bynat.caching.manager",
+    "bynat.cleaning",
+    "bynat.cleaning.base",
+    "bynat.cleaning.io",
+    "bynat.cleaning.enrich",
+    "bynat.cleaning.enrich.providers",
+    "bynat.profiling",
+    "bynat.profiling.profile",
+    "bynat.profiling.report",
+    "bynat.validation",
+    "bynat.validation._core",
+    "bynat.validation._internal",
+    "bynat.validation.results",
+    "bynat.validation.rules",
 })
 
 # Exact allowlist for the accessor's validation imports: the private core
-# it binds, the public entry point for direct calls, and the public
-# suggest_rules helper used by df.bynat.suggest_rules. Every other sibling
-# import remains rejected by the broad prohibition below.
+# and suggestion implementation it binds. Every other sibling import remains
+# rejected by the broad prohibition below.
 ALLOWED_ACCESSOR_PUBLIC_IMPORTS: dict[tuple[str, str], frozenset[str]] = {
-    ("bynat._accessors.dataframe", "bynat.validation"): frozenset({"validate", "_core", "suggest_rules"}),
+    ("bynat._accessors.dataframe", "bynat.validation"): frozenset({
+        "validate",
+        "_core",
+        "_suggestions",
+    }),
 }
 
-# Documented deep sibling exception: the suggestion helper reuses profiling's
-# private statistics without exposing the public profiling API.
-ALLOWED_DEEP_SIBLING_IMPORTS = frozenset({
-    ("bynat.validation.suggest", "bynat.profiling._internal.computations"),
-    ("bynat.validation.suggest", "bynat.profiling._internal.processing"),
-})
+# No validation deep-sibling imports: suggestions use the library-level
+# bynat._internal helpers, not another subpackage's private modules.
+ALLOWED_DEEP_SIBLING_IMPORTS: frozenset[str] = frozenset()
 
 
 INTERNAL_OWNERS = {
@@ -64,13 +88,12 @@ INTERNAL_OWNERS = {
     "bynat.cleaning._internal": "cleaning",
     "bynat.cleaning.enrich._internal": "cleaning",
     "bynat.profiling._internal": "profiling",
+    "bynat.validation._internal": "validation",
 }
 
-# Documented exception: suggest_rules reuses profiling's private statistics.
-ALLOWED_INTERNAL_CROSS_PACKAGE_IMPORTS = frozenset({
-    ("bynat.validation.suggest", "bynat.profiling._internal.computations"),
-    ("bynat.validation.suggest", "bynat.profiling._internal.processing"),
-})
+# Validation never imports another subpackage's private modules; its
+# suggestion core uses the library-level bynat._internal helpers (owner "*").
+ALLOWED_INTERNAL_CROSS_PACKAGE_IMPORTS: frozenset[str] = frozenset()
 
 
 def _owner(module: str) -> str:
@@ -97,7 +120,10 @@ def _imports(source: str, module: str, is_package: bool) -> list[tuple[str, list
                     base = module.split(".") if is_package else module.split(".")[:-1]
                     if child.level > 1:
                         base = base[: len(base) - (child.level - 1)]
-                    target = ".".join([*base, *([child.module] if child.module else [])])
+                    target = ".".join([
+                        *base,
+                        *([child.module] if child.module else []),
+                    ])
                 else:
                     target = child.module or ""
                 found.append((target, [alias.name for alias in child.names]))
@@ -108,8 +134,10 @@ def _imports(source: str, module: str, is_package: bool) -> list[tuple[str, list
 
 
 def _internal_owner(path: str) -> str | None:
-    matches = [key for key in INTERNAL_OWNERS if path == key or path.startswith(key + ".")]
-    return INTERNAL_OWNERS[max(matches, key = len)] if matches else None
+    matches = [
+        key for key in INTERNAL_OWNERS if path == key or path.startswith(key + ".")
+    ]
+    return INTERNAL_OWNERS[max(matches, key=len)] if matches else None
 
 
 def check_rules(source: str, module: str, is_package: bool = False) -> list[str]:
@@ -126,15 +154,19 @@ def check_rules(source: str, module: str, is_package: bool = False) -> list[str]
         if owner == ACCESSOR and len(parts) > 1 and parts[1] in SIBLINGS:
             allowed_names = ALLOWED_ACCESSOR_PUBLIC_IMPORTS.get((module, target))
             if allowed_names is None:
-                public_module = any(forbidden == target or forbidden.startswith(target + ".")
-                                    for forbidden in ACCESSOR_FORBIDDEN)
+                public_module = any(
+                    forbidden == target or forbidden.startswith(target + ".")
+                    for forbidden in ACCESSOR_FORBIDDEN
+                )
                 private = any(part.startswith("_") for part in parts[2:]) or (
                     bool(names) and all(name.startswith("_") for name in names)
                 )
                 if public_module and not private:
                     problems.append(f"R2: {module} imports public {target}")
                 elif not private:
-                    problems.append(f"R2: {module} imports non-private {target} names={names}")
+                    problems.append(
+                        f"R2: {module} imports non-private {target} names={names}"
+                    )
             elif not names or not set(names) <= allowed_names:
                 problems.append(f"R2: {module} imports public {target} names={names}")
 
@@ -163,7 +195,9 @@ def check_rules(source: str, module: str, is_package: bool = False) -> list[str]
                 and owner != internal_owner
                 and (module, target) not in ALLOWED_INTERNAL_CROSS_PACKAGE_IMPORTS
             ):
-                problems.append(f"R3: {module} imports {path} owned by {internal_owner}")
+                problems.append(
+                    f"R3: {module} imports {path} owned by {internal_owner}"
+                )
 
     return sorted(set(problems))
 
@@ -174,22 +208,38 @@ def check_naming(root: Path) -> list[str]:
     for directory in sorted({root, *root.rglob("*")}):
         if not directory.is_dir():
             continue
-        public = {p.stem for p in directory.glob("*.py")
-                  if not p.stem.startswith("_") and p.stem != "__init__"}
+        public = {
+            p.stem
+            for p in directory.glob("*.py")
+            if not p.stem.startswith("_") and p.stem != "__init__"
+        }
         for path in directory.glob("_*.py"):
             if path.stem != "__init__" and path.stem[1:] in public:
-                problems.append(f"{path.relative_to(root).as_posix()} mirrors {path.stem[1:]}.py")
+                problems.append(
+                    f"{path.relative_to(root).as_posix()} mirrors {path.stem[1:]}.py"
+                )
     return problems
 
 
 def test_all_production_modules_respect_the_boundaries():
     offenders = []
     for path in sorted(PACKAGE_ROOT.rglob("*.py")):
-        module = path.relative_to(PACKAGE_ROOT.parent).with_suffix("").as_posix().replace("/", ".")
+        module = (
+            path
+            .relative_to(PACKAGE_ROOT.parent)
+            .with_suffix("")
+            .as_posix()
+            .replace("/", ".")
+        )
         if module.endswith(".__init__"):
-            module = module[:-len(".__init__")]
-        offenders.extend(check_rules(path.read_text(encoding="utf-8"), module,
-                                     is_package = path.name == "__init__.py"))
+            module = module[: -len(".__init__")]
+        offenders.extend(
+            check_rules(
+                path.read_text(encoding="utf-8"),
+                module,
+                is_package=path.name == "__init__.py",
+            )
+        )
     assert offenders == []
 
 
@@ -199,7 +249,10 @@ def test_no_private_module_mirrors_a_public_module_name():
 
 def test_rule_1_fixture_is_rejected():
     bad = "from bynat.caching._internal import compute_cache_diff\n"
-    assert any(problem.startswith("R1:") for problem in check_rules(bad, "bynat.analytics.probe"))
+    assert any(
+        problem.startswith("R1:")
+        for problem in check_rules(bad, "bynat.analytics.probe")
+    )
 
 
 def test_rule_2_fixture_is_rejected():
@@ -225,7 +278,10 @@ def test_rule_2_validation_allowlist_is_exact():
 
 def test_rule_3_fixture_is_rejected():
     bad = "from bynat.caching._internal.keys import cache_value_key\n"
-    assert any(problem.startswith("R3:") for problem in check_rules(bad, "bynat.analytics.probe"))
+    assert any(
+        problem.startswith("R3:")
+        for problem in check_rules(bad, "bynat.analytics.probe")
+    )
 
 
 def test_naming_fixture_is_rejected(tmp_path):

@@ -1021,7 +1021,11 @@ class BynatAccessor:
         labels; findings use zero-based row positions rather than index labels.
 
         Args:
-            rules: A non-empty iterable of rule objects.
+            rules: A non-empty iterable of rule objects, or a non-empty
+                column-first schema mapping. A schema maps column names to a
+                rule key, a mapping of rule keys to arguments, or a list mixing
+                those forms; composite ``Unique`` keys are not expressible in
+                the shorthand and must use the class directly.
 
         Returns:
             ValidationReport: One `CheckResult` per rule, in the order supplied.
@@ -1031,7 +1035,9 @@ class BynatAccessor:
         Raises:
             TypeError: If `rules` is a string or bytes, a single rule object, or
                 otherwise not iterable, or if any element is not a rule object.
-            ValueError: If `rules` is empty.
+                Schema arguments with unsupported types also raise `TypeError`.
+            ValueError: If `rules` or a schema column is empty, or a schema rule
+                key is unknown or its arguments are invalid.
 
         Notes:
             The wrapped frame is not modified and there is no `inplace`

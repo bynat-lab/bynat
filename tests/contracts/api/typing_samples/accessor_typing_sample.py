@@ -94,3 +94,11 @@ validation_rules: list[
 
 assert_type(frame.bynat.validate(validation_rules), ValidationReport)
 assert_type(base.validate(validation_rules), ValidationReport)
+
+
+schema: dict[str, object] = {
+    'id': ['required', 'unique'],
+    'salary': {'range': (100.0, 500.0)},
+}
+
+assert_type(frame.bynat.validate(schema), ValidationReport)

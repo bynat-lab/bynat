@@ -363,6 +363,7 @@ bynat/
     ├── __init__.py
     ├── _core.py
     ├── _internal.py
+    ├── _schema.py
     ├── results.py
     ├── rules.py
     └── validate.py
@@ -385,11 +386,11 @@ The current tree is the explicit public-API/private-core/`_internal` organizatio
 | `bynat._accessors` | `BynatAccessor` |
 | `bynat.pandas_typing` | `DataFrame` |
 
-Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, `profile`, `validate`, and validation rule/result symbols are **not** root attributes. All 68 `.py` modules declare `__all__`.
+Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, `profile`, `validate`, and validation rule/result symbols are **not** root attributes. All `bynat` package `.py` modules declare `__all__`.
 
 ### 2.4 Current dependency matrix
 
-The module-level dependencies follow the package direction in ARCH-022. The root binds the five public packages, including validation, canonical loaders, and accessor registration. Public API modules delegate to private core modules. Cleaning core uses cleaning `_internal/`, enrichment core uses its `_internal/` helpers and cache internals, profiling uses profiling `_internal/` plus the canonical library value helper, and caching delegates persistence orchestration to `_persistence.py`, migration to `_migration.py`, and SQLite operations to `_storage.py`. Analytics owns its implementation in `_insights.py` and `analytics/_internal/` and imports no other `bynat` package; `validation` owns declarative rule configuration, evaluation, and result types and likewise imports no other `bynat` package. The runtime import graph is acyclic; `tests/contracts/architecture/test_dependency_edges.py` enforces the current boundaries. The validation edges are `_accessors` → `bynat.validation._core.validate` (the private core the accessor binds) and `cleaning` → `bynat.validation` / `bynat.validation.validate`; the public facade `bynat.validation.validate` remains for direct use, and validation itself still imports no other `bynat` package.
+The module-level dependencies follow the package direction in ARCH-022. The root binds the five public packages, including validation, canonical loaders, and accessor registration. Public API modules delegate to private core modules. Cleaning core uses cleaning `_internal/`, enrichment core uses its `_internal/` helpers and cache internals, profiling uses profiling `_internal/` plus the canonical library value helper, and caching delegates persistence orchestration to `_persistence.py`, migration to `_migration.py`, and SQLite operations to `_storage.py`. Analytics owns its implementation in `_insights.py` and `analytics/_internal/` and imports no other `bynat` package; `validation` owns declarative rule configuration, schema compilation, evaluation, and result types and likewise imports no other `bynat` package. The runtime import graph is acyclic; `tests/contracts/architecture/test_dependency_edges.py` enforces the current boundaries. The validation edges are `_accessors` → `bynat.validation._core.validate` (the private core the accessor binds) and `cleaning` → `bynat.validation` / `bynat.validation.validate`; the public facade `bynat.validation.validate` remains for direct use, and validation itself still imports no other `bynat` package.
 
 ### 2.5 Current private-import exceptions
 
@@ -590,9 +591,10 @@ public API.
 | `bynat/profiling/report.py` | Report data models and thin HTML methods | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | profiling `_internal.html_repr` | Package-internal |
 | `bynat/validation/__init__.py` | Export validation API | `validate`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Violation`, `CheckResult`, `ValidationReport` | `validate`, `_core`, `results`, `rules`, `_internal` | Public |
 | `bynat/validation/validate.py` | Public validation facade | `validate` (stable signature; input/rule preflight, ordered evaluation, one check per rule, data failures reported as violations; delegates to `_core`) | `_core`, `results`, `rules`, pandas | Public API |
-| `bynat/validation/_core.py` | Private validation implementation | `validate` (private input/rule preflight, dispatch to the rule-specific evaluators, and evaluation; not a public entry point) | `_internal`, `rules`, `results`, numpy, pandas | Private |
+| `bynat/validation/_core.py` | Private validation implementation | `validate` (private input/rule preflight, schema mapping dispatch to `_schema.compile_schema`, dispatch to the rule-specific evaluators, and evaluation; not a public entry point) | `_internal`, `_schema`, `rules`, `results`, numpy, pandas | Private |
 | `bynat/validation/_internal.py` | Private cohesive validation helpers | `normalize_columns`, `validate_missing_policy`, `require_real`, `snapshot_allowed_values`, `is_supported_allowed_value`, `ensure_tuple`, `missing_value_positions`, `resolve_column_positions` | numpy, pandas | Private helpers |
-| `bynat/validation/results.py` | Structured validation result models | `ViolationReason`, `Violation`, `CheckResult`, `ValidationReport` (tuple-only stored fields; list-accepting constructors) | `_internal` | Public API |
+| `bynat/validation/_schema.py` | Private column-first schema compiler | `compile_schema` (column -> string/key/multi-rule spec, deterministic order, contextual key/args errors; private entry point) | `rules` | Private |
+| `bynat/validation/results.py` | Structured validation result models | `ViolationReason`, `Violation`, `CheckResult`, `ValidationReport` (tuple-only stored fields; list-accepting constructors), `ValidationReport.__str__` (compact summary), `to_frame`, `failed_rows`, `raise_if_failed`, and `ValidationError` (a `ValueError` subclass carrying the report) | `_internal` | Public API |
 | `bynat/validation/rules.py` | Immutable rule configurations | rule configuration types plus recursive `AllowedValue` alias | `_internal` | Public API |
 
 **Current organization (Current facts).** Public API modules expose supported interfaces; underscore-prefixed modules contain private core implementations; cohesive shared helper sets live in package-level `_internal/` directories; library-wide domain-independent value normalization lives in `bynat/_internal/`. Commit `946eb16` establishes this organization. Keep these file locations, names, import boundaries, and responsibility assignments as the standard; do not treat conditional growth examples as authorization to reorganize them.

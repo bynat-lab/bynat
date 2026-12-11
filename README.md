@@ -514,9 +514,72 @@ Empty and all-null columns do not raise errors. When a column has no non-null va
 
 ## Data validation
 
-Got a table you don't fully trust? Validation checks it against rules you write and tells you what fails. It only reads your data: it never fills, drops, renames, or fixes anything. Each rule is a small object, and `validate` runs the rules in the order you give them. If one rule fails, it keeps going with the rest.
+Got a table you don't fully trust? Validation checks it against rules you write and tells you what fails. It only reads your data: it never fills, drops, renames, or fixes anything.
 
-You can call it three ways, and all three run the same code:
+The quickest way is a column-first schema. Each column maps to one rule key or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). They all give the same report, and the examples below start with the accessor:
+
+```python
+import bynat
+import pandas as pd
+
+df = pd.DataFrame(
+    {
+        "id": [1, 1, 2, 3],
+        "age": [17.0, 34.0, 41.0, None],
+        "status": ["active", "paused", "unknown", "active"],
+    },
+    index=["a", "a", "b", "c"],
+)
+
+report = df.bynat.validate(
+    {
+        "id": ["required", "unique"],
+        "age": ["not_null", {"range": (18, 99)}],
+        "status": {"allowed": ["active", "paused"]},
+    }
+)
+
+print(report)
+```
+
+```text
+Validation failed: 4 of 5 checks failed
+  ✓ RequiredColumns(id)
+  ✗ Unique(id)             duplicate_value  1 row   [1]
+  ✗ NotNull(age)           missing_value    1 row   [3]
+  ✗ NumericRange(age)      out_of_range     1 row   [0]
+  ✗ AllowedValues(status)  not_allowed      1 row   [2]
+```
+
+`report.failed_rows(df)` returns the rows behind the findings, found by position, not index label. Pass a rule or a reason to narrow them down:
+
+```python
+print(report.failed_rows(df, reason="missing_value"))
+```
+
+```text
+   id  age  status
+c   3  NaN  active
+```
+
+Two more helpers:
+
+- `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.
+- `report.raise_if_failed()` stops your code when any check failed. It raises a `ValidationError` from `bynat.validation.results` (a `ValueError` subclass) whose message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
+
+Curious what a schema turns into? The private compiler (`bynat.validation._schema.compile_schema`) shows the rule objects it builds.
+
+### Reading the report
+
+`report.passed` is `True` only when every check passes. `report.checks` has one `CheckResult` per rule, in the order you gave them. Each check has `rule_index`, `rule_type`, `columns`, `passed`, and `violations`. A violation has a `reason`, the `columns` it is about, the `row_positions` (counting from 0), and an optional `detail`. A check can have several violations, and the row positions inside one violation go from smallest to largest.
+
+Row positions count rows from the top. They are not index labels: in the example, the repeated `"a"` label still reports row `1`.
+
+Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` from `bynat.validation.results` that carries the report.
+
+### The full rule classes
+
+Need a composite key, custom bounds, or anything the shorthand doesn't cover? Use the rule classes directly. You can call validation three ways, and all three run the same code (they accept a schema too):
 
 - `bynat.validation.validate(df, rules)`: the plain function.
 - `BaseData(df).validate(rules)`: the class-based API.
@@ -528,23 +591,6 @@ All three take the same rules, return the same `ValidationReport`, and leave `df
 import bynat
 import pandas as pd
 from bynat.cleaning import BaseData
-from bynat.validation import NotNull, RequiredColumns, Unique, validate
-
-df = pd.DataFrame({"id": [1, 1, 2], "status": ["active", "paused", "unknown"]})
-rules = [RequiredColumns("id"), NotNull("status"), Unique("id")]
-
-module_report = validate(df, rules)
-class_report = BaseData(df).validate(rules)
-accessor_report = df.bynat.validate(rules)
-
-assert module_report == class_report == accessor_report
-print(module_report.passed)  # False
-print(module_report.checks[2].violations[0].reason)  # duplicate_value
-```
-
-```python
-import pandas as pd
-
 from bynat.validation import (
     AllowedValues,
     NotNull,
@@ -562,33 +608,25 @@ df = pd.DataFrame(
     },
     index=["a", "a", "b", "c"],
 )
+rules = [
+    RequiredColumns("id"),
+    NotNull("age"),
+    Unique("id"),
+    NumericRange("age", minimum=18, maximum=99),
+    AllowedValues("status", ["active", "paused"]),
+]
 
-report = validate(
-    df,
-    [
-        RequiredColumns("id"),
-        NotNull("age"),
-        Unique("id"),
-        NumericRange("age", minimum=18, maximum=99),
-        AllowedValues("status", ["active", "paused"]),
-    ],
-)
+module_report = validate(df, rules)
+class_report = BaseData(df).validate(rules)
+accessor_report = df.bynat.validate(rules)
 
-print(report.passed)  # False
-for check in report.checks:
-    print(check.rule_index, check.rule_type, check.passed)
-    for violation in check.violations:
-        print(" ", violation.reason, violation.columns, violation.row_positions)
-# 0 RequiredColumns True
-# 1 NotNull False
-#   missing_value ('age',) (3,)
-# 2 Unique False
-#   duplicate_value ('id',) (1,)
-# 3 NumericRange False
-#   out_of_range ('age',) (0,)
-# 4 AllowedValues False
-#   not_allowed ('status',) (2,)
+assert module_report == class_report == accessor_report
+print(module_report.passed)  # False
+print(module_report)
+print(module_report.to_frame())
 ```
+
+`print(module_report)` shows the same kind of summary as above, and `to_frame()` gives one row per violation. For the full detail of each violation, `report.checks` still has every `CheckResult` and its `Violation` objects.
 
 ### Rule families
 
@@ -600,19 +638,15 @@ for check in report.checks:
 | `NumericRange` | That one numeric column stays within your limits. Each limit can be inclusive or exclusive. | `NumericRange("age", minimum=18, maximum=99)` |
 | `AllowedValues` | That every non-missing value in one column is in your list of allowed values. | `AllowedValues("status", ["active", "paused"])` |
 
+The schema shorthand covers the single-column forms of these rules. A composite `Unique` key can't be written in a schema, so use `Unique(["customer_id", "day"])` directly for that.
+
 ### Missing values
 
 `Unique`, `NumericRange`, and `AllowedValues` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its name appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
 
-### Reading the report
-
-`report.passed` is `True` only when every check passes. `report.checks` has one `CheckResult` per rule, in the order you gave them. Each check has `rule_index`, `rule_type`, `columns`, `passed`, and `violations`. A violation has a `reason`, the `columns` it is about, the `row_positions` (counting from 0), and an optional `detail`. A check can have several violations, and the row positions inside one violation go from smallest to largest.
-
-Row positions count rows from the top. They are not index labels: in the example, the repeated `"a"` label still reports row `1`.
-
 ### Limits and edge cases
 
-- Bad top-level inputs or rule collections raise `TypeError` or `ValueError`. An empty list of rules raises `ValueError`.
+- Bad top-level inputs or rule collections raise `TypeError` or `ValueError`. An empty list of rules raises `ValueError`, and so does an empty schema or a schema column with no rules.
 - `NumericRange` does not convert text or object columns, and boolean and complex columns don't work with it. `AllowedValues` does not convert values either, so `1` and `"1"` are different.
 - `Unique` reports `incompatible_value` for key values that can't be hashed (like lists) and leaves those rows out of the duplicate check.
 - An empty table passes, as long as the columns you named exist and appear once.
@@ -621,7 +655,17 @@ Row positions count rows from the top. They are not index labels: in the example
 
 Profiling describes your data: completeness, duplicate rows, column types, and per-column statistics. Cleaning changes your data. Validation does neither. It checks your rules and reports what broke. A missing value or an out-of-range number tells you what to look at, and fixing it is up to you.
 
----
+### Where you can call it
+
+`validate` works the same from everywhere, with a schema or with rule classes:
+
+| Style | Call | Good when |
+| --- | --- | --- |
+| pandas accessor | `df.bynat.validate(rules)` | You already have a plain `DataFrame`. |
+| Class-based API | `BaseData(df).validate(rules)` | You work with `BaseData`, `JsonFile`, or `CsvFile`. |
+| Plain function | `validate(df, rules)` | You prefer importing the function from `bynat.validation`. |
+
+All three leave `df` unchanged and return an equal `ValidationReport`.
 
 ## Analytics
 

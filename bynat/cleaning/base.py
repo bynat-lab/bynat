@@ -2189,12 +2189,11 @@ class BaseData(pd.DataFrame):
         labels.
 
         Args:
-            rules: A non-empty iterable of rule objects built from
-                :class:`~bynat.validation.RequiredColumns`,
-                :class:`~bynat.validation.NotNull`,
-                :class:`~bynat.validation.Unique`,
-                :class:`~bynat.validation.NumericRange`, or
-                :class:`~bynat.validation.AllowedValues`.
+            rules: A non-empty iterable of rule objects, or a non-empty
+                column-first schema mapping. A schema maps column names to a
+                rule key, a mapping of rule keys to arguments, or a list mixing
+                those forms; composite ``Unique`` keys are not expressible in
+                the shorthand and must use the class directly.
 
         Returns:
             ValidationReport: One :class:`~bynat.validation.CheckResult` per
@@ -2204,8 +2203,10 @@ class BaseData(pd.DataFrame):
         Raises:
             TypeError: If ``rules`` is a string or bytes, a single rule object,
                 or otherwise not iterable, or if any element is not a rule
-                object.
-            ValueError: If ``rules`` is empty.
+                object. Schema arguments with unsupported types also raise
+                ``TypeError``.
+            ValueError: If ``rules`` or a schema column is empty, or a schema
+                rule key is unknown or its arguments are invalid.
 
         Example:
         ```

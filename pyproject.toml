@@ -131,6 +131,7 @@ files = [
     "bynat/validation/__init__.py",
     "bynat/validation/_core.py",
     "bynat/validation/_internal.py",
+    "bynat/validation/_schema.py",
     "bynat/validation/results.py",
     "bynat/validation/rules.py",
     "bynat/validation/validate.py",

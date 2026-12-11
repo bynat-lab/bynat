@@ -10,6 +10,16 @@
   - Each finding has a stable reason code, such as `missing_value` or `duplicate_value`. Findings tied to rows report their row positions, counting from 0.
   - Use it any of three ways: `validate(df, rules)` from `bynat.validation`, `BaseData(df).validate(rules)`, or `df.bynat.validate(rules)` after `import bynat`. All three give the same report.
   - It needs only `pandas` and `numpy`, with no optional extras.
+ - **Easier-to-read validation reports.** `ValidationReport` now has a few helpers, so you can use a report without writing loops.
+  - `print(report)` shows a short pass/fail summary.
+  - `report.to_frame()` returns a DataFrame with one row per violation.
+  - `report.failed_rows(df)` returns the rows that failed, found by position. Pass a rule or a reason to narrow it down.
+  - `report.raise_if_failed()` raises an error if any check failed. It is a `ValueError` subclass and carries the report with it.
+  - These are additions only. Existing reports, equality and `__repr__` behave exactly as before.
+- **Column-first validation.** `validate`, `BaseData.validate` and `df.bynat.validate` now also accept a schema, so you can describe your rules per column, for example `{"id": ["required", "unique"], "age": {"range": (18, 99)}}`.
+  - Rules are emitted deterministically: column order, then written rule order.
+  - A schema gives the same report as the equivalent list of rules.
+  - Rules on a combination of columns still use the `Unique` class directly.
 
 ## [0.7.0]
 

@@ -4,7 +4,8 @@ This module owns the stable ``validate`` contract and delegates implementation
 to the private validation core.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 import pandas as pd
 
@@ -15,21 +16,31 @@ from .rules import Rule
 __all__ = ["validate"]
 
 
-def validate(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationReport:
-    """Validate a DataFrame against a collection of declarative rules.
+def validate(
+    df: pd.DataFrame, rules: Iterable[Rule] | Mapping[str, Any]
+) -> ValidationReport:
+    """Validate a DataFrame against rules or a column-first schema.
 
     Every rule is evaluated in the order supplied, and each rule produces exactly
     one :class:`~bynat.validation.CheckResult`; results are collected independently
     so a failing data check does not stop later rules. ``ValidationReport.passed``
-    is ``True`` only when every check passed. Data problems such as missing or
+    is ``True`` only when every check passes. Data problems such as missing or
     ambiguous target columns, missing values under ``missing_policy="fail"``,
     duplicates, range violations, incompatible numeric dtypes, and disallowed
     values are reported as violations instead of raised. The input DataFrame is
     never modified.
 
+    A column-first schema mapping is also accepted. Its keys are column names and
+    its values are a rule key (``"unique"``), a mapping of rule keys to arguments
+    (``{"range": (18, 99)}``), or a list mixing those forms. The schema compiles
+    with :func:`~bynat.validation._schema.compile_schema` in schema order, so a schema
+    report equals the report from the equivalent explicit rule list. Composite
+    ``Unique`` keys are not expressible in the shorthand.
+
     Args:
         df: The DataFrame to validate.
-        rules: A non-empty iterable of rule objects.
+        rules: A non-empty iterable of rule objects, or a non-empty schema
+            mapping.
 
     Returns:
         A :class:`~bynat.validation.ValidationReport` with one check per rule.
@@ -37,8 +48,10 @@ def validate(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationReport:
     Raises:
         TypeError: If ``df`` is not a pandas DataFrame, if ``rules`` is a string
             or bytes, a single rule object, or otherwise not iterable, or if any
-            element is not a rule object.
-        ValueError: If ``rules`` is empty.
+            element is not a rule object. Schema arguments with unsupported
+            types also raise ``TypeError``.
+        ValueError: If ``rules`` or a schema column is empty, or a schema rule
+            key is unknown or its arguments are invalid.
 
     Example:
         >>> import pandas as pd

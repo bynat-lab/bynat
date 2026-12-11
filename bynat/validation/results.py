@@ -10,8 +10,11 @@ them once to tuples. Stored fields are tuple-only; the list forms are accepted
 only at the constructor boundary.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
+
+import pandas as pd
 
 from ._internal import ensure_tuple
 
@@ -107,6 +110,16 @@ class Violation:
 
 _ViolationsInput = tuple[Violation, ...] | list[Violation]
 
+_FRAME_COLUMNS: tuple[str, ...] = (
+    "rule_index",
+    "rule_type",
+    "columns",
+    "reason",
+    "row_positions",
+    "n_rows",
+    "detail",
+)
+
 
 @dataclass(frozen=True, slots=True, init=False)
 class CheckResult:
@@ -184,6 +197,69 @@ class CheckResult:
 _ChecksInput = tuple[CheckResult, ...] | list[CheckResult]
 
 
+def _rule_label(check: CheckResult) -> str:
+    """Return the compact ``RuleType(columns)`` label for a check.
+
+    Args:
+        check: The check result to label.
+
+    Returns:
+        The rule class name followed by its target columns in parentheses.
+    """
+    return f"{check.rule_type}({', '.join(check.columns)})"
+
+
+def _format_positions(positions: tuple[int, ...]) -> str:
+    """Format row positions for a report line, capping the display at five.
+
+    Args:
+        positions: Zero-based row positions, typically already sorted.
+
+    Returns:
+        A bracketed list of at most five positions followed by
+        ``… (+K more)`` when additional positions exist.
+    """
+    shown = ", ".join(str(position) for position in positions[:5])
+    text = f"[{shown}]"
+    if len(positions) > 5:
+        text += f" … (+{len(positions) - 5} more)"
+    return text
+
+
+def _filter_values(value: object, name: str, expected: type) -> list[object]:
+    """Return a filter value as a list, validating its element type.
+
+    Args:
+        value: A single value or an iterable of values.
+        name: Filter parameter name used in error messages.
+        expected: Required element type.
+
+    Returns:
+        A one-element list for a single value, otherwise the materialized
+        iterable.
+
+    Raises:
+        TypeError: If the value or any element is not of ``expected`` type,
+            including a bool where an int is expected.
+    """
+    if isinstance(value, expected):
+        if expected is int and isinstance(value, bool):
+            raise TypeError(f"{name} must be an int or an iterable of ints, not bool")
+        return [value]
+    if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
+        raise TypeError(
+            f"{name} must be a {expected.__name__} or an iterable of "
+            f"{expected.__name__} values"
+        )
+    values = list(value)
+    for item in values:
+        if expected is int and isinstance(item, bool):
+            raise TypeError(f"{name} must contain only ints, not bool")
+        if not isinstance(item, expected):
+            raise TypeError(f"{name} must contain only {expected.__name__} values")
+    return values
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class ValidationReport:
     """Aggregate result of validating a DataFrame against a rule collection.
@@ -231,3 +307,187 @@ class ValidationReport:
     def passed(self) -> bool:
         """Whether every check passed."""
         return all(check.passed for check in self.checks)
+
+    def __str__(self) -> str:
+        """Return a compact human-readable summary of the report.
+
+        Returns:
+            A first-line pass/fail summary followed by one line per check or
+            violation. A passing check gets one check-mark line; a failing
+            check shows its rule name on the first violation and indents later
+            violations. Row positions are capped at five per violation with a
+            “… (+K more)” note, and violations without rows show their detail.
+        """
+        total = len(self.checks)
+        failed = sum(1 for check in self.checks if not check.passed)
+        if self.passed:
+            lines = [f"Validation passed: {total} checks"]
+        else:
+            lines = [f"Validation failed: {failed} of {total} checks failed"]
+
+        labels = [_rule_label(check) for check in self.checks]
+        label_width = max((len(label) for label in labels), default=0)
+        violations = [
+            violation for check in self.checks for violation in check.violations
+        ]
+        reason_width = max(
+            (len(violation.reason) for violation in violations), default=0
+        )
+
+        for check, label in zip(self.checks, labels):
+            if check.passed:
+                lines.append(f"  ✓ {label}")
+                continue
+            for offset, violation in enumerate(check.violations):
+                mark = "✗ " if offset == 0 else "  "
+                padding = label if offset == 0 else " " * label_width
+                if violation.row_positions:
+                    count = len(violation.row_positions)
+                    word = "row" if count == 1 else "rows"
+                    lines.append(
+                        f"  {mark}{padding:<{label_width}}  "
+                        f"{violation.reason:<{reason_width}}  "
+                        f"{count} {word}   "
+                        f"{_format_positions(violation.row_positions)}"
+                    )
+                else:
+                    lines.append(
+                        f"  {mark}{padding:<{label_width}}  "
+                        f"{violation.reason:<{reason_width}}  "
+                        f"{violation.detail or '(no rows)'}"
+                    )
+        return "\n".join(lines)
+
+    def to_frame(self) -> pd.DataFrame:
+        """Return one row per violation as a DataFrame.
+
+        Returns:
+            A DataFrame with columns ``rule_index``, ``rule_type``,
+            ``columns``, ``reason``, ``row_positions``, ``n_rows``, and
+            ``detail``. When the report has no violations, the frame is empty
+            but keeps those columns and dtypes.
+        """
+        rows = [
+            {
+                "rule_index": check.rule_index,
+                "rule_type": check.rule_type,
+                "columns": violation.columns,
+                "reason": violation.reason,
+                "row_positions": violation.row_positions,
+                "n_rows": len(violation.row_positions),
+                "detail": violation.detail,
+            }
+            for check in self.checks
+            for violation in check.violations
+        ]
+        frame = pd.DataFrame(rows, columns=_FRAME_COLUMNS)
+        if frame.empty:
+            return pd.DataFrame(
+                {
+                    "rule_index": pd.Series(dtype="int64"),
+                    "rule_type": pd.Series(dtype="object"),
+                    "columns": pd.Series(dtype="object"),
+                    "reason": pd.Series(dtype="object"),
+                    "row_positions": pd.Series(dtype="object"),
+                    "n_rows": pd.Series(dtype="int64"),
+                    "detail": pd.Series(dtype="object"),
+                },
+                columns=_FRAME_COLUMNS,
+            )
+        return frame
+
+    def failed_rows(
+        self,
+        df: pd.DataFrame,
+        *,
+        rule_index: int | Iterable[int] | None = None,
+        reason: str | Iterable[str] | None = None,
+    ) -> pd.DataFrame:
+        """Return the rows behind the report's violations by position.
+
+        Args:
+            df: The DataFrame that was validated. It is never modified.
+            rule_index: A rule index or an iterable of rule indices to keep.
+            reason: A violation reason or an iterable of reasons to keep.
+
+        Returns:
+            A new DataFrame with the selected rows in ascending positional
+            order. Index labels are preserved; positions are zero-based row
+            numbers, not labels. An empty frame with the same columns is
+            returned when nothing matches.
+
+        Raises:
+            TypeError: If ``df`` is not a DataFrame or a filter value has the
+                wrong type.
+            ValueError: If any row position is at or beyond ``len(df)``, which
+                means the DataFrame does not match the validated one.
+        """
+        if not isinstance(df, pd.DataFrame):
+            raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
+        positions = sorted({
+            position
+            for check in self.checks
+            for violation in check.violations
+            for position in violation.row_positions
+        })
+        if positions and max(positions) >= len(df):
+            raise ValueError(
+                "The DataFrame doesn't match the validated DataFrame: the report "
+                f"references row position {max(positions)} but the DataFrame has "
+                f"{len(df)} rows."
+            )
+
+        selected_checks: list[CheckResult] = list(self.checks)
+        if rule_index is not None:
+            indices = cast("list[int]", _filter_values(rule_index, "rule_index", int))
+            selected_checks = [
+                check for check in selected_checks if check.rule_index in indices
+            ]
+        if reason is not None:
+            reasons = cast("list[str]", _filter_values(reason, "reason", str))
+            selected_checks = [
+                check
+                for check in selected_checks
+                if any(violation.reason in reasons for violation in check.violations)
+            ]
+
+        selected = sorted({
+            position
+            for check in selected_checks
+            for violation in check.violations
+            for position in violation.row_positions
+        })
+        return df.iloc[selected]
+
+    def raise_if_failed(self) -> "ValidationReport":
+        """Raise :class:`ValidationError` when any check failed.
+
+        Returns:
+            This report when every check passed, so the call can be chained.
+
+        Raises:
+            ValidationError: If any check has at least one violation. The
+                exception message is ``str(self)`` and its ``report`` attribute
+                is this report.
+        """
+        if not self.passed:
+            raise ValidationError(self)
+        return self
+
+
+class ValidationError(ValueError):
+    """Raised by :meth:`ValidationReport.raise_if_failed` when a report fails.
+
+    Attributes:
+        report: The report that failed; its ``__str__`` is the exception
+            message.
+    """
+
+    def __init__(self, report: "ValidationReport") -> None:
+        """Create the error from a failed report.
+
+        Args:
+            report: The report whose violations should be surfaced.
+        """
+        super().__init__(str(report))
+        self.report = report

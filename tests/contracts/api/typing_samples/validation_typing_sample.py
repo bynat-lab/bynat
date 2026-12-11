@@ -13,6 +13,7 @@ from typing import Literal, assert_type
 import pandas as pd
 
 from bynat import validation
+from bynat.validation._schema import compile_schema
 
 frame = pd.DataFrame(
     {
@@ -119,3 +120,18 @@ def _negative_allowed_values_contract() -> None:
     # warn_unused_ignores cannot silently accept an invalid allowed-values type.
     mutable_values: list[list[str]] = [['a']]
     validation.AllowedValues('status', mutable_values)  # type: ignore[arg-type]
+
+
+def _schema_contract(frame: pd.DataFrame) -> None:
+    # Never invoked: keeps the column-first schema and report methods static.
+    schema: dict[str, object] = {
+        'id': ['required', 'unique'],
+        'age': {'range': (18, 99)},
+        'status': {'allowed': ['active', 'paused']},
+    }
+    assert_type(compile_schema(schema), list[validation.rules.Rule])
+
+    report = validation.validate(frame, schema)
+    assert_type(report, validation.ValidationReport)
+    assert_type(report.to_frame(), pd.DataFrame)
+    assert_type(report.failed_rows(frame), pd.DataFrame)

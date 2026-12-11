@@ -32,10 +32,10 @@ def validate(
 
     A column-first schema mapping is also accepted. Its keys are column names and
     its values are a rule key (``"unique"``), a mapping of rule keys to arguments
-    (``{"range": (18, 99)}``), or a list mixing those forms. The schema compiles
-    with :func:`~bynat.validation._schema.compile_schema` in schema order, so a schema
-    report equals the report from the equivalent explicit rule list. Composite
-    ``Unique`` keys are not expressible in the shorthand.
+    (``{"range": (18, 99)}``), or a list mixing those forms. The schema is
+    compiled in schema order, so a schema report equals the report from the
+    equivalent explicit rule list. Composite ``Unique`` keys are not expressible
+    in the shorthand.
 
     Args:
         df: The DataFrame to validate.

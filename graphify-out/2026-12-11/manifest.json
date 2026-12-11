@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "pyproject.toml": {
-    "mtime": 1796998471.4721239,
-    "seen": 1797002765.4802113,
-    "ast_hash": "14d1b8a432962439ff2091c6410759da",
+    "mtime": 1797005731.7178733,
+    "seen": 1797006628.3804746,
+    "ast_hash": "3fdda465412ebd1df6f3b7348c5344c1",
     "semantic_hash": ""
   },
   ".github/workflows/publish.yml": {
@@ -78,9 +78,9 @@
     "semantic_hash": "1104cc02d4d343b8afdfd98e9f161aeb"
   },
   ".github/workflows/test.yml": {
-    "mtime": 1796084044.324161,
-    "seen": 1796087051.8783686,
-    "ast_hash": "22c62887ec9d0ff3eb88841c8f1d78a9",
+    "mtime": 1797005762.5441113,
+    "seen": 1797006628.3804746,
+    "ast_hash": "7de94fc6d1a88f7870e670e86b4b9a02",
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
@@ -1110,9 +1110,9 @@
     "semantic_hash": "6b4d1f9d2b3287b2354fa7ca6e6f035e"
   },
   "docs/ARCHITECTURE_CONSTITUTION.md": {
-    "mtime": 1796999673.2909143,
-    "seen": 1797002765.4807162,
-    "ast_hash": "65ae716eee3cf39631a00249e669b947",
+    "mtime": 1797005731.7178733,
+    "seen": 1797006628.3804746,
+    "ast_hash": "f25c04b180d32f5c8491b2162d612bfb",
     "semantic_hash": ""
   },
   "bynat/pandas_typing.py": {
@@ -2244,9 +2244,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/suggest.py": {
-    "mtime": 1796999535.7409108,
-    "seen": 1797002765.4802113,
-    "ast_hash": "3fcd10a79ca7f0c8f948ee9cf4e9094b",
+    "mtime": 1797005708.7148442,
+    "seen": 1797006628.3804746,
+    "ast_hash": "d5afb6bdbbbdd17dbd1266503d88c829",
     "semantic_hash": ""
   },
   "tests/unit/validation/test_details.py": {

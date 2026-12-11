@@ -8,11 +8,11 @@ from bynat.validation import (
     NumericRange,
     RequiredColumns,
     Unique,
+    ValidationError,
     ValidationReport,
     Violation,
     validate,
 )
-from bynat.validation.results import ValidationError
 
 pytestmark = pytest.mark.unit
 
@@ -245,6 +245,7 @@ def test_raise_if_failed_failed_carries_report(report):
         report.raise_if_failed()
 
     error = excinfo.value
+    assert type(error) is ValidationError
     assert isinstance(error, ValueError)
     assert error.report is report
     assert str(error) == str(report)

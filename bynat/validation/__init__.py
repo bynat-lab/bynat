@@ -9,7 +9,7 @@ input DataFrame is never modified. Malformed inputs raise ``TypeError`` or
 ``ValueError``.
 """
 
-from .results import CheckResult, ValidationReport, Violation
+from .results import CheckResult, ValidationError, ValidationReport, Violation
 from .rules import (
     AllowedValues,
     Custom,
@@ -37,4 +37,5 @@ __all__ = [
     "Violation",
     "CheckResult",
     "ValidationReport",
+    "ValidationError",
 ]

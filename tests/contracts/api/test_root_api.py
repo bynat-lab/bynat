@@ -104,6 +104,7 @@ def test_root_exposes_validation_package_only():
         "Violation",
         "CheckResult",
         "ValidationReport",
+        "ValidationError",
     ]
     for name in validation.__all__:
         assert not hasattr(bynat, name), name

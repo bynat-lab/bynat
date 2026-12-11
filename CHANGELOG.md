@@ -14,7 +14,7 @@
   - `print(report)` shows a short pass/fail summary.
   - `report.to_frame()` returns a DataFrame with one row per violation.
   - `report.failed_rows(df)` returns the rows that failed, found by position. Pass a rule or a reason to narrow it down.
-  - `report.raise_if_failed()` raises an error if any check failed. It is a `ValueError` subclass and carries the report with it.
+  - `report.raise_if_failed()` raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass) if any check failed. The message is the report, and the report is on its `.report` attribute.
   - These are additions only. Existing reports, equality and `__repr__` behave exactly as before.
 - **Column-first validation.** `validate`, `BaseData.validate` and `df.bynat.validate` now also accept a schema, so you can describe your rules per column, for example `{"id": ["required", "unique"], "age": {"range": (18, 99)}}`.
   - Rules are emitted deterministically: column order, then written rule order.

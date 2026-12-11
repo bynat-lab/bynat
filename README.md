@@ -595,9 +595,20 @@ c   3  NaN  active
 Two more helpers:
 
 - `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.
-- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError` from `bynat.validation.results` (a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
+- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
 
-Curious what a schema turns into? The private compiler, `bynat.validation._schema.compile_schema`, shows the rule objects it builds.
+To catch the failure and inspect the report:
+
+```python
+from bynat.validation import ValidationError
+
+try:
+    df.bynat.validate(rules).raise_if_failed()
+except ValidationError as e:
+    print(e.report)
+```
+
+Curious what a schema turns into? A schema is only shorthand for the equivalent list of rule objects, so it produces the same report.
 
 ### Reading the report
 
@@ -605,7 +616,7 @@ Curious what a schema turns into? The private compiler, `bynat.validation._schem
 
 Row positions count rows from the top. They are not index labels: in the example, the repeated `"a"` label still reports row `1`.
 
-Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` that carries the report.
+Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` (importable from `bynat.validation`) that carries the report.
 
 ### The full rule classes
 

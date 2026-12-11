@@ -23,6 +23,7 @@ from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp, _translate
 from bynat.profiling._builders import ProfileReport
 from bynat.validation import _core
+from bynat.validation import suggest_rules as _suggest_rules
 
 from . import _profile_dispatch
 from ._binding import _analytics_frame_method, _cached_frame_method, _frame_method
@@ -1055,6 +1056,39 @@ class BynatAccessor:
             report = df.bynat.validate([RequiredColumns("id"), NotNull("status"), Unique("id")])
             print(report.passed)  # False
             print(report.checks[2].violations[0].reason)  # duplicate_value
+        ```
+        """
+    )
+
+    suggest_rules = _frame_method(
+        _suggest_rules,
+        doc = """Build a readable, copy-pasteable starter schema for a DataFrame.
+
+        The suggestions are heuristics over the current data and should be
+        reviewed before use; observed minima and maxima are starting points,
+        not business rules. The wrapped frame is never modified. The result is
+        a column-first schema mapping suitable for ``validate``; column order
+        follows the frame and rule order is fixed.
+
+        Args:
+            max_allowed_values: Maximum distinct values before ``allowed`` is
+                omitted. Defaults to 20.
+
+        Returns:
+            dict[str, dict[str, Any]]: A column-first schema mapping.
+
+        Raises:
+            TypeError: If ``max_allowed_values`` is not an integer.
+            ValueError: If the frame contains duplicate column names or
+                ``max_allowed_values`` is negative.
+
+        Example:
+        ```
+            import pandas as pd
+
+            df = pd.DataFrame({"id": [1, 2], "age": [20, 30]})
+            schema = df.bynat.suggest_rules()
+            print(df.bynat.validate(schema).passed)  # True
         ```
         """
     )

@@ -5,15 +5,17 @@ column targets and reject invalid configurations early; evaluation is handled by
 the private validation core.
 """
 
-from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+import re
+from collections.abc import Callable, Collection, Iterable
+from dataclasses import dataclass, field
 from datetime import date, time, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from numbers import Real
-from typing import TypeAlias, cast
+from typing import Literal, TypeAlias, cast
 
 import numpy as np
+import pandas as pd
 
 from ._internal import (
     MissingPolicy,
@@ -30,6 +32,9 @@ __all__ = [
     "NumericRange",
     "AllowedValues",
     "AllowedValue",
+    "Matches",
+    "DType",
+    "Custom",
 ]
 
 # ``Real`` covers ``numbers.Real`` implementations; the explicit int/float
@@ -393,4 +398,257 @@ class AllowedValues:
         )
 
 
-Rule = RequiredColumns | NotNull | Unique | NumericRange | AllowedValues
+DTypeKind = Literal[
+    "numeric",
+    "integer",
+    "float",
+    "bool",
+    "string",
+    "datetime",
+    "category",
+]
+
+_DTYPE_KINDS: tuple[DTypeKind, ...] = (
+    "numeric",
+    "integer",
+    "float",
+    "bool",
+    "string",
+    "datetime",
+    "category",
+)
+
+_SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*\Z")
+
+
+@dataclass(frozen=True, slots=True)
+class Matches:
+    r"""Require that non-missing values in one column match a regular expression.
+
+    The pattern is compiled in the constructor, so an invalid regular expression
+    raises ``ValueError`` before any validation runs. With ``full=True`` (the
+    default) every value must match the whole pattern; with ``full=False`` the
+    pattern is searched anywhere in the value. ``case=False`` compiles the
+    pattern with ``re.IGNORECASE``.
+
+    There is no implicit conversion, matching ``AllowedValues``: non-string,
+    non-missing values produce one aggregated ``incompatible_value`` violation
+    and are excluded from the match check. Missing values follow
+    ``missing_policy``: ``"ignore"`` (default) skips them and ``"fail"`` reports
+    one ``missing_value`` violation with sorted zero-based positions. Matching
+    failures produce one aggregated ``pattern_mismatch`` violation listing every
+    offending position in ascending order. Missing/ambiguous column targets
+    produce ``missing_column``/``ambiguous_column`` with no positions, and an
+    empty frame passes vacuously.
+
+    Attributes:
+        column: The single column to check.
+        pattern: The regular-expression source string.
+        full: Whether to fullmatch every value (default True) or search.
+        case: Whether matching is case-sensitive (default True).
+        missing_policy: Missing-value policy (default ``"ignore"``).
+
+    Returns:
+        A frozen :class:`Matches` instance.
+
+    Raises:
+        TypeError: If ``pattern`` is not a string, ``full``/``case`` are not
+            bools, or ``column`` is not a string or one-element iterable.
+        ValueError: If the pattern is not a valid regular expression or
+            ``missing_policy`` is invalid.
+
+    Example:
+        ``Matches("code", r"^\\d{5}$")``; use ``full=False`` for a search and
+        ``case=False`` for case-insensitive matching.
+    """
+
+    column: str
+    pattern: str
+    full: bool
+    case: bool
+    missing_policy: MissingPolicy
+    _compiled: re.Pattern[str] = field(init = False, repr = False, compare = False)
+
+    def __init__(
+        self,
+        column: str | Iterable[str],
+        pattern: str,
+        *,
+        full: bool = True,
+        case: bool = True,
+        missing_policy: MissingPolicy = "ignore",
+    ) -> None:
+        """Create a regex-match rule.
+
+        Args:
+            column: The single column to check.
+            pattern: The regular-expression source string, compiled now.
+            full: Whether to fullmatch every value (default True) or search.
+            case: Whether matching is case-sensitive (default True).
+            missing_policy: Missing-value policy (default ``"ignore"``).
+
+        Raises:
+            TypeError: If ``pattern`` is not a string, ``full``/``case`` are
+                not bools, or ``column`` is not a string or one-element
+                iterable.
+            ValueError: If the pattern is not a valid regular expression or
+                ``missing_policy`` is invalid.
+        """
+        columns = normalize_columns(column, allow_multiple=False)
+        if not isinstance(pattern, str):
+            raise TypeError("pattern must be a string")
+        if not isinstance(full, bool):
+            raise TypeError("full must be a bool")
+        if not isinstance(case, bool):
+            raise TypeError("case must be a bool")
+        try:
+            compiled = re.compile(pattern, 0 if case else re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"Invalid regex pattern {pattern!r}: {exc}") from exc
+
+        object.__setattr__(self, "column", columns[0])
+        object.__setattr__(self, "pattern", pattern)
+        object.__setattr__(self, "full", full)
+        object.__setattr__(self, "case", case)
+        object.__setattr__(self, "missing_policy", validate_missing_policy(missing_policy))
+        object.__setattr__(self, "_compiled", compiled)
+
+
+@dataclass(frozen=True, slots=True)
+class DType:
+    """Require that one column has a supported data type.
+
+    ``kind`` is one of ``"numeric"``, ``"integer"``, ``"float"``, ``"bool"``,
+    ``"string"``, ``"datetime"``, or ``"category"``. Anything else raises
+    ``ValueError`` listing the valid kinds. Booleans do not count as numeric or
+    integer. ``"string"`` accepts pandas string dtype, or object dtype where
+    every non-missing value is a ``str``. A failure is one ``wrong_dtype``
+    violation with no row positions and a detail naming the actual dtype.
+
+    Attributes:
+        column: The single column to check.
+        kind: The required dtype kind.
+
+    Returns:
+        A frozen :class:`DType` instance.
+
+    Raises:
+        ValueError: If ``kind`` is not one of the supported dtype kinds.
+        TypeError: If ``column`` is not a string or one-element iterable.
+
+    Example:
+        ``DType("age", "integer")``.
+    """
+
+    column: str
+    kind: DTypeKind
+
+    def __init__(self, column: str | Iterable[str], kind: DTypeKind) -> None:
+        """Create a dtype rule.
+
+        Args:
+            column: The single column to check.
+            kind: The required dtype kind.
+
+        Raises:
+            ValueError: If ``kind`` is not one of the supported dtype kinds.
+            TypeError: If ``column`` is not a string or one-element iterable.
+        """
+        columns = normalize_columns(column, allow_multiple = False)
+        if not isinstance(kind, str) or kind not in _DTYPE_KINDS:
+            valid = ", ".join(_DTYPE_KINDS)
+            raise ValueError(
+                f"kind must be one of: {valid}"
+            )
+        object.__setattr__(self, "column", columns[0])
+        object.__setattr__(self, "kind", kind)
+
+
+@dataclass(frozen=True, slots=True)
+class Custom:
+    """Apply a user-supplied predicate to one or more columns.
+
+    ``func`` receives a :class:`pandas.Series` for one column or a
+    :class:`pandas.DataFrame` for several, with the original index preserved,
+    and returns a boolean Series/array of the same length where ``True`` means
+    the row is valid. Under ``missing_policy="ignore"`` (default), rows missing
+    a value in any listed column are excluded before ``func`` is called.
+    ``"fail"`` reports one ``missing_value`` violation for those rows and still
+    excludes them from the predicate, matching the other rules.
+
+    A predicate that raises, returns a non-boolean/array-like result, returns a
+    different length, or contains NaN/NA produces one ``custom_error``
+    violation with the exception type/message or the shape problem in its
+    detail; validation continues. Rows the predicate marks false produce one
+    violation using the snake_case ``reason`` code.
+
+    Attributes:
+        columns: Target column(s), normalized to a tuple.
+        func: The predicate described above.
+        reason: Snake_case reason code used for false rows.
+        missing_policy: Missing-value policy (default ``"ignore"``).
+
+    Returns:
+        A frozen :class:`Custom` instance.
+
+    Raises:
+        TypeError: If ``columns`` is not a string or iterable of strings, if
+            ``func`` is not callable, or if ``missing_policy`` is not a string.
+        ValueError: If ``columns`` is empty, ``reason`` is not a snake_case
+            identifier, or ``missing_policy`` is invalid.
+
+    Example:
+        ``Custom("age", lambda s: s >= 18, reason = "age_too_young")``.
+    """
+
+    columns: tuple[str, ...]
+    func: Callable[[pd.Series | pd.DataFrame], object]
+    reason: str
+    missing_policy: MissingPolicy
+
+    def __init__(
+        self,
+        columns: str | Iterable[str],
+        func: Callable[[pd.Series | pd.DataFrame], object],
+        *,
+        reason: str = "custom_failed",
+        missing_policy: MissingPolicy = "ignore",
+    ) -> None:
+        """Create a custom predicate rule.
+
+        Args:
+            columns: A column name or an iterable of column names.
+            func: Predicate receiving one Series or one DataFrame.
+            reason: Snake_case reason code for rows the predicate marks false.
+            missing_policy: Missing-value policy (default ``"ignore"``).
+
+        Raises:
+            TypeError: If ``columns`` is not a string or iterable of strings,
+                if ``func`` is not callable, or if ``missing_policy`` is not
+                a string.
+            ValueError: If ``columns`` is empty, ``reason`` is not a snake_case
+                identifier, or ``missing_policy`` is invalid.
+        """
+        columns_tuple = normalize_columns(columns, allow_multiple = True)
+        if not callable(func):
+            raise TypeError("func must be callable")
+        if not isinstance(reason, str) or _SNAKE_CASE.fullmatch(reason) is None:
+            raise ValueError(
+                "reason must be a snake_case identifier, for example 'custom_failed'"
+            )
+        object.__setattr__(self, "columns", columns_tuple)
+        object.__setattr__(self, "func", func)
+        object.__setattr__(self, "reason", reason)
+        object.__setattr__(self, "missing_policy", validate_missing_policy(missing_policy))
+
+
+Rule = (
+    RequiredColumns
+    | NotNull
+    | Unique
+    | NumericRange
+    | AllowedValues
+    | Matches
+    | DType
+    | Custom
+)

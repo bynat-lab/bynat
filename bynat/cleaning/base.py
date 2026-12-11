@@ -22,6 +22,7 @@ from bynat.validation import (
     RequiredColumns,
     Unique,
     ValidationReport,
+    suggest_rules,
     validate,
 )
 
@@ -2224,6 +2225,41 @@ class BaseData(pd.DataFrame):
         ```
         """
         return validate(self, rules)
+
+
+    def suggest_rules(
+        self, *, max_allowed_values: int = 20
+    ) -> dict[str, dict[str, Any]]:
+        """Suggest a starter validation schema from this frame.
+
+        The suggestions are heuristics over the current data and should be
+        reviewed before use; observed minima and maxima are starting points,
+        not business rules. The frame is not modified.
+
+        Args:
+            max_allowed_values: Maximum distinct values before an ``allowed``
+                rule is omitted. Defaults to 20.
+
+        Returns:
+            A column-first schema mapping suitable for ``validate``. Column
+            order follows the frame and rule order is fixed.
+
+        Raises:
+            TypeError: If ``max_allowed_values`` is not an integer.
+            ValueError: If the frame contains duplicate column names or
+                ``max_allowed_values`` is negative.
+
+        Example:
+        ```
+            import pandas as pd
+            from bynat.cleaning import BaseData
+
+            df = BaseData(pd.DataFrame({"id": [1, 2], "age": [20, 30]}))
+            schema = df.suggest_rules()
+            print(df.validate(schema).passed)  # True
+        ```
+        """
+        return suggest_rules(self, max_allowed_values=max_allowed_values)
 
     @overload
     def categorize_by_reference(

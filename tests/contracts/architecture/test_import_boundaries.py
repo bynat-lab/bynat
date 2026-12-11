@@ -25,9 +25,9 @@ PUBLIC_NAMES = {
         "profile", "ProfileReport", "DatasetProfile", "ColumnProfile",
     }),
     "bynat.validation": frozenset({
-        "validate", "RequiredColumns", "NotNull", "Unique", "NumericRange",
-        "AllowedValues", "Violation", "CheckResult", "ValidationReport",
-    }),
+            "validate", "suggest_rules", "RequiredColumns", "NotNull", "Unique",
+            "NumericRange", "AllowedValues", "Violation", "CheckResult", "ValidationReport",
+        }),
 }
 
 
@@ -42,11 +42,19 @@ ACCESSOR_FORBIDDEN = frozenset({
 })
 
 # Exact allowlist for the accessor's validation imports: the private core
-# implementation it binds, plus the public entry point for direct calls. Every
-# other sibling import remains rejected by the broad prohibition below.
+# it binds, the public entry point for direct calls, and the public
+# suggest_rules helper used by df.bynat.suggest_rules. Every other sibling
+# import remains rejected by the broad prohibition below.
 ALLOWED_ACCESSOR_PUBLIC_IMPORTS: dict[tuple[str, str], frozenset[str]] = {
-    ("bynat._accessors.dataframe", "bynat.validation"): frozenset({"validate", "_core"}),
+    ("bynat._accessors.dataframe", "bynat.validation"): frozenset({"validate", "_core", "suggest_rules"}),
 }
+
+# Documented deep sibling exception: the suggestion helper reuses profiling's
+# private statistics without exposing the public profiling API.
+ALLOWED_DEEP_SIBLING_IMPORTS = frozenset({
+    ("bynat.validation.suggest", "bynat.profiling._internal.computations"),
+    ("bynat.validation.suggest", "bynat.profiling._internal.processing"),
+})
 
 
 INTERNAL_OWNERS = {
@@ -57,6 +65,12 @@ INTERNAL_OWNERS = {
     "bynat.cleaning.enrich._internal": "cleaning",
     "bynat.profiling._internal": "profiling",
 }
+
+# Documented exception: suggest_rules reuses profiling's private statistics.
+ALLOWED_INTERNAL_CROSS_PACKAGE_IMPORTS = frozenset({
+    ("bynat.validation.suggest", "bynat.profiling._internal.computations"),
+    ("bynat.validation.suggest", "bynat.profiling._internal.processing"),
+})
 
 
 def _owner(module: str) -> str:
@@ -124,8 +138,15 @@ def check_rules(source: str, module: str, is_package: bool = False) -> list[str]
             elif not names or not set(names) <= allowed_names:
                 problems.append(f"R2: {module} imports public {target} names={names}")
 
-        # Rule 1: a subpackage reaches a sibling only through its public API.
-        if owner in SIBLINGS and len(parts) > 1 and parts[1] in SIBLINGS and parts[1] != owner:
+        # Rule 1: a subpackage reaches a sibling only through its public API,
+        # except for the documented profiling-statistics edge in suggest.py.
+        if (
+            (module, target) not in ALLOWED_DEEP_SIBLING_IMPORTS
+            and owner in SIBLINGS
+            and len(parts) > 1
+            and parts[1] in SIBLINGS
+            and parts[1] != owner
+        ):
             sibling = f"bynat.{parts[1]}"
             if target == sibling:
                 if not names or not set(names) <= PUBLIC_NAMES[sibling]:
@@ -136,7 +157,12 @@ def check_rules(source: str, module: str, is_package: bool = False) -> list[str]
         # Rule 3: an _internal helper stays inside its owning package.
         for path in (target, *(f"{target}.{name}" for name in names)):
             internal_owner = _internal_owner(path)
-            if internal_owner is not None and internal_owner != "*" and owner != internal_owner:
+            if (
+                internal_owner is not None
+                and internal_owner != "*"
+                and owner != internal_owner
+                and (module, target) not in ALLOWED_INTERNAL_CROSS_PACKAGE_IMPORTS
+            ):
                 problems.append(f"R3: {module} imports {path} owned by {internal_owner}")
 
     return sorted(set(problems))

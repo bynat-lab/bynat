@@ -200,7 +200,7 @@ What each module provides:
 | `bynat.caching` | `CacheManager`, `shared_cache_manager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR` |
 | `bynat.cleaning` | `BaseData`, `JsonFile`, `CsvFile` |
 | `bynat.profiling` | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
-| `bynat.validation` | `validate`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Violation`, `CheckResult`, `ValidationReport` |
+| `bynat.validation` | `validate`, `suggest_rules`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Matches`, `DType`, `Custom`, `Violation`, `CheckResult`, `ValidationReport` |
 | `bynat.cleaning.io` | `read_csv`, `read_json`, `save_to_json`, `save_to_sql` |
 | `bynat.cleaning.enrich` | Provider protocols `Translator`, `Geocoder`, `RateSource`, and their defaults `GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource` |
 
@@ -516,7 +516,33 @@ Empty and all-null columns do not raise errors. When a column has no non-null va
 
 Got a table you don't fully trust? Validation checks it against rules you write and tells you what fails. It only reads your data: it never fills, drops, renames, or fixes anything.
 
-The quickest way is a column-first schema. Each column maps to one rule key or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). They all give the same report, and the examples below start with the accessor:
+### Start from your data
+
+Not sure which rules to write? Let bynat draft them. `suggest_rules` looks at your table and gives you a starter schema, with one entry per column. You can print it, edit it, and pass it straight to `validate`:
+
+```python
+import bynat
+import pandas as pd
+
+df = pd.DataFrame({
+    "id": [1, 2, 3],
+    "status": ["active", "paused", "active"],
+})
+
+schema = df.bynat.suggest_rules()
+print(schema)
+df.bynat.validate(schema)
+```
+
+```text
+{'id': {'required': True, 'dtype': 'integer', 'not_null': True, 'unique': True, 'range': {'minimum': 1, 'maximum': 3}}, 'status': {'required': True, 'dtype': 'string', 'not_null': True}}
+```
+
+Suggestions only know the sample they saw, so review them before you rely on them. The minimum and maximum it picks are just what it observed, not a business rule. And a column that looks unique today may have repeats tomorrow. Treat the suggestion as a first draft, then tighten or loosen it to fit your data.
+
+### Write your own schema
+
+Want to write the rules yourself? A column-first schema is the quickest way. Each column maps to one rule key, or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). All three give the same report, and the examples below start with the accessor:
 
 ```python
 import bynat
@@ -545,13 +571,17 @@ print(report)
 ```text
 Validation failed: 4 of 5 checks failed
   ✓ RequiredColumns(id)
-  ✗ Unique(id)             duplicate_value  1 row   [1]
-  ✗ NotNull(age)           missing_value    1 row   [3]
+  ✗ Unique(id)             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)
+  ✗ NotNull(age)           missing_value    1 row   [3]  | 1 missing value in 'age'
   ✗ NumericRange(age)      out_of_range     1 row   [0]
+    1 value in 'age' below minimum 18 (e.g. 17.0)
   ✗ AllowedValues(status)  not_allowed      1 row   [2]
+    1 value in 'status' not in allowed values (e.g. 'unknown')
 ```
 
-`report.failed_rows(df)` returns the rows behind the findings, found by position, not index label. Pass a rule or a reason to narrow them down:
+Every finding comes with a short explanation. If the line gets too long, the explanation moves to the next line.
+
+`report.failed_rows(df)` gives you back the rows behind the findings. It finds them by position, not index label. Pass a rule or a reason to narrow them down:
 
 ```python
 print(report.failed_rows(df, reason="missing_value"))
@@ -565,17 +595,17 @@ c   3  NaN  active
 Two more helpers:
 
 - `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.
-- `report.raise_if_failed()` stops your code when any check failed. It raises a `ValidationError` from `bynat.validation.results` (a `ValueError` subclass) whose message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
+- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError` from `bynat.validation.results` (a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
 
-Curious what a schema turns into? The private compiler (`bynat.validation._schema.compile_schema`) shows the rule objects it builds.
+Curious what a schema turns into? The private compiler, `bynat.validation._schema.compile_schema`, shows the rule objects it builds.
 
 ### Reading the report
 
-`report.passed` is `True` only when every check passes. `report.checks` has one `CheckResult` per rule, in the order you gave them. Each check has `rule_index`, `rule_type`, `columns`, `passed`, and `violations`. A violation has a `reason`, the `columns` it is about, the `row_positions` (counting from 0), and an optional `detail`. A check can have several violations, and the row positions inside one violation go from smallest to largest.
+`report.passed` is `True` only when every check passes. `report.checks` has one `CheckResult` per rule, in the order you gave them. Each check has `rule_index`, `rule_type`, `columns`, `passed`, and `violations`. A violation has a `reason`, the `columns` it is about, the `row_positions` (counting from 0), and a short `detail`. A check can have several violations, and the row positions inside one violation go from smallest to largest.
 
 Row positions count rows from the top. They are not index labels: in the example, the repeated `"a"` label still reports row `1`.
 
-Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` from `bynat.validation.results` that carries the report.
+Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` that carries the report.
 
 ### The full rule classes
 
@@ -637,12 +667,32 @@ print(module_report.to_frame())
 | `Unique` | That one column, or a combination of columns, has no repeats. The first row counts as the original; later copies are reported. | `Unique("id")` or `Unique(["customer_id", "day"])` |
 | `NumericRange` | That one numeric column stays within your limits. Each limit can be inclusive or exclusive. | `NumericRange("age", minimum=18, maximum=99)` |
 | `AllowedValues` | That every non-missing value in one column is in your list of allowed values. | `AllowedValues("status", ["active", "paused"])` |
+| `Matches` | That every non-missing value in one column matches a regular expression. By default the whole value must match (`full=True`); set `full=False` to search inside it, and `case=False` to ignore case. Values that aren't text are reported as incompatible, not converted. | `Matches("code", r"^\d{5}$")` or `Matches("code", "abc", full=False, case=False)` |
+| `DType` | That a column is one of these kinds: `numeric`, `integer`, `float`, `bool`, `string`, `datetime`, or `category`. Booleans don't count as numeric or integer. `string` accepts pandas string columns, and object columns where every value is text. | `DType("age", "integer")` or `DType("flag", "bool")` |
+| `Custom` | That rows pass a function you write. The function gets a Series for one column, or a DataFrame for several, with your original index, and returns True for valid rows. By default, rows missing any listed column are skipped. | `Custom("age", lambda s: s >= 18)` or `Custom(["x", "y"], lambda d: d["x"] > d["y"])` |
 
 The schema shorthand covers the single-column forms of these rules. A composite `Unique` key can't be written in a schema, so use `Unique(["customer_id", "day"])` directly for that.
 
+### Schema keys
+
+A column's value in the schema can be a single key, a mapping of keys to arguments, or a list that mixes them. Here are all the keys:
+
+| Schema key | Arguments | Builds |
+| --- | --- | --- |
+| `required` | nothing or `True` | `RequiredColumns(column)` |
+| `not_null` | nothing or `True` | `NotNull(column)` |
+| `unique` | nothing, `True`, or the keyword arguments of `Unique` | `Unique(column, ...)` |
+| `range` | a `(minimum, maximum)` tuple, or a mapping of `NumericRange` arguments | `NumericRange(column, ...)` |
+| `allowed` | a list, tuple, or set of values, or a mapping with a `values` entry | `AllowedValues(column, values, ...)` |
+| `matches` | a pattern string, or a mapping with `pattern` plus optional `full`, `case`, and `missing_policy` | `Matches(column, pattern, ...)` |
+| `dtype` | a kind string (`numeric`, `integer`, `float`, `bool`, `string`, `datetime`, `category`), or a mapping with `kind` | `DType(column, kind)` |
+| `custom` | a function, or a mapping with `func` plus optional `reason` and `missing_policy` | `Custom(column, func, ...)` |
+
+In a `custom` entry, the columns are always the schema column. Only `custom` needs a function, so a printed schema runs as Python only if that function is already defined. A schema gives the same report as the equivalent list of rule classes.
+
 ### Missing values
 
-`Unique`, `NumericRange`, and `AllowedValues` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its name appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
+`Unique`, `NumericRange`, `AllowedValues`, `Matches`, and `Custom` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its name appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
 
 ### Limits and edge cases
 
@@ -1144,7 +1194,7 @@ Use this table to find where things live if you want to read the source or impor
 | `bynat.cleaning._stats` | Outliers, gaps, and group statistics | `handle_outliers`, `drop_outliers`, `fill_missing`, `fill_missing_from`, `get_hierarchical_stats` |
 | `bynat.cleaning.enrich` | Adding information from outside the table | `_translate`, `_geocode`, `_currency`, `_nlp`, the shared cached-lookup `_engine`, and `providers` |
 | `bynat.profiling` | Data quality profiling | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
-| `bynat.validation` | Rule-based data checks | `validate`, the five rule types, and `Violation`, `CheckResult`, `ValidationReport` |
+| `bynat.validation` | Rule-based data checks | `validate`, `suggest_rules`, the eight rule types, and `Violation`, `CheckResult`, `ValidationReport` |
 | `bynat.cleaning._columns` | Tidying and reshaping columns | Column renaming, dropping, reordering, moving, `melt_transform_pivot`, `split_list_objects` |
 | `bynat.cleaning._text` | Working with text | `extract_keywords`, `truncate_after_substring`, `categorize_by_reference` |
 | `bynat.cleaning.io` | Reading and writing | `save_to_json`, `save_to_sql`, `read_json`, `read_csv` |

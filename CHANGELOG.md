@@ -20,6 +20,20 @@
   - Rules are emitted deterministically: column order, then written rule order.
   - A schema gives the same report as the equivalent list of rules.
   - Rules on a combination of columns still use the `Unique` class directly.
+- **New validation rules.** `Matches`, `DType` and `Custom` join the five rules you already have, so you can check text patterns, column types, and your own conditions.
+  - Mistakes in how you set up a rule fail right away, when you create it. That covers invalid patterns, unknown dtype kinds, and bad `Custom` reasons.
+  - If a `Custom` function raises an error, or returns something that isn't one True/False per row, you get a single `custom_error` finding. The remaining rules still run.
+  - They work as rule classes, in the schema shorthand, and through all three entry points.
+  - `Matches` checks values against a regular expression. Choose full or search matching, and case-sensitive or not. Values that aren't text are reported as `incompatible_value`, not converted.
+  - `DType` checks the kind of a column: `numeric`, `integer`, `float`, `bool`, `string`, `datetime` or `category`. Booleans don't count as numeric or integer. A mismatch gives one `wrong_dtype` finding, with no row positions.
+  - `Custom` takes one column or several. Row positions always point to the right rows of your full table, even when the index has repeated labels. It supports `missing_policy="ignore"` and `"fail"`, and a snake_case `reason` of your choice.
+- **Rule suggestions.** `bynat.validation.suggest_rules(df)`, `BaseData(df).suggest_rules()` and `df.bynat.suggest_rules()` look at your data and return a starter schema, written column by column.
+  - It builds on the profiling statistics, gives the same result every time, and returns plain Python types.
+  - It never changes your DataFrame, and passing the schema back to `validate` on the same data works.
+  - Treat suggestions as a starting point. They only reflect the data they saw, and the minimum and maximum they pick are not business rules, so review them before you rely on them.
+- **Every violation now explains itself.** Each violation has a short, plain-English `detail`, with up to three example values in row order. Every example is shown with `repr` and cut at 40 characters.
+  - `print(report)` adds the detail to each violation line. If the line would pass 100 characters, the detail moves to an indented line below it.
+  - Reason codes, `columns`, `row_positions`, report equality and `__repr__` stay the same. The only change is that existing `detail` wording may be reworded.
 
 ## [0.7.0]
 

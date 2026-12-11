@@ -8,7 +8,7 @@ executing validation; the helper below is never invoked.
 from __future__ import annotations
 
 from numbers import Real
-from typing import Literal, assert_type
+from typing import Any, Literal, assert_type
 
 import pandas as pd
 
@@ -54,14 +54,50 @@ assert_type(
 )
 assert_type(allowed.missing_policy, Literal['ignore', 'fail'])
 
+matches = validation.Matches('status', r'^[a-z]+$')
+assert_type(matches, validation.Matches)
+assert_type(matches.pattern, str)
+assert_type(matches.full, bool)
+assert_type(matches.case, bool)
+assert_type(matches.missing_policy, Literal['ignore', 'fail'])
+
+dtype_rule = validation.DType('value', 'integer')
+assert_type(dtype_rule, validation.DType)
+assert_type(dtype_rule.kind, validation.rules.DTypeKind)
+
+
+def _positive(series: pd.Series | pd.DataFrame) -> pd.Series:
+    if isinstance(series, pd.DataFrame):
+        return series["value"] > 0
+    return series > 0
+
+
+custom = validation.Custom('value', _positive)
+assert_type(custom, validation.Custom)
+assert_type(custom.columns, tuple[str, ...])
+assert_type(custom.reason, str)
+assert_type(custom.missing_policy, Literal['ignore', 'fail'])
+
 Rules = (
     validation.RequiredColumns
     | validation.NotNull
     | validation.Unique
     | validation.NumericRange
     | validation.AllowedValues
+    | validation.Matches
+    | validation.DType
+    | validation.Custom
 )
-rules: list[Rules] = [required, not_null, unique, numeric, allowed]
+rules: list[Rules] = [
+    required,
+    not_null,
+    unique,
+    numeric,
+    allowed,
+    matches,
+    dtype_rule,
+    custom,
+]
 
 
 def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
@@ -128,8 +164,16 @@ def _schema_contract(frame: pd.DataFrame) -> None:
         'id': ['required', 'unique'],
         'age': {'range': (18, 99)},
         'status': {'allowed': ['active', 'paused']},
+        'code': {'matches': r'^[a-z]+$'},
+        'value': {'dtype': 'integer'},
+        'note': {'custom': lambda series: series.astype(str).str.len() > 0},
     }
     assert_type(compile_schema(schema), list[validation.rules.Rule])
+
+    suggested = validation.suggest_rules(frame)
+    assert_type(suggested, dict[str, dict[str, Any]])
+    report = validation.validate(frame, suggested)
+    assert_type(report, validation.ValidationReport)
 
     report = validation.validate(frame, schema)
     assert_type(report, validation.ValidationReport)

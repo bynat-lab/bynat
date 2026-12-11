@@ -27,6 +27,9 @@ def test_validation_package_exports_exact_public_all():
         "NumericRange",
         "AllowedValues",
         "AllowedValue",
+        "Matches",
+        "DType",
+        "Custom",
     ]
     assert validate_module.__all__ == ["validate"]
     assert core_module.__all__ == ["validate"]

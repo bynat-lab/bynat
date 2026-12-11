@@ -23,7 +23,15 @@ REPO_ROOT = Path(
 VERIFIER_PATH = REPO_ROOT / "tools" / "verify_installed_wheel.py"
 
 
-EXPECTED_ALL = ["cleaning", "caching", "analytics", "profiling", "validation", "read_csv", "read_json"]
+EXPECTED_ALL = [
+    "cleaning",
+    "caching",
+    "analytics",
+    "profiling",
+    "validation",
+    "read_csv",
+    "read_json",
+]
 
 
 PACKAGE_EXPORTS = {
@@ -48,11 +56,11 @@ FORBIDDEN_ATTRIBUTES = (
     "Unique",
     "NumericRange",
     "AllowedValues",
-        "Violation",
-        "CheckResult",
-        "ValidationReport",
-        "ViolationReason",
-    )
+    "Violation",
+    "CheckResult",
+    "ValidationReport",
+    "ViolationReason",
+)
 
 
 def test_root_all_is_exactly_the_seven_names_in_order():
@@ -63,7 +71,9 @@ def test_root_all_is_exactly_the_seven_names_in_order():
 def test_installed_wheel_verifier_expectation_matches_the_root_api():
     # runpy loads the verifier without executing its main; the expected export
     # order must stay pinned to the public API.
-    module = runpy.run_path(str(VERIFIER_PATH), run_name="verify_installed_wheel_contract")
+    module = runpy.run_path(
+        str(VERIFIER_PATH), run_name="verify_installed_wheel_contract"
+    )
     top_level_exports = module["TOP_LEVEL_EXPORTS"]
     assert isinstance(top_level_exports, (list, tuple)), type(top_level_exports)
     assert tuple(top_level_exports) == tuple(EXPECTED_ALL)
@@ -82,11 +92,15 @@ def test_root_exposes_validation_package_only():
     assert validation.__name__ == "bynat.validation"
     assert validation.__all__ == [
         "validate",
+        "suggest_rules",
         "RequiredColumns",
         "NotNull",
         "Unique",
         "NumericRange",
         "AllowedValues",
+        "Matches",
+        "DType",
+        "Custom",
         "Violation",
         "CheckResult",
         "ValidationReport",

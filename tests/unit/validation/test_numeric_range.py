@@ -85,9 +85,17 @@ def test_numeric_range_rejects_non_numeric_dtypes_without_row_positions(values, 
     frame = pd.DataFrame({"value": pd.Series(values, dtype=dtype)})
     check = validate(frame, [NumericRange("value", minimum=0, maximum=10)]).checks[0]
     assert check.passed is False
-    assert _reasoned(check) == [("incompatible_dtype", ("value",), ())]
+    assert _reasoned(check) == [
+        (
+            "incompatible_dtype",
+            ("value",),
+            (),
+        )
+    ]
+    expected_dtype = str(pd.Series(values, dtype=dtype).dtype)
     assert (
-        check.violations[0].detail == "dtype is not a supported numeric dtype"
+        check.violations[0].detail
+        == f"column 'value' has dtype {expected_dtype}, expected a numeric dtype"
     )
 
 

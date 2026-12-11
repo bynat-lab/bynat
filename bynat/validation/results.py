@@ -29,6 +29,9 @@ ViolationReason = Literal[
     "not_allowed",
     "incompatible_dtype",
     "incompatible_value",
+    "pattern_mismatch",
+    "wrong_dtype",
+    "custom_error",
 ]
 
 _VIOLATION_REASONS = frozenset(get_args(ViolationReason))
@@ -106,6 +109,41 @@ class Violation:
             "row_positions",
             ensure_tuple(self.row_positions, "row_positions", int),
         )
+
+    @classmethod
+    def _trusted(
+        cls,
+        reason: str,
+        columns: _ColumnsInput,
+        row_positions: _RowsInput,
+        detail: str | None = None,
+    ) -> "Violation":
+        """Create a violation with a caller-supplied snake_case reason.
+
+        Internal helper for ``Custom``, whose ``reason`` is user-defined and
+        therefore cannot be part of the fixed :data:`ViolationReason` literal.
+        Sequence inputs are normalized and the reason is trusted to already be
+        a valid snake_case identifier.
+
+        Args:
+            reason: The violation reason code.
+            columns: Column names as a tuple or list.
+            row_positions: Zero-based row positions as a tuple or list.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            The constructed :class:`Violation`.
+        """
+        violation = cls.__new__(cls)
+        object.__setattr__(violation, "reason", reason)
+        object.__setattr__(violation, "columns", ensure_tuple(columns, "columns", str))
+        object.__setattr__(
+            violation,
+            "row_positions",
+            ensure_tuple(row_positions, "row_positions", int),
+        )
+        object.__setattr__(violation, "detail", detail)
+        return violation
 
 
 _ViolationsInput = tuple[Violation, ...] | list[Violation]
@@ -316,7 +354,9 @@ class ValidationReport:
             violation. A passing check gets one check-mark line; a failing
             check shows its rule name on the first violation and indents later
             violations. Row positions are capped at five per violation with a
-            “… (+K more)” note, and violations without rows show their detail.
+            “… (+K more)” note. Violations with rows append their one-line
+            detail after a ``|`` when it fits within 100 columns, otherwise on
+            an indented line below; violations without rows show their detail.
         """
         total = len(self.checks)
         failed = sum(1 for check in self.checks if not check.passed)
@@ -338,18 +378,27 @@ class ValidationReport:
             if check.passed:
                 lines.append(f"  ✓ {label}")
                 continue
+            line_limit = 100
             for offset, violation in enumerate(check.violations):
                 mark = "✗ " if offset == 0 else "  "
                 padding = label if offset == 0 else " " * label_width
                 if violation.row_positions:
                     count = len(violation.row_positions)
                     word = "row" if count == 1 else "rows"
-                    lines.append(
+                    line = (
                         f"  {mark}{padding:<{label_width}}  "
                         f"{violation.reason:<{reason_width}}  "
                         f"{count} {word}   "
                         f"{_format_positions(violation.row_positions)}"
                     )
+                    detail = " ".join((violation.detail or "").split())
+                    if detail:
+                        suffix = f"  | {detail}"
+                        if len(line) + len(suffix) <= line_limit:
+                            line += suffix
+                        else:
+                            line += f"\n    {detail}"
+                    lines.append(line)
                 else:
                     lines.append(
                         f"  {mark}{padding:<{label_width}}  "

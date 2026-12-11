@@ -10,16 +10,30 @@ input DataFrame is never modified. Malformed inputs raise ``TypeError`` or
 """
 
 from .results import CheckResult, ValidationReport, Violation
-from .rules import AllowedValues, NotNull, NumericRange, RequiredColumns, Unique
+from .rules import (
+    AllowedValues,
+    Custom,
+    DType,
+    Matches,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+)
+from .suggest import suggest_rules
 from .validate import validate
 
 __all__ = [
     "validate",
+    "suggest_rules",
     "RequiredColumns",
     "NotNull",
     "Unique",
     "NumericRange",
     "AllowedValues",
+    "Matches",
+    "DType",
+    "Custom",
     "Violation",
     "CheckResult",
     "ValidationReport",

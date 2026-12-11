@@ -13,10 +13,14 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 from .rules import (
     AllowedValues,
+    Custom,
+    DType,
+    DTypeKind,
+    Matches,
     NotNull,
     NumericRange,
     RequiredColumns,
@@ -32,6 +36,9 @@ _VALID_KEYS: tuple[str, ...] = (
     "unique",
     "range",
     "allowed",
+    "matches",
+    "dtype",
+    "custom",
 )
 
 _SequenceTypes = (list, tuple)
@@ -236,6 +243,71 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
             f"a list/tuple/set of values or a mapping with a 'values' entry, got "
             f"{type(args).__name__}."
         )
+    if key == "matches":
+        if isinstance(args, str):
+            return _build(column, key, lambda: Matches(column, args))
+        if isinstance(args, Mapping):
+            options = dict(args)
+            pattern = options.pop("pattern", None)
+            if pattern is None:
+                raise ValueError(
+                    f"Invalid arguments for rule 'matches' on column {column!r}: "
+                    "expected a pattern string or a mapping with a 'pattern' entry."
+                )
+            return _build(
+                column,
+                key,
+                lambda: Matches(column, pattern, **options),
+            )
+        raise TypeError(
+            f"Invalid arguments for rule 'matches' on column {column!r}: expected "
+            f"a pattern string or a mapping with a 'pattern' entry, got "
+            f"{type(args).__name__}."
+        )
+    if key == "dtype":
+        if isinstance(args, str):
+            return _build(
+                column, key, lambda: DType(column, cast(DTypeKind, args))
+            )
+        if isinstance(args, Mapping):
+            options = dict(args)
+            kind = options.pop("kind", None)
+            if kind is None:
+                raise ValueError(
+                    f"Invalid arguments for rule 'dtype' on column {column!r}: "
+                    "expected a kind string or a mapping with a 'kind' entry."
+                )
+            return _build(
+                column,
+                key,
+                lambda: DType(column, cast(DTypeKind, kind), **options),
+            )
+        raise TypeError(
+            f"Invalid arguments for rule 'dtype' on column {column!r}: expected "
+            f"a kind string or a mapping with a 'kind' entry, got "
+            f"{type(args).__name__}."
+        )
+    if key == "custom":
+        custom_options: dict[str, Any] = {}
+        if callable(args):
+            func = args
+        elif isinstance(args, Mapping):
+            custom_options = dict(args)
+            func = custom_options.pop("func", None)
+            # The schema column is always the rule's target column.
+            custom_options.pop("columns", None)
+            if func is None:
+                raise ValueError(
+                    f"Invalid arguments for rule 'custom' on column {column!r}: "
+                    "expected a callable or a mapping with a 'func' entry."
+                )
+        else:
+            raise TypeError(
+                f"Invalid arguments for rule 'custom' on column {column!r}: "
+                f"expected a callable or a mapping with a 'func' entry, got "
+                f"{type(args).__name__}."
+            )
+        return _build(column, key, lambda: Custom(column, func, **custom_options))
     # Unreachable: the key check above rejects every other value.
     raise AssertionError(f"unhandled rule key: {key!r}")
 

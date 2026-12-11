@@ -8,9 +8,9 @@ from typing import Any
 
 import pandas as pd
 
-from ._suggestions import build_suggestion, can_build_allowed_values
+from ._suggestions import build_suggestion
 
-__all__ = ["suggest_rules", "can_build_allowed_values"]
+__all__ = ["suggest_rules"]
 
 
 def suggest_rules(

@@ -2334,9 +2334,9 @@
     "semantic_hash": ""
   },
   "tools/check_name_collisions.py": {
-    "mtime": 1796993039.873732,
-    "seen": 1797002765.4807162,
-    "ast_hash": "040034e0447cc77d46e9a3c2aeaad73f",
+    "mtime": 1797003752.608732,
+    "seen": 1797004832.0155241,
+    "ast_hash": "71e7ca2d0db494f73b7a24c005f81594",
     "semantic_hash": ""
   },
   "tools/golden_validation.json": {
@@ -2346,9 +2346,9 @@
     "semantic_hash": ""
   },
   "tools/golden_validation.py": {
-    "mtime": 1796992905.1977642,
-    "seen": 1797002765.4807162,
-    "ast_hash": "939fd0f900cd69c47ef19f68845fca3a",
+    "mtime": 1797003752.608732,
+    "seen": 1797004832.0155241,
+    "ast_hash": "59a58ebd9556d94c13a13e440b7fd4b3",
     "semantic_hash": ""
   }
 }

@@ -84,15 +84,15 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1797023895.9063783,
-    "seen": 1797023926.3042858,
-    "ast_hash": "6e5f0eb7315694846c49ad5a58a4348b",
+    "mtime": 1797032926.8597138,
+    "seen": 1797033249.481074,
+    "ast_hash": "2e38ea6b9b6a0dcfc8974ec77b53e24f",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797023313.0960922,
-    "seen": 1797023926.3042858,
-    "ast_hash": "95972011e92ee002fe1fad18023a2b57",
+    "mtime": 1797032083.9817753,
+    "seen": 1797033249.481074,
+    "ast_hash": "f5da5e1aabdbeb5bc2c3967cb449e021",
     "semantic_hash": ""
   },
   "TRADEMARKS.md": {
@@ -2124,9 +2124,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/results.py": {
-    "mtime": 1796957982.2552214,
-    "seen": 1796962265.5019748,
-    "ast_hash": "55d024fc5a84bc8ccc58ab820968aa9c",
+    "mtime": 1797031355.9448152,
+    "seen": 1797033249.4800725,
+    "ast_hash": "e71402f9bed22ccb4217e88d18c0eee0",
     "semantic_hash": ""
   },
   "bynat/validation/rules.py": {
@@ -2142,9 +2142,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/validation_typing_sample.py": {
-    "mtime": 1796956616.6574504,
-    "seen": 1796962265.5019748,
-    "ast_hash": "c11ffbc58a9f9eec51a7d77200edda60",
+    "mtime": 1797031425.4894216,
+    "seen": 1797033249.4800725,
+    "ast_hash": "6f0d0b7c9d2e83f412dacff8bba32dc3",
     "semantic_hash": ""
   },
   "tests/unit/validation/__init__.py": {
@@ -2238,9 +2238,9 @@
     "semantic_hash": ""
   },
   "tests/unit/validation/test_report_api.py": {
-    "mtime": 1797023313.1152523,
-    "seen": 1797023926.3042858,
-    "ast_hash": "4e1db5cee0a3b75b42520ba7d9679d7c",
+    "mtime": 1797032293.6617742,
+    "seen": 1797033249.481074,
+    "ast_hash": "d76241d6665d9d8136de5fc9b2882749",
     "semantic_hash": ""
   },
   "bynat/validation/suggest.py": {
@@ -2355,6 +2355,24 @@
     "mtime": 1797023313.379327,
     "seen": 1797023926.3042858,
     "ast_hash": "39850880941b135c3ec721c7fc90d494",
+    "semantic_hash": ""
+  },
+  "tests/unit/validation/report_summary/__init__.py": {
+    "mtime": 1797032488.5418103,
+    "seen": 1797033249.481074,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "tests/unit/validation/report_summary/test_arguments.py": {
+    "mtime": 1797031765.9919288,
+    "seen": 1797033249.481074,
+    "ast_hash": "b0b1ef4e737bc9a8ca498c67f9e080d1",
+    "semantic_hash": ""
+  },
+  "tests/unit/validation/report_summary/test_output.py": {
+    "mtime": 1797031765.9904144,
+    "seen": 1797033249.481074,
+    "ast_hash": "3cedd93430ae069e7e8009ac984f46b0",
     "semantic_hash": ""
   }
 }

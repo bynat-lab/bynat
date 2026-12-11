@@ -106,6 +106,9 @@ def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
     assert_type(report, validation.ValidationReport)
     assert_type(report.passed, bool)
     assert_type(report.checks, tuple[validation.CheckResult, ...])
+    assert_type(report.summary(), str)
+    assert_type(report.summary(show_passed=True), str)
+    assert_type(report.summary(max_rows=3), str)
 
     check = report.checks[0]
     assert_type(check, validation.CheckResult)

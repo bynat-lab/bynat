@@ -247,20 +247,22 @@ def _rule_label(check: CheckResult) -> str:
     return f"{check.rule_type}({', '.join(check.columns)})"
 
 
-def _format_positions(positions: tuple[int, ...]) -> str:
-    """Format row positions for a report line, capping the display at five.
+def _format_positions(positions: tuple[int, ...], max_rows: int = 5) -> str:
+    """Format row positions for a report line, capping the display.
 
     Args:
         positions: Zero-based row positions, typically already sorted.
+        max_rows: Maximum number of positions to show before summarizing the
+            remainder. Defaults to 5.
 
     Returns:
-        A bracketed list of at most five positions followed by
-        ``… (+K more)`` when additional positions exist.
+        A bracketed list of at most ``max_rows`` positions followed by
+        “… (+K more)” when additional positions exist.
     """
-    shown = ", ".join(str(position) for position in positions[:5])
+    shown = ", ".join(str(position) for position in positions[:max_rows])
     text = f"[{shown}]"
-    if len(positions) > 5:
-        text += f" … (+{len(positions) - 5} more)"
+    if len(positions) > max_rows:
+        text += f" … (+{len(positions) - max_rows} more)"
     return text
 
 
@@ -346,35 +348,72 @@ class ValidationReport:
         """Whether every check passed."""
         return all(check.passed for check in self.checks)
 
-    def __str__(self) -> str:
-        """Return a compact human-readable summary of the report.
+    def summary(
+        self,
+        *,
+        show_passed: bool = False,
+        max_rows: int = 5,
+    ) -> str:
+        """Return a compact, failure-first summary of the report.
+
+        By default, failed checks are listed in rule order and passing checks
+        are hidden; when at least one check passes, a final count line reports
+        how many passed. A fully passing report returns only
+        ``Validation passed: N checks``. Pass ``show_passed=True`` to list
+        every check, including passing ones, without an additional count line.
+        Row positions are capped at ``max_rows`` entries per violation, with
+        the remainder summarized as ``… (+K more)``.
+
+        Args:
+            show_passed: Whether to include passing checks in full output.
+                Defaults to False, which hides them and appends a passing
+                count when any pass.
+            max_rows: Maximum number of row positions shown per violation.
+                Defaults to 5. A bool is not accepted as an integer.
 
         Returns:
-            A first-line pass/fail summary followed by one line per check or
-            violation. A passing check gets one check-mark line; a failing
-            check shows its rule name on the first violation and indents later
-            violations. Row positions are capped at five per violation with a
-            “… (+K more)” note. Violations with rows append their one-line
-            detail after a ``|`` when it fits within 100 columns, otherwise on
-            an indented line below; violations without rows show their detail.
+            The summary text.
+
+        Raises:
+            TypeError: If ``show_passed`` is not a bool.
+            ValueError: If ``max_rows`` is not an integer greater than or
+                equal to 1, or is a bool.
         """
+        if not isinstance(show_passed, bool):
+            raise TypeError(
+                f"show_passed must be a bool, not {type(show_passed).__name__}"
+            )
+        if (
+            not isinstance(max_rows, int)
+            or isinstance(max_rows, bool)
+            or max_rows < 1
+        ):
+            raise ValueError("max_rows must be an integer greater than or equal to 1")
+
         total = len(self.checks)
         failed = sum(1 for check in self.checks if not check.passed)
+        passed = total - failed
+
         if self.passed:
+            if not show_passed:
+                return f"Validation passed: {total} checks"
             lines = [f"Validation passed: {total} checks"]
         else:
             lines = [f"Validation failed: {failed} of {total} checks failed"]
 
-        labels = [_rule_label(check) for check in self.checks]
+        displayed = self.checks if show_passed else tuple(
+            check for check in self.checks if not check.passed
+        )
+        labels = [_rule_label(check) for check in displayed]
         label_width = max((len(label) for label in labels), default=0)
         violations = [
-            violation for check in self.checks for violation in check.violations
+            violation for check in displayed for violation in check.violations
         ]
         reason_width = max(
             (len(violation.reason) for violation in violations), default=0
         )
 
-        for check, label in zip(self.checks, labels):
+        for check, label in zip(displayed, labels):
             if check.passed:
                 lines.append(f"  ✓ {label}")
                 continue
@@ -389,7 +428,7 @@ class ValidationReport:
                         f"  {mark}{padding:<{label_width}}  "
                         f"{violation.reason:<{reason_width}}  "
                         f"{count} {word}   "
-                        f"{_format_positions(violation.row_positions)}"
+                        f"{_format_positions(violation.row_positions, max_rows)}"
                     )
                     detail = " ".join((violation.detail or "").split())
                     if detail:
@@ -405,7 +444,20 @@ class ValidationReport:
                         f"{violation.reason:<{reason_width}}  "
                         f"{violation.detail or '(no rows)'}"
                     )
+
+        if not self.passed and passed and not show_passed:
+            lines.append(f"✓ {passed} other check{'s' if passed != 1 else ''} passed")
+
         return "\n".join(lines)
+
+    def __str__(self) -> str:
+        """Return a compact, failure-first summary of the report.
+
+        This delegates to :meth:`summary` with default arguments, so passing
+        checks are hidden and a passing count is appended when any check
+        passes. Use ``report.summary(show_passed=True)`` for the full listing.
+        """
+        return self.summary()
 
     def to_frame(self) -> pd.DataFrame:
         """Return one row per violation as a DataFrame.

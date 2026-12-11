@@ -49,7 +49,8 @@ def test_str_passed_report():
         [RequiredColumns("id"), NotNull("id")],
     )
 
-    assert str(report) == (
+    assert str(report) == "Validation passed: 2 checks"
+    assert report.summary(show_passed=True) == (
         "Validation passed: 2 checks\n  ✓ RequiredColumns(id)\n  ✓ NotNull(id)"
     )
 
@@ -58,11 +59,16 @@ def test_str_failed_report_summary_and_lines(report):
     text = str(report)
 
     assert text.startswith("Validation failed: 4 of 5 checks failed\n")
-    assert "  ✓ RequiredColumns(id)" in text
+    assert "  ✓ RequiredColumns(id)" not in text
     assert "  ✗ NotNull(age)" in text
     assert "missing_value" in text
     assert "[3]" in text
     assert text.count("✗") == 4
+    assert text.splitlines()[-1] == "✓ 1 other check passed"
+
+    full = report.summary(show_passed=True)
+    assert "  ✓ RequiredColumns(id)" in full
+    assert "other check passed" not in full
 
 
 def test_str_truncates_row_positions():

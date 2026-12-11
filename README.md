@@ -570,14 +570,16 @@ print(report)
 
 ```text
 Validation failed: 4 of 5 checks failed
-  ✓ RequiredColumns(id)
   ✗ Unique(id)             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)
   ✗ NotNull(age)           missing_value    1 row   [3]  | 1 missing value in 'age'
   ✗ NumericRange(age)      out_of_range     1 row   [0]
     1 value in 'age' below minimum 18 (e.g. 17.0)
   ✗ AllowedValues(status)  not_allowed      1 row   [2]
     1 value in 'status' not in allowed values (e.g. 'unknown')
+✓ 1 other check passed
 ```
+
+`report.summary(show_passed=True)` prints the full listing, including passing checks, when you need every check.
 
 Every finding comes with a short explanation. If the line gets too long, the explanation moves to the next line.
 

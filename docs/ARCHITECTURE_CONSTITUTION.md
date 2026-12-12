@@ -152,7 +152,7 @@ The stage labels below describe possible structural states and conditional optio
 
 | ID | Rule |
 |---|---|
-| ARCH-050 | **Stage A — implemented package organization (current).** Public API modules expose supported contracts; private core modules own domain implementations; package-local `_internal/` packages own cohesive private helpers. The exact current paths and ownership are recorded in §2.10 and implemented by commit `946eb16`. |
+| ARCH-050 | **Stage A — implemented package organization (current).** Public API modules expose supported contracts; private core modules own domain implementations; package-local `_internal/` packages own cohesive private helpers. The library-wide stage is **A**, not B or C: `bynat.validation` is a Stage D new domain package added under the approved DQ-02 decision (its own public contract, lifecycle, and no dependency on functional internals), and `bynat.cleaning.enrich` is an existing capability subpackage, but no package has been reclassified to Stage B: the only capability subpackage is `bynat.cleaning.enrich`, the remaining cleaning capabilities are still modules, and converting them is the conditional E1 phase (ARCH-069); no Stage-B subpackage has the ≥2 internal layers that Stage C requires. The exact current paths and ownership are recorded in §2.10; the organization pattern was implemented by commit `946eb16`, and the current tree is `c19cf82` (2026-12-12). |
 | ARCH-051 | **Stage B — capability subpackages (conditional).** Entered when one package separates into ≥2 capability clusters, each with ≥2 modules and distinct change reasons, and a package-level `__init__` can curate a coherent surface. Counts are sanity checks, not triggers. |
 | ARCH-052 | **Stage C — domain-internal layers (conditional, rare).** Entered when a Stage-B capability subpackage has ≥2 internal layers with distinct consumers and change reasons, and layering reduces coupling. The procedure is: confirm the host is a subpackage; identify layers; verify reduced coupling; define a one-way dependency flow; add layer modules with `__all__`; verify no cycle, no public-path change, no new cross-package private import; record trigger and rollback. |
 | ARCH-053 | **Stage D — new domain package (conditional).** Entered when a coherent capability has its own public contract, its own lifecycle, and no dependency on existing package internals. |
@@ -294,7 +294,11 @@ bynat/
 │   └── dataframe.pyi
 ├── _internal/
 │   ├── __init__.py
-│   └── values.py
+│   ├── column_stats.py
+│   ├── keys.py
+│   ├── scalars.py
+│   ├── suggestions.py
+│   └── types.py
 ├── analytics/
 │   ├── __init__.py
 │   ├── _insights.py
@@ -308,12 +312,12 @@ bynat/
 │   ├── _internal/
 │   │   ├── __init__.py
 │   │   ├── diff.py
-│   │   ├── keys.py
 │   │   ├── paths.py
 │   │   ├── quarantine.py
 │   │   └── sqlite_guard.py
 │   ├── _migration.py
 │   ├── _persistence.py
+│   ├── _registry.py
 │   ├── _storage.py
 │   └── manager.py
 ├── cleaning/
@@ -321,7 +325,6 @@ bynat/
 │   ├── _columns.py
 │   ├── _internal/
 │   │   ├── __init__.py
-│   │   ├── docs.py
 │   │   ├── frames.py
 │   │   ├── hierarchy.py
 │   │   ├── matching.py
@@ -354,9 +357,7 @@ bynat/
 │   ├── _builders.py
 │   ├── _internal/
 │   │   ├── __init__.py
-│   │   ├── computations.py
-│   │   ├── html_repr.py
-│   │   └── processing.py
+│   │   └── html_repr.py
 │   ├── profile.py
 │   └── report.py
 └── validation/
@@ -367,10 +368,17 @@ bynat/
     │   ├── __init__.py
     │   ├── arguments.py
     │   ├── allowed.py
-    │   └── positions.py
+    │   ├── positions.py
+    │   ├── details.py
+    │   ├── dtypes.py
+    │   ├── inference.py
+    │   └── keys.py
+    ├── _evaluators.py
     ├── _schema.py
+    ├── _suggestions.py
     ├── results.py
     ├── rules.py
+    ├── suggest.py
     └── validate.py
 ```
 
@@ -565,6 +573,10 @@ public API.
 | `bynat/_accessors/dataframe.py` | Registered `df.bynat` accessor and delegation | `BynatAccessor`, module-level `profile` and analytics adapters | `cleaning`, `analytics`, `caching`, `profiling`, `_binding` | Package-internal |
 | `bynat/_internal/__init__.py` | Export the canonical shared helpers | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value`, `is_named_type_from_module` | `_internal.keys`, `_internal.types` | Private |
 | `bynat/_internal/keys.py` | Domain-independent value and cache-key normalization | `dedupe_key`, `cache_value_key`, `cache_has_value`, `cache_lookup_value` | none | Private |
+| `bynat/_internal/column_stats.py` | Library-wide column statistics | `compute_numeric_stats`, `compute_categorical_stats`, `compute_boolean_stats`, `compute_datetime_stats`, `compute_other_stats`, `compute_distinct_count`, `compute_duplicate_rows` | `.keys`, `.scalars` | Private |
+| `bynat/_internal/scalars.py` | Library-wide scalar normalization and dtype-kind detection | `clean_scalar`, `detect_column_kind` | none | Private |
+| `bynat/_internal/suggestions.py` | Library-wide column-name suggestion helper | `suggest_closest` | none | Private |
+| `bynat/_internal/types.py` | Library-wide type predicates | `is_named_type_from_module` | none | Private |
 | `bynat/analytics/__init__.py` | Export `Analyzer` | `Analyzer` | `analytics.analyzer` | Public |
 | `bynat/analytics/analyzer.py` | Public analytics interface | `Analyzer` methods and delegation | `_insights`, analytics `_internal` | Public API |
 | `bynat/caching/__init__.py` | Export cache API | `CacheManager`, constants, `shared_cache_manager` | `caching.manager` | Public |
@@ -574,7 +586,7 @@ public API.
 | `bynat/caching/_storage.py` | SQLite persistence | `SQLiteStorage`, `connect_sqlite`, constants | none | Private |
 | `bynat/caching/manager.py` | Public cache API and manager | `CacheManager`, registry, constants | `_persistence`, `_migration`, `_storage`, caching `_internal` | Public API |
 | `bynat/cleaning/__init__.py` | Export class facade | `BaseData`, `CsvFile`, `JsonFile` | `cleaning.base` | Public |
-| `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, input validation, docs | cleaning core | Private helpers |
+| `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, input validation | cleaning core | Private helpers |
 | `bynat/cleaning/base.py` | Supported `DataFrame` subclass API | `BaseData`, `JsonFile`, `CsvFile` | private cleaning cores, caching, profiling | Public API |
 | `bynat/cleaning/_columns.py` | Column/reshape core | 9 functions | `_internal` | Private core |
 | `bynat/cleaning/io.py` | JSON/CSV loaders and thin public export wrappers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_writers`, `_internal`, library `_internal` | Public API |
@@ -592,7 +604,7 @@ public API.
 | `bynat/analytics/_insights.py` | Analytics computation implementation | response builders | analytics `_internal` | Private core |
 | `bynat/analytics/_internal/` | Analytics helper implementation | filtering, rule application, expression safety | analytics core | Private helpers |
 | `bynat/profiling/_builders.py` | Profiling report assembly | report builders | profiling `_internal`, report models | Private core |
-| `bynat/profiling/_internal/` | Profiling computations, processing, and HTML rendering | metric/type helpers, `html_repr` | library `_internal` | Private helpers |
+| `bynat/profiling/_internal/` | HTML rendering and metric/type helpers | `html_repr` | library `_internal` | Private helpers |
 | `bynat/profiling/__init__.py` | Export profiling API | `profile`, 3 report models | `profiling.profile`, `profiling.report` | Public |
 | `bynat/profiling/profile.py` | Public profiling API | `profile` and input/output dispatch | `_builders`, `report` | Public API |
 | `bynat/profiling/report.py` | Report data models and thin HTML methods | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | profiling `_internal.html_repr` | Package-internal |
@@ -654,7 +666,7 @@ This section preserves earlier conditional evolution analysis. It is not a roadm
 
 | Stage | Structure | Status | Trigger to enter |
 |---|---|---|---|
-| **A** | Public API modules, private core modules, and scope-specific `_internal/` packages | **Current (implemented by `946eb16`)** | — |
+| **A** | Public API modules, private core modules, and scope-specific `_internal/` packages | **Current — library-wide Stage A; `bynat.validation` is a Stage D new domain package and `bynat.cleaning.enrich` an existing capability subpackage; no Stage B/C transition** | — |
 | **B** | Capability subpackages inside a domain | Conditional | ≥2 capability clusters, each ≥2 modules with distinct change reasons |
 | **C** | Domain-internal layers (validation / transformation / I/O) | Conditional | A capability subpackage has ≥2 internal layers with distinct consumers and change reasons |
 | **D** | New top-level domain package | Conditional | Coherent capability with its own public contract, lifecycle, and no dependency on existing package internals |

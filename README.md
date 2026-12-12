@@ -21,7 +21,6 @@
   [Installation](#installation) ·
   [Quick start](#quick-start) ·
   [Usage](#using-bynat) ·
-  [Data validation](#data-validation) ·
   [Advanced](#advanced-features) ·
   [Reference](#cleaning-method-reference) ·
   [Notes](#limitations-and-operational-notes) ·
@@ -518,7 +517,7 @@ Got a table you don't fully trust? Validation checks it against rules you write 
 
 ### Start from your data
 
-Not sure which rules to write? Let bynat draft them. `suggest_rules` looks at your table and gives you a starter schema, with one entry per column. You can print it, edit it, and pass it straight to `validate`:
+`suggest_rules` drafts the rules for you. It looks at your table and gives you a starter schema, with one entry per column. You can print it, edit it, and pass it straight to `validate`:
 
 ```python
 import bynat
@@ -540,8 +539,7 @@ df.bynat.validate(schema)
 
 Suggestions only know the sample they saw, so review them before you rely on them. The minimum and maximum it picks are just what it observed, not a business rule. And a column that looks unique today may have repeats tomorrow. Treat the suggestion as a first draft, then tighten or loosen it to fit your data.
 
-
-Column labels may be strings or integers. Integer labels are kept as integers, not converted to strings, so `0` and `"0"` stay different columns. This matters for tables read with `header=None`, whose columns are numbered from 0:
+Column labels can be strings or integers. Integer labels stay integers, so `0` and `"0"` are different columns. This matters for tables read with `header=None`, where the columns are numbered from 0:
 
 ```python
 import pandas as pd
@@ -554,7 +552,7 @@ print(df.bynat.validate(schema).passed)  # True
 
 ### Write your own schema
 
-Want to write the rules yourself? A column-first schema is the quickest way. Each column maps to one rule key, or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). All three give the same report, and the examples below start with the accessor:
+The quickest way to write rules yourself is a column-first schema. Each column maps to one rule key, or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). All three give the same report, and the examples below start with the accessor:
 
 ```python
 import bynat
@@ -591,10 +589,11 @@ Validation failed: 4 of 5 checks failed
 ✓ 1 other check passed (list it with .summary(show_passed=True))
 ```
 
-`report.summary(show_passed=True)` prints the full listing, including passing checks, when you need every check.
-When passing checks are hidden, the count line also points to `report.summary(show_passed=True)`; pass `report.summary(show_hint=False)` to suppress it.
+The report shows the failed checks first, and each one comes with a short explanation. If a line gets too long, the explanation moves to the next line.
 
-Example selection is configurable too. This example keeps duplicates and limits each violation to two examples:
+Passing checks are hidden by default. To see every check, use `report.summary(show_passed=True)`. To hide the hint at the end, use `report.summary(show_hint=False)`.
+
+You can also control the examples. This one keeps duplicates and shows at most two examples per violation:
 
 ```python
 report = df.bynat.validate(
@@ -607,9 +606,8 @@ report = df.bynat.validate(
 )
 ```
 
-Set `unique_examples=True` to select distinct examples with `repr` in first-appearance order, or `False` to keep duplicates. `max_examples` controls how many examples each violation shows (default 3).
-
-Every finding comes with a short explanation. If the line gets too long, the explanation moves to the next line.
+- `unique_examples=True` (the default) shows each example once, in the order it first appears. Two values count as the same when their `repr` is the same. Set it to `False` to keep repeated values.
+- `max_examples` is how many examples each violation shows. The default is 3.
 
 `report.failed_rows(df)` gives you back the rows behind the findings. It finds them by position, not index label. Pass a rule or a reason to narrow them down:
 
@@ -622,7 +620,7 @@ print(report.failed_rows(df, reason="missing_value"))
 c   3  NaN  active
 ```
 
-Duplicate failures also have an original row. By default, `failed_rows` returns only the reported duplicate copies; pass `include_originals=True` to include the first occurrence of each duplicated key:
+Duplicates have an original row too. By default, `failed_rows` returns only the duplicate copies. Pass `include_originals=True` to get the first row of each duplicated key as well:
 
 ```python
 print(report.failed_rows(df, reason="duplicate_value"))
@@ -638,14 +636,14 @@ a   1  17.0  active
 a   1  34.0  paused
 ```
 
-The first call returns the duplicate copy at row 1. The second returns rows 0 and 1: the original first occurrence and the duplicate copy. Positions are still zero-based, so the repeated `"a"` index label does not select the wrong row.
+The first call returns the duplicate copy at row 1. The second returns rows 0 and 1: the original and the copy. Positions still count from 0, so the repeated `"a"` label doesn't pick the wrong row.
 
 Two more helpers:
 
 - `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.
-- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
+- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError`, which you can import from `bynat.validation` (it's a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. For a one-liner, use `report = validate(df, rules).raise_if_failed()`.
 
-To catch the failure and inspect the report:
+To catch the failure and look at the report:
 
 ```python
 from bynat.validation import ValidationError
@@ -656,7 +654,7 @@ except ValidationError as e:
     print(e.report)
 ```
 
-Curious what a schema turns into? A schema is only shorthand for the equivalent list of rule objects, so it produces the same report.
+A schema is just shorthand for the equivalent list of rule objects, so it gives the same report.
 
 ### Reading the report
 
@@ -668,7 +666,7 @@ Quick recap: `print(report)` is the short summary, `report.to_frame()` is the ta
 
 ### The full rule classes
 
-Need a composite key, custom bounds, or anything the shorthand doesn't cover? Use the rule classes directly. You can call validation three ways, and all three run the same code (they accept a schema too):
+For a composite key, custom bounds, or anything the shorthand doesn't cover, use the rule classes directly. You can call validation three ways, and all three run the same code (they accept a schema too):
 
 - `bynat.validation.validate(df, rules)`: the plain function.
 - `BaseData(df).validate(rules)`: the class-based API.
@@ -775,6 +773,8 @@ Profiling describes your data: completeness, duplicate rows, column types, and p
 | Plain function | `validate(df, rules)` | You prefer importing the function from `bynat.validation`. |
 
 All three leave `df` unchanged and return an equal `ValidationReport`.
+
+---
 
 ## Analytics
 

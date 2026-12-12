@@ -6,7 +6,8 @@ implementation to the private suggestions core.
 
 import pandas as pd
 
-from ._suggestions import SuggestionSchema, build_suggestion
+from ._suggestions import build_suggestion
+from ._types import SuggestionSchema
 
 __all__ = ["suggest_rules"]
 

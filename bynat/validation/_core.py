@@ -20,14 +20,10 @@ from ._evaluators import (
     numeric_range_violations,
     unique_violations,
 )
-from ._schema import (
-    SchemaArgs,  # noqa: F401  # resolved by get_type_hints()
-    SchemaSpec,
-    compile_schema,
-)
+from ._schema import compile_schema
+from ._types import Schema
 from .results import CheckResult, ValidationReport
 from .rules import (
-    AllowedValue,  # noqa: F401  # resolved by get_type_hints()
     AllowedValues,
     Custom,
     DType,
@@ -79,7 +75,7 @@ def _validate_example_options(unique_examples: bool, max_examples: int) -> None:
 
 def run_validation(
     df: pd.DataFrame,
-    rules: Iterable[Rule] | Mapping[str, SchemaSpec],
+    rules: Iterable[Rule] | Schema,
     *,
     unique_examples: bool = True,
     max_examples: int = 3,
@@ -116,7 +112,7 @@ def run_validation(
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
     if isinstance(rules, Mapping):
-        rule_tuple = tuple(compile_schema(cast("Mapping[str, SchemaSpec]", rules)))
+        rule_tuple = tuple(compile_schema(cast(Schema, rules)))
     else:
         if isinstance(rules, (str, bytes)):
             raise TypeError("rules must be an iterable of rule objects, not a string")

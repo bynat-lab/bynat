@@ -4,27 +4,21 @@ This module owns the stable ``validate`` contract and delegates implementation
 to the private validation core.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 import pandas as pd
 
 from . import _core
-from ._schema import (
-    SchemaArgs,  # noqa: F401  # resolved by get_type_hints()
-    SchemaSpec,
-)
+from ._types import Schema
 from .results import ValidationReport
-from .rules import (
-    AllowedValue,  # noqa: F401  # resolved by get_type_hints()
-    Rule,
-)
+from .rules import Rule
 
 __all__ = ["validate"]
 
 
 def validate(
     df: pd.DataFrame,
-    rules: Iterable[Rule] | Mapping[str, SchemaSpec],
+    rules: Iterable[Rule] | Schema,
     *,
     unique_examples: bool = True,
     max_examples: int = 3,

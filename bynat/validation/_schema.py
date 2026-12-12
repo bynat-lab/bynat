@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Literal, TypeAlias, cast
+from typing import Any, cast
 
+from ._types import RuleArgs, RuleKey, RuleSpec
 from .rules import (
     AllowedValue,
     AllowedValues,
@@ -32,40 +33,11 @@ from .rules import (
 
 __all__ = ["SchemaRuleKey", "compile_schema"]
 
-SchemaRuleKey = Literal[
-    "required",
-    "not_null",
-    "unique",
-    "range",
-    "allowed",
-    "matches",
-    "dtype",
-    "custom",
-]
+SchemaRuleKey = RuleKey
+"""A schema rule key, re-exported from the shared rule-key alias."""
 
-# A schema value is a rule key, a mapping of rule keys to arguments, or a
-# list mixing those forms. Arguments are intentionally permissive only where
-# the runtime accepts them (custom predicates and option mappings); the fixed
-# rule keys and collection shapes are typed precisely.
-SchemaArgs: TypeAlias = (
-    None
-    | bool
-    | str
-    | NumericBound
-    | tuple[NumericBound, NumericBound]
-    | tuple[AllowedValue, ...]
-    | list[AllowedValue]
-    | set[AllowedValue]
-    | frozenset[AllowedValue]
-    | Mapping[str, "SchemaArgs"]
-    | Callable[..., object]
-)
-SchemaSpec: TypeAlias = (
-    SchemaRuleKey
-    | Mapping[SchemaRuleKey, SchemaArgs]
-    | list[SchemaRuleKey | Mapping[SchemaRuleKey, SchemaArgs]]
-    | tuple[SchemaRuleKey | Mapping[SchemaRuleKey, SchemaArgs], ...]
-)
+SchemaSpec = RuleSpec
+"""A column schema specification, re-exported from the shared rule-spec alias."""
 _VALID_KEYS: tuple[str, ...] = (
     "required",
     "not_null",
@@ -80,7 +52,7 @@ _VALID_KEYS: tuple[str, ...] = (
 _SequenceTypes = (list, tuple)
 
 
-def compile_schema(schema: Mapping[str, SchemaSpec]) -> list[Rule]:
+def compile_schema(schema: Mapping[str, RuleSpec]) -> list[Rule]:
     """Compile a column-first schema into rule objects.
 
     A schema maps each column to a rule key (``"unique"``), a mapping of rule
@@ -128,7 +100,7 @@ def compile_schema(schema: Mapping[str, SchemaSpec]) -> list[Rule]:
     return rules
 
 
-def _compile_column(column: str, spec: SchemaSpec) -> list[Rule]:
+def _compile_column(column: str, spec: RuleSpec) -> list[Rule]:
     """Compile one column's specification into its ordered rules.
 
     Args:
@@ -182,7 +154,7 @@ def _compile_column(column: str, spec: SchemaSpec) -> list[Rule]:
     )
 
 
-def _compile_rule(column: str, key: str, args: SchemaArgs) -> Rule:
+def _compile_rule(column: str, key: str, args: RuleArgs) -> Rule:
     """Compile one rule key and its arguments for a column.
 
     Args:

@@ -19,11 +19,8 @@ from ._internal import (
     sort_distinct_values,
     supports_allowed_rule,
 )
-from ._schema import SchemaArgs, SchemaRuleKey
+from ._types import SuggestionColumn, SuggestionSchema
 from .rules import AllowedValue, AllowedValues
-
-SuggestionColumn = dict[SchemaRuleKey, SchemaArgs]
-SuggestionSchema = dict[str, SuggestionColumn]
 
 __all__ = ["build_suggestion", "can_build_allowed_values"]
 

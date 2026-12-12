@@ -1144,7 +1144,7 @@ class BynatAccessor:
     def profile(self, *columns: Any, output_type: type | None = None) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 
 
-    def validate(self, rules: Iterable[Rule] | Schema) -> ValidationReport:
+    def validate(self, rules: Iterable[Rule] | Schema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
         r"""
         Validate a DataFrame against a collection of declarative rules.
 

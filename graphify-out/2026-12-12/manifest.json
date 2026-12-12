@@ -42,8 +42,8 @@
     "semantic_hash": "82a20a7b76f4efb16ae203b3420eb1a0"
   },
   "bynat/cleaning/base.py": {
-    "mtime": 1797035050.1055708,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.0820534,
+    "seen": 1797044831.0199058,
     "ast_hash": "8a78d6b91c9821cc9a1be3fb84bc0e25",
     "semantic_hash": ""
   },
@@ -84,14 +84,14 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1797035989.1432338,
-    "seen": 1797043516.6023796,
+    "mtime": 1797044803.0414581,
+    "seen": 1797044831.0209205,
     "ast_hash": "05a1e759941c558905d82ecfe026c6ec",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797035018.6468782,
-    "seen": 1797043516.6023796,
+    "mtime": 1797044803.0651903,
+    "seen": 1797044831.0209205,
     "ast_hash": "f7a9438964d357cf08f1e51e5729320e",
     "semantic_hash": ""
   },
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "bynat/_accessors/dataframe.py": {
-    "mtime": 1797039270.342587,
-    "seen": 1797043516.6013846,
-    "ast_hash": "fce62288f79ec69fff736fc9b90fe1bd",
+    "mtime": 1797044522.192412,
+    "seen": 1797044831.0199058,
+    "ast_hash": "9b6642ce2b337f0c671c9eb2b182fb31",
     "semantic_hash": ""
   },
   "bynat/_internal/__init__.py": {
@@ -1176,8 +1176,8 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/accessor_typing_sample.py": {
-    "mtime": 1797039260.5337555,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.4799068,
+    "seen": 1797044831.0199058,
     "ast_hash": "3f2017319941c9645fbaf4d78da3e549",
     "semantic_hash": ""
   },
@@ -1992,9 +1992,9 @@
     "semantic_hash": ""
   },
   "tools/gen_accessor_stub.py": {
-    "mtime": 1797039359.4894638,
-    "seen": 1797043516.6013846,
-    "ast_hash": "4264303272bc7cc4e5e45699147a08d9",
+    "mtime": 1797044739.556563,
+    "seen": 1797044831.0209205,
+    "ast_hash": "dc7c36901f96a61a50cead18e06ead16",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_typing_shapes.py": {
@@ -2118,8 +2118,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/_core.py": {
-    "mtime": 1797038964.6183486,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.0889103,
+    "seen": 1797044831.0199058,
     "ast_hash": "63a137266265a860da5060b616c93280",
     "semantic_hash": ""
   },
@@ -2136,14 +2136,14 @@
     "semantic_hash": ""
   },
   "bynat/validation/validate.py": {
-    "mtime": 1797038964.6183486,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.2587707,
+    "seen": 1797044831.0199058,
     "ast_hash": "36393d87d7b13efe849da74213952759",
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/validation_typing_sample.py": {
-    "mtime": 1797039270.3394759,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.5031514,
+    "seen": 1797044831.0199058,
     "ast_hash": "5944bf6cc234760b66ebf3c0c05d52b4",
     "semantic_hash": ""
   },
@@ -2160,8 +2160,8 @@
     "semantic_hash": ""
   },
   "tests/unit/validation/test_api.py": {
-    "mtime": 1797041083.7723365,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.5141022,
+    "seen": 1797044831.0209205,
     "ast_hash": "dfef2527425e47142d9bd5867df70268",
     "semantic_hash": ""
   },
@@ -2214,8 +2214,8 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_validation_facades.py": {
-    "mtime": 1797034746.3780575,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.4506128,
+    "seen": 1797044831.0199058,
     "ast_hash": "308faab3e7d87a9d41ab6e97f3b87fe8",
     "semantic_hash": ""
   },
@@ -2226,8 +2226,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/_schema.py": {
-    "mtime": 1797041303.924901,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.1983788,
+    "seen": 1797044831.0199058,
     "ast_hash": "7d930374dfd77a7aaa2935ee44c6c124",
     "semantic_hash": ""
   },
@@ -2244,8 +2244,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/suggest.py": {
-    "mtime": 1797038983.2860498,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.2300658,
+    "seen": 1797044831.0199058,
     "ast_hash": "c588ca691e49b225b0f9bc8ab5e03c25",
     "semantic_hash": ""
   },
@@ -2280,8 +2280,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/_evaluators.py": {
-    "mtime": 1797035022.5572872,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.179657,
+    "seen": 1797044831.0199058,
     "ast_hash": "82ea788f0bf364c6fbb4b9daeedbc4b5",
     "semantic_hash": ""
   },
@@ -2304,8 +2304,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/_internal/details.py": {
-    "mtime": 1797033555.8660896,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.1957984,
+    "seen": 1797044831.0199058,
     "ast_hash": "adbc3a2eb09faa0c771845d2b263d045",
     "semantic_hash": ""
   },
@@ -2328,8 +2328,8 @@
     "semantic_hash": ""
   },
   "bynat/validation/_suggestions.py": {
-    "mtime": 1797041303.9728239,
-    "seen": 1797043516.6013846,
+    "mtime": 1797044803.2280748,
+    "seen": 1797044831.0199058,
     "ast_hash": "bc1dd89345bc7f6f6e9cdca5ac625be2",
     "semantic_hash": ""
   },

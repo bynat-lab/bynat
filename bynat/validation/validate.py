@@ -5,19 +5,29 @@ to the private validation core.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any
 
 import pandas as pd
 
 from . import _core
+from ._schema import (
+    SchemaArgs,  # noqa: F401  # resolved by get_type_hints()
+    SchemaSpec,
+)
 from .results import ValidationReport
-from .rules import Rule
+from .rules import (
+    AllowedValue,  # noqa: F401  # resolved by get_type_hints()
+    Rule,
+)
 
 __all__ = ["validate"]
 
 
 def validate(
-    df: pd.DataFrame, rules: Iterable[Rule] | Mapping[str, Any]
+    df: pd.DataFrame,
+    rules: Iterable[Rule] | Mapping[str, SchemaSpec],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> ValidationReport:
     """Validate a DataFrame against rules or a column-first schema.
 
@@ -41,6 +51,9 @@ def validate(
         df: The DataFrame to validate.
         rules: A non-empty iterable of rule objects, or a non-empty schema
             mapping.
+        unique_examples: Whether to select distinct examples by their original
+            repr before applying ``max_examples``. Defaults to True.
+        max_examples: Maximum number of examples per violation. Defaults to 3.
 
     Returns:
         A :class:`~bynat.validation.ValidationReport` with one check per rule.
@@ -49,9 +62,10 @@ def validate(
         TypeError: If ``df`` is not a pandas DataFrame, if ``rules`` is a string
             or bytes, a single rule object, or otherwise not iterable, or if any
             element is not a rule object. Schema arguments with unsupported
-            types also raise ``TypeError``.
+            types also raise ``TypeError``. ``unique_examples`` must be a bool.
         ValueError: If ``rules`` or a schema column is empty, or a schema rule
-            key is unknown or its arguments are invalid.
+            key is unknown or its arguments are invalid, or ``max_examples``
+            is not a non-bool integer greater than or equal to 1.
 
     Example:
         >>> import pandas as pd
@@ -65,4 +79,9 @@ def validate(
         >>> report.checks[1].passed
         True
     """
-    return _core.run_validation(df, rules)
+    return _core.run_validation(
+        df,
+        rules,
+        unique_examples=unique_examples,
+        max_examples=max_examples,
+    )

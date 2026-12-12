@@ -4,18 +4,16 @@ This module owns the stable ``suggest_rules`` contract and delegates
 implementation to the private suggestions core.
 """
 
-from typing import Any
-
 import pandas as pd
 
-from ._suggestions import build_suggestion
+from ._suggestions import SuggestionSchema, build_suggestion
 
 __all__ = ["suggest_rules"]
 
 
 def suggest_rules(
     df: pd.DataFrame, *, max_allowed_values: int = 20
-) -> dict[str, dict[str, Any]]:
+) -> SuggestionSchema:
     """Build a readable, copy-pasteable starter schema for a DataFrame.
 
     Each column maps to a rule mapping in a fixed order: ``required``,

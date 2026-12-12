@@ -80,9 +80,20 @@ def test_rules_module_exports_allowed_value_alias():
 
 def test_validate_public_signature():
     signature = inspect.signature(validate)
-    assert list(signature.parameters) == ["df", "rules"]
+    assert list(signature.parameters) == [
+        "df",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]
     assert signature.parameters["df"].annotation is pd.DataFrame
     assert signature.parameters["rules"].annotation is not inspect.Parameter.empty
+    assert (
+        signature.parameters["unique_examples"].kind is inspect.Parameter.KEYWORD_ONLY
+    )
+    assert signature.parameters["unique_examples"].default is True
+    assert signature.parameters["max_examples"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert signature.parameters["max_examples"].default == 3
     assert signature.return_annotation is results.ValidationReport
     assert validate.__module__ == "bynat.validation.validate"
     assert core_module.run_validation.__module__ == "bynat.validation._core"
@@ -90,8 +101,15 @@ def test_validate_public_signature():
 
 def test_validate_facade_delegates_to_private_core(monkeypatch):
     sentinel = object()
-    monkeypatch.setattr(core_module, "run_validation", lambda df, rules: sentinel)
-    assert validate(object(), []) is sentinel
+    received = {}
+
+    def fake_run_validation(df, rules, **kwargs):
+        received.update(kwargs)
+        return sentinel
+
+    monkeypatch.setattr(core_module, "run_validation", fake_run_validation)
+    assert validate(object(), [], unique_examples=False, max_examples=2) is sentinel
+    assert received == {"unique_examples": False, "max_examples": 2}
 
 
 @pytest.fixture

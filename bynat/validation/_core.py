@@ -6,7 +6,7 @@ the stable contract; this module is internal and is not re-exported.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any, cast
+from typing import cast
 
 import pandas as pd
 
@@ -20,9 +20,14 @@ from ._evaluators import (
     numeric_range_violations,
     unique_violations,
 )
-from ._schema import compile_schema
+from ._schema import (
+    SchemaArgs,  # noqa: F401  # resolved by get_type_hints()
+    SchemaSpec,
+    compile_schema,
+)
 from .results import CheckResult, ValidationReport
 from .rules import (
+    AllowedValue,  # noqa: F401  # resolved by get_type_hints()
     AllowedValues,
     Custom,
     DType,
@@ -48,8 +53,36 @@ _RULE_TYPES: tuple[type[Rule], ...] = (
 )
 
 
+def _validate_example_options(unique_examples: bool, max_examples: int) -> None:
+    """Validate example-selection options.
+
+    Args:
+        unique_examples: Candidate distinct-example flag.
+        max_examples: Candidate maximum example count.
+
+    Raises:
+        TypeError: If ``unique_examples`` is not a bool.
+        ValueError: If ``max_examples`` is not a non-bool int greater than or
+            equal to 1.
+    """
+    if not isinstance(unique_examples, bool):
+        raise TypeError(
+            f"unique_examples must be a bool, not {type(unique_examples).__name__}"
+        )
+    if (
+        not isinstance(max_examples, int)
+        or isinstance(max_examples, bool)
+        or max_examples < 1
+    ):
+        raise ValueError("max_examples must be an integer greater than or equal to 1")
+
+
 def run_validation(
-    df: pd.DataFrame, rules: Iterable[Rule] | Mapping[str, Any]
+    df: pd.DataFrame,
+    rules: Iterable[Rule] | Mapping[str, SchemaSpec],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> ValidationReport:
     """Validate a DataFrame against a collection of declarative rules.
 
@@ -65,6 +98,9 @@ def run_validation(
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
+        unique_examples: Whether to select distinct examples by their original
+            repr before applying ``max_examples``. Defaults to True.
+        max_examples: Maximum number of examples per violation. Defaults to 3.
 
     Returns:
         A :class:`~bynat.validation.ValidationReport` with one check per rule.
@@ -80,7 +116,7 @@ def run_validation(
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
     if isinstance(rules, Mapping):
-        rule_tuple = tuple(compile_schema(cast("Mapping[str, Any]", rules)))
+        rule_tuple = tuple(compile_schema(cast("Mapping[str, SchemaSpec]", rules)))
     else:
         if isinstance(rules, (str, bytes)):
             raise TypeError("rules must be an iterable of rule objects, not a string")
@@ -103,20 +139,38 @@ def run_validation(
                     f"rules[{index}] must be a rule object, got {type(rule).__name__}"
                 )
 
+    _validate_example_options(unique_examples, max_examples)
+
     checks = tuple(
-        _evaluate_rule(rule_index, rule, df)
+        _evaluate_rule(
+            rule_index,
+            rule,
+            df,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
         for rule_index, rule in enumerate(rule_tuple)
     )
     return ValidationReport(checks)
 
 
-def _evaluate_rule(rule_index: int, rule: Rule, df: pd.DataFrame) -> CheckResult:
+def _evaluate_rule(
+    rule_index: int,
+    rule: Rule,
+    df: pd.DataFrame,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> CheckResult:
     """Evaluate one rule and build its check result.
 
     Args:
         rule_index: Zero-based position of the rule in the validated collection.
         rule: The configured rule to evaluate.
         df: The DataFrame to check against; it is never modified.
+        unique_examples: Whether to select distinct examples by repr before
+            applying ``max_examples``.
+        max_examples: Maximum number of examples per violation.
 
     Returns:
         A :class:`~bynat.validation.CheckResult` with violations ordered by
@@ -141,16 +195,36 @@ def _evaluate_rule(rule_index: int, rule: Rule, df: pd.DataFrame) -> CheckResult
         violations = missing_value_violations(rule.columns, df)
         result_columns = rule.columns
     elif isinstance(rule, Unique):
-        violations = unique_violations(rule, df)
+        violations = unique_violations(
+            rule,
+            df,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
         result_columns = rule.columns
     elif isinstance(rule, NumericRange):
-        violations = numeric_range_violations(rule, df)
+        violations = numeric_range_violations(
+            rule,
+            df,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
         result_columns = (rule.column,)
     elif isinstance(rule, AllowedValues):
-        violations = allowed_values_violations(rule, df)
+        violations = allowed_values_violations(
+            rule,
+            df,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
         result_columns = (rule.column,)
     elif isinstance(rule, Matches):
-        violations = matches_violations(rule, df)
+        violations = matches_violations(
+            rule,
+            df,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
         result_columns = (rule.column,)
     elif isinstance(rule, DType):
         violations = dtype_violations(rule, df)

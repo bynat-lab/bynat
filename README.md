@@ -581,6 +581,21 @@ Validation failed: 4 of 5 checks failed
 
 `report.summary(show_passed=True)` prints the full listing, including passing checks, when you need every check.
 
+Example selection is configurable too. This example keeps duplicates and limits each violation to two examples:
+
+```python
+report = df.bynat.validate(
+    {
+        "id": ["required", "unique"],
+        "age": ["not_null", {"range": (18, 99)}],
+    },
+    unique_examples=False,
+    max_examples=2,
+)
+```
+
+Set `unique_examples=True` to select distinct examples with `repr` in first-appearance order, or `False` to keep duplicates. `max_examples` controls how many examples each violation shows (default 3).
+
 Every finding comes with a short explanation. If the line gets too long, the explanation moves to the next line.
 
 `report.failed_rows(df)` gives you back the rows behind the findings. It finds them by position, not index label. Pass a rule or a reason to narrow them down:

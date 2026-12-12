@@ -34,6 +34,22 @@ def _truncate_example(text: str) -> str:
     return text if len(text) <= _EXAMPLE_CHARS else text[:_EXAMPLE_CHARS]
 
 
+def _example_parts(value: object) -> tuple[str, str]:
+    """Return the deduplication key and display text for one value.
+
+    Args:
+        value: The raw cell value.
+
+    Returns:
+        A tuple of the original representation (used for distinctness before
+        truncation) and the truncated representation used in output.
+    """
+    if isinstance(value, np.generic):
+        value = value.item()
+    text = repr(value)
+    return text, _truncate_example(text)
+
+
 def _example(value: object) -> str:
     """Return a repr'd, truncated example value.
 
@@ -43,9 +59,29 @@ def _example(value: object) -> str:
     Returns:
         The repr of a NumPy-scalar-cleaned value, truncated to 40 characters.
     """
-    if isinstance(value, np.generic):
-        value = value.item()
-    return _truncate_example(repr(value))
+    return _example_parts(value)[1]
+
+
+def _sample_value(
+    df: pd.DataFrame,
+    column_positions: tuple[int, ...] | list[int],
+    row_position: int,
+) -> object:
+    """Return one cell value or tuple of cell values at a row position.
+
+    Args:
+        df: The frame being validated; it is never modified.
+        column_positions: Zero-based positions of the columns to sample.
+        row_position: Zero-based row position to sample.
+
+    Returns:
+        A scalar for a single-column target, otherwise a tuple of cell values.
+    """
+    if len(column_positions) == 1:
+        return df.iloc[row_position, column_positions[0]]
+    return tuple(
+        df.iloc[row_position, column_position] for column_position in column_positions
+    )
 
 
 def _columns_label(columns: tuple[str, ...] | list[str]) -> str:
@@ -72,19 +108,40 @@ def sample_cell_values(
     column_positions: tuple[int, ...] | list[int],
     row_positions: tuple[int, ...] | list[int],
     limit: int = _MAX_EXAMPLES,
+    *,
+    unique_examples: bool = True,
 ) -> list[str]:
-    """Return up to three example values in ascending row order.
+    """Return up to ``limit`` example values in row order.
 
     Args:
         df: The frame being validated; it is never modified.
         column_positions: Zero-based positions of the columns to sample.
         row_positions: Zero-based row positions to sample.
         limit: Maximum number of examples.
+        unique_examples: When True, select distinct values by their original
+            repr in first-appearance order and stop at ``limit`` distinct
+            values. When False, include duplicates and take the first
+            ``limit`` row positions.
 
     Returns:
         Repr'd, truncated values. Single-column targets yield scalar
         representations; multi-column targets yield tuple representations.
     """
+    if limit <= 0:
+        return []
+    if unique_examples:
+        seen: set[str] = set()
+        examples: list[str] = []
+        for row_position in row_positions:
+            value = _sample_value(df, column_positions, row_position)
+            key, text = _example_parts(value)
+            if key in seen:
+                continue
+            seen.add(key)
+            examples.append(text)
+            if len(examples) == limit:
+                break
+        return examples
     positions = list(row_positions)[:limit]
     if len(column_positions) == 1:
         column_position = column_positions[0]
@@ -146,6 +203,9 @@ def describe_duplicates(
     row_positions: tuple[int, ...] | list[int],
     df: pd.DataFrame,
     positions_by_column: dict[str, int],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = _MAX_EXAMPLES,
 ) -> str:
     """Describe a duplicate-value violation with example key values.
 
@@ -154,16 +214,29 @@ def describe_duplicates(
         row_positions: Zero-based row positions of later duplicate occurrences.
         df: The frame being validated; it is never modified.
         positions_by_column: Zero-based column positions keyed by column name.
+        unique_examples: Whether to select distinct key values by repr before
+            applying ``max_examples``.
+        max_examples: Maximum number of example keys.
 
     Returns:
-        A single-line count, column description, and up to three example keys.
+        A single-line count, column description, and up to ``max_examples``
+        example keys.
     """
     count = len(row_positions)
     noun = "value" if count == 1 else "values"
     key_positions = tuple(positions_by_column[column] for column in columns)
     message = f"{count} duplicate {noun} in {_columns_label(columns)}"
     return collapse_whitespace(
-        append_examples(message, sample_cell_values(df, key_positions, row_positions))
+        append_examples(
+            message,
+            sample_cell_values(
+                df,
+                key_positions,
+                row_positions,
+                limit=max_examples,
+                unique_examples=unique_examples,
+            ),
+        )
     )
 
 

@@ -4,7 +4,8 @@ This module owns the per-column logic behind :func:`bynat.validation.suggest_rul
 It is internal and is not part of the public API.
 """
 
-from typing import Any
+from collections.abc import Collection
+from typing import cast
 
 import pandas as pd
 from pandas.api import types as ptypes
@@ -18,14 +19,18 @@ from ._internal import (
     sort_distinct_values,
     supports_allowed_rule,
 )
-from .rules import AllowedValues
+from ._schema import SchemaArgs, SchemaRuleKey
+from .rules import AllowedValue, AllowedValues
+
+SuggestionColumn = dict[SchemaRuleKey, SchemaArgs]
+SuggestionSchema = dict[str, SuggestionColumn]
 
 __all__ = ["build_suggestion", "can_build_allowed_values"]
 
 
 def build_suggestion(
     df: pd.DataFrame, *, max_allowed_values: int = 20
-) -> dict[str, dict[str, Any]]:
+) -> SuggestionSchema:
     """Build a readable, copy-pasteable starter schema for a DataFrame.
 
     See :func:`bynat.validation.suggest_rules` for the public contract, examples,
@@ -59,10 +64,10 @@ def build_suggestion(
     if not all(isinstance(column, str) for column in df.columns):
         raise TypeError("DataFrame columns must be strings for suggest_rules")
 
-    schema: dict[str, dict[str, Any]] = {}
+    schema: SuggestionSchema = {}
     for column in df.columns:
-        series = df[column]
-        rules: dict[str, Any] = {"required": True}
+        series = df.loc[:, column]
+        rules: SuggestionColumn = {"required": True}
         if len(df) == 0:
             dtype_rule = infer_dtype_rule(series)
             if dtype_rule is not None:
@@ -107,16 +112,19 @@ def build_suggestion(
                 if not has_unrepresentable_values(series) and can_build_allowed_values(
                     column, values
                 ):
-                    rules["allowed"] = values
+                    rules["allowed"] = cast(list[AllowedValue], values)
 
         schema[column] = rules
     return schema
 
 
-def can_build_allowed_values(column: str, values: list[Any]) -> bool:
-    """Return whether ``AllowedValues`` accepts these candidate values."""
+def can_build_allowed_values(
+    column: str,
+    values: Collection[object],
+) -> bool:
+    """Return True if ``AllowedValues`` accepts these sampled values."""
     try:
-        AllowedValues(column, values)
+        AllowedValues(column, cast(Collection[AllowedValue], values))
     except (TypeError, ValueError):
         return False
     return True

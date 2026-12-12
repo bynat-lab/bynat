@@ -8,14 +8,17 @@ executing validation; the helper below is never invoked.
 from __future__ import annotations
 
 from numbers import Real
-from typing import Any, Literal, assert_type
+from typing import Literal, assert_type
 
 import pandas as pd
 
 from bynat import validation
-from bynat.validation._schema import compile_schema
+from bynat.cleaning import BaseData
+from bynat.pandas_typing import DataFrame
+from bynat.validation._schema import SchemaRuleKey, SchemaSpec, compile_schema
+from bynat.validation._suggestions import SuggestionSchema
 
-frame = pd.DataFrame(
+frame = DataFrame(
     {
         'id': [1, 2],
         'value': [1.5, 2.5],
@@ -68,11 +71,17 @@ assert_type(dtype_rule.kind, validation.rules.DTypeKind)
 
 def _positive(series: pd.Series | pd.DataFrame) -> pd.Series:
     if isinstance(series, pd.DataFrame):
-        return series["value"] > 0
+        return series.loc[:, "value"] > 0
     return series > 0
 
 
-custom = validation.Custom('value', _positive)
+def _custom(series: pd.Series | pd.DataFrame) -> pd.Series:
+    if isinstance(series, pd.DataFrame):
+        series = series.loc[:, "value"]
+    return series.astype(str).str.len() > 0
+
+
+custom = validation.Custom('value', _custom)
 assert_type(custom, validation.Custom)
 assert_type(custom.columns, tuple[str, ...])
 assert_type(custom.reason, str)
@@ -109,6 +118,24 @@ def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
     assert_type(report.summary(), str)
     assert_type(report.summary(show_passed=True), str)
     assert_type(report.summary(max_rows=3), str)
+
+    legacy_report = validation.validate(
+        frame, rules, unique_examples=False, max_examples=2
+    )
+    assert_type(legacy_report, validation.ValidationReport)
+
+    basedata_report = BaseData(frame).validate(
+        [
+            validation.RequiredColumns("id"),
+            validation.NotNull("value"),
+            validation.Unique("id"),
+            validation.NumericRange("value", 0, 120),
+            validation.AllowedValues("status", ["a", "b"]),
+        ],
+        unique_examples=False,
+        max_examples=2,
+    )
+    assert_type(basedata_report, validation.ValidationReport)
 
     check = report.checks[0]
     assert_type(check, validation.CheckResult)
@@ -161,24 +188,37 @@ def _negative_allowed_values_contract() -> None:
     validation.AllowedValues('status', mutable_values)  # type: ignore[arg-type]
 
 
-def _schema_contract(frame: pd.DataFrame) -> None:
+def _schema_contract(frame: DataFrame) -> None:
     # Never invoked: keeps the column-first schema and report methods static.
-    schema: dict[str, object] = {
-        'id': ['required', 'unique'],
+    id_rules: tuple[SchemaRuleKey, ...] = ('required', 'unique')
+    schema: dict[str, SchemaSpec] = {
+        'id': id_rules,
         'age': {'range': (18, 99)},
         'status': {'allowed': ['active', 'paused']},
         'code': {'matches': r'^[a-z]+$'},
         'value': {'dtype': 'integer'},
-        'note': {'custom': lambda series: series.astype(str).str.len() > 0},
+        'note': {'custom': _custom},
     }
     assert_type(compile_schema(schema), list[validation.rules.Rule])
 
     suggested = validation.suggest_rules(frame)
-    assert_type(suggested, dict[str, dict[str, Any]])
+    assert_type(suggested, SuggestionSchema)
     report = validation.validate(frame, suggested)
     assert_type(report, validation.ValidationReport)
 
     report = validation.validate(frame, schema)
     assert_type(report, validation.ValidationReport)
+    report = validation.validate(frame, schema, unique_examples=True, max_examples=1)
+    assert_type(report, validation.ValidationReport)
     assert_type(report.to_frame(), pd.DataFrame)
     assert_type(report.failed_rows(frame), pd.DataFrame)
+    assert_type(
+        report.failed_rows(frame, rule_index=0, reason='not_allowed'),
+        pd.DataFrame,
+    )
+    assert_type(report.raise_if_failed(), validation.ValidationReport)
+
+    accessor_schema = frame.bynat.suggest_rules()
+    assert_type(
+        validation.validate(frame, accessor_schema), validation.ValidationReport
+    )

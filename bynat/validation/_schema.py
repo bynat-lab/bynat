@@ -12,24 +12,60 @@ validation core and is not re-exported from the public package API.
 from __future__ import annotations
 
 import difflib
-from collections.abc import Callable, Mapping
-from typing import Any, cast
+from collections.abc import Callable, Collection, Mapping
+from typing import Any, Literal, TypeAlias, cast
 
 from .rules import (
+    AllowedValue,
     AllowedValues,
     Custom,
     DType,
     DTypeKind,
     Matches,
     NotNull,
+    NumericBound,
     NumericRange,
     RequiredColumns,
     Rule,
     Unique,
 )
 
-__all__ = ["compile_schema"]
+__all__ = ["SchemaRuleKey", "compile_schema"]
 
+SchemaRuleKey = Literal[
+    "required",
+    "not_null",
+    "unique",
+    "range",
+    "allowed",
+    "matches",
+    "dtype",
+    "custom",
+]
+
+# A schema value is a rule key, a mapping of rule keys to arguments, or a
+# list mixing those forms. Arguments are intentionally permissive only where
+# the runtime accepts them (custom predicates and option mappings); the fixed
+# rule keys and collection shapes are typed precisely.
+SchemaArgs: TypeAlias = (
+    None
+    | bool
+    | str
+    | NumericBound
+    | tuple[NumericBound, NumericBound]
+    | tuple[AllowedValue, ...]
+    | list[AllowedValue]
+    | set[AllowedValue]
+    | frozenset[AllowedValue]
+    | Mapping[str, "SchemaArgs"]
+    | Callable[..., object]
+)
+SchemaSpec: TypeAlias = (
+    SchemaRuleKey
+    | Mapping[SchemaRuleKey, SchemaArgs]
+    | list[SchemaRuleKey | Mapping[SchemaRuleKey, SchemaArgs]]
+    | tuple[SchemaRuleKey | Mapping[SchemaRuleKey, SchemaArgs], ...]
+)
 _VALID_KEYS: tuple[str, ...] = (
     "required",
     "not_null",
@@ -44,7 +80,7 @@ _VALID_KEYS: tuple[str, ...] = (
 _SequenceTypes = (list, tuple)
 
 
-def compile_schema(schema: Mapping[str, Any]) -> list[Rule]:
+def compile_schema(schema: Mapping[str, SchemaSpec]) -> list[Rule]:
     """Compile a column-first schema into rule objects.
 
     A schema maps each column to a rule key (``"unique"``), a mapping of rule
@@ -92,7 +128,7 @@ def compile_schema(schema: Mapping[str, Any]) -> list[Rule]:
     return rules
 
 
-def _compile_column(column: str, spec: Any) -> list[Rule]:
+def _compile_column(column: str, spec: SchemaSpec) -> list[Rule]:
     """Compile one column's specification into its ordered rules.
 
     Args:
@@ -146,7 +182,7 @@ def _compile_column(column: str, spec: Any) -> list[Rule]:
     )
 
 
-def _compile_rule(column: str, key: Any, args: Any) -> Rule:
+def _compile_rule(column: str, key: str, args: SchemaArgs) -> Rule:
     """Compile one rule key and its arguments for a column.
 
     Args:
@@ -196,7 +232,8 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
         if args is None or args is True:
             return Unique(column)
         if isinstance(args, Mapping):
-            return _build(column, key, lambda: Unique(column, **dict(args)))
+            options = cast(dict[str, Any], dict(args))
+            return _build(column, key, lambda: Unique(column, **options))
         if isinstance(args, (list, tuple)):
             raise ValueError(
                 f"Composite keys are not supported in schema shorthand for column "
@@ -209,9 +246,14 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
         )
     if key == "range":
         if isinstance(args, Mapping):
-            return _build(column, key, lambda: NumericRange(column, **dict(args)))
+            options = cast(dict[str, Any], dict(args))
+            return _build(
+                column,
+                key,
+                lambda: NumericRange(column, **options),
+            )
         if isinstance(args, tuple) and len(args) == 2:
-            minimum, maximum = args
+            minimum, maximum = cast(tuple[NumericBound, NumericBound], args)
             return _build(
                 column,
                 key,
@@ -229,15 +271,19 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
                     f"Invalid arguments for rule 'allowed' on column {column!r}: "
                     "expected a 'values' entry or a list/tuple/set of values."
                 )
-            values = args["values"]
-            options = {name: value for name, value in args.items() if name != "values"}
+            values = cast(Collection[AllowedValue], args["values"])
+            options = cast(
+                "dict[str, Any]",
+                {name: value for name, value in args.items() if name != "values"},
+            )
             return _build(
                 column,
                 key,
                 lambda: AllowedValues(column, values, **options),
             )
         if isinstance(args, (list, tuple, set, frozenset)):
-            return _build(column, key, lambda: AllowedValues(column, args))
+            values = cast(Collection[AllowedValue], args)
+            return _build(column, key, lambda: AllowedValues(column, values))
         raise TypeError(
             f"Invalid arguments for rule 'allowed' on column {column!r}: expected "
             f"a list/tuple/set of values or a mapping with a 'values' entry, got "
@@ -247,8 +293,8 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
         if isinstance(args, str):
             return _build(column, key, lambda: Matches(column, args))
         if isinstance(args, Mapping):
-            options = dict(args)
-            pattern = options.pop("pattern", None)
+            options = cast(dict[str, Any], dict(args))
+            pattern = cast(str, options.pop("pattern", None))
             if pattern is None:
                 raise ValueError(
                     f"Invalid arguments for rule 'matches' on column {column!r}: "
@@ -266,12 +312,10 @@ def _compile_rule(column: str, key: Any, args: Any) -> Rule:
         )
     if key == "dtype":
         if isinstance(args, str):
-            return _build(
-                column, key, lambda: DType(column, cast(DTypeKind, args))
-            )
+            return _build(column, key, lambda: DType(column, cast(DTypeKind, args)))
         if isinstance(args, Mapping):
-            options = dict(args)
-            kind = options.pop("kind", None)
+            options = cast(dict[str, Any], dict(args))
+            kind = cast(str | None, options.pop("kind", None))
             if kind is None:
                 raise ValueError(
                     f"Invalid arguments for rule 'dtype' on column {column!r}: "

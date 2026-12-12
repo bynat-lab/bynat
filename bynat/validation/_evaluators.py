@@ -126,12 +126,21 @@ def missing_value_violations(
     return tuple(violations)
 
 
-def unique_violations(rule: Unique, df: pd.DataFrame) -> tuple[Violation, ...]:
+def unique_violations(
+    rule: Unique,
+    df: pd.DataFrame,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> tuple[Violation, ...]:
     """Build uniqueness violations for one configured key.
 
     Args:
         rule: The uniqueness rule whose columns form the key.
         df: The DataFrame to check against; it is never modified.
+        unique_examples: Whether to select distinct duplicate key values by
+            repr before applying ``max_examples``.
+        max_examples: Maximum number of duplicate key examples.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation per unresolved
@@ -230,20 +239,34 @@ def unique_violations(rule: Unique, df: pd.DataFrame) -> tuple[Violation, ...]:
                 "duplicate_value",
                 rule.columns,
                 tuple(duplicates),
-                describe_duplicates(rule.columns, tuple(duplicates), df, positions),
+                describe_duplicates(
+                    rule.columns,
+                    tuple(duplicates),
+                    df,
+                    positions,
+                    unique_examples=unique_examples,
+                    max_examples=max_examples,
+                ),
             )
         )
     return tuple(violations)
 
 
 def numeric_range_violations(
-    rule: NumericRange, df: pd.DataFrame
+    rule: NumericRange,
+    df: pd.DataFrame,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> tuple[Violation, ...]:
     """Build range violations for one configured numeric column.
 
     Args:
         rule: The numeric-range rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
+        unique_examples: Whether to select distinct out-of-range values by repr
+            before applying ``max_examples``.
+        max_examples: Maximum number of out-of-range examples.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -313,20 +336,34 @@ def numeric_range_violations(
                 "out_of_range",
                 (column,),
                 tuple(out_of_range),
-                _out_of_range_detail(rule, df, positions[0], tuple(out_of_range)),
+                _out_of_range_detail(
+                    rule,
+                    df,
+                    positions[0],
+                    tuple(out_of_range),
+                    unique_examples=unique_examples,
+                    max_examples=max_examples,
+                ),
             )
         )
     return tuple(violations)
 
 
 def allowed_values_violations(
-    rule: AllowedValues, df: pd.DataFrame
+    rule: AllowedValues,
+    df: pd.DataFrame,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> tuple[Violation, ...]:
     """Build allowed-value violations for one configured column.
 
     Args:
         rule: The allowed-values rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
+        unique_examples: Whether to select distinct disallowed values by repr
+            before applying ``max_examples``.
+        max_examples: Maximum number of disallowed examples.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -430,7 +467,14 @@ def allowed_values_violations(
                 "not_allowed",
                 (column,),
                 tuple(not_allowed),
-                _not_allowed_detail(rule, df, positions[0], tuple(not_allowed)),
+                _not_allowed_detail(
+                    rule,
+                    df,
+                    positions[0],
+                    tuple(not_allowed),
+                    unique_examples=unique_examples,
+                    max_examples=max_examples,
+                ),
             )
         )
     return tuple(violations)
@@ -483,12 +527,21 @@ def dtype_violations(rule: DType, df: pd.DataFrame) -> tuple[Violation, ...]:
     return ()
 
 
-def matches_violations(rule: Matches, df: pd.DataFrame) -> tuple[Violation, ...]:
+def matches_violations(
+    rule: Matches,
+    df: pd.DataFrame,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> tuple[Violation, ...]:
     """Build regex-match violations for one configured column.
 
     Args:
         rule: The regex rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
+        unique_examples: Whether to select distinct mismatching values by repr
+            before applying ``max_examples``.
+        max_examples: Maximum number of mismatching examples.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -583,7 +636,13 @@ def matches_violations(rule: Matches, df: pd.DataFrame) -> tuple[Violation, ...]
                 collapse_whitespace(
                     append_examples(
                         message,
-                        sample_cell_values(df, (positions[0],), tuple(mismatched)),
+                        sample_cell_values(
+                            df,
+                            (positions[0],),
+                            tuple(mismatched),
+                            limit=max_examples,
+                            unique_examples=unique_examples,
+                        ),
                     )
                 ),
             )
@@ -774,6 +833,9 @@ def _out_of_range_detail(
     df: pd.DataFrame,
     column_position: int,
     row_positions: tuple[int, ...],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> str:
     """Describe range violations with example values and the failing bound.
 
@@ -782,6 +844,9 @@ def _out_of_range_detail(
         df: The frame being validated; it is never modified.
         column_position: Zero-based position of the offending column.
         row_positions: Zero-based row positions of the violations.
+        unique_examples: Whether to select distinct out-of-range values by repr
+            before applying ``max_examples``.
+        max_examples: Maximum number of out-of-range examples.
 
     Returns:
         A single-line message with the count, the failing bound, and up to
@@ -829,7 +894,14 @@ def _out_of_range_detail(
         message = f"{count} {noun} in {rule.column!r} outside the configured range"
     return collapse_whitespace(
         append_examples(
-            message, sample_cell_values(df, (column_position,), row_positions)
+            message,
+            sample_cell_values(
+                df,
+                (column_position,),
+                row_positions,
+                limit=max_examples,
+                unique_examples=unique_examples,
+            ),
         )
     )
 
@@ -839,6 +911,9 @@ def _not_allowed_detail(
     df: pd.DataFrame,
     column_position: int,
     row_positions: tuple[int, ...],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
 ) -> str:
     """Describe disallowed values with example values.
 
@@ -847,15 +922,26 @@ def _not_allowed_detail(
         df: The frame being validated; it is never modified.
         column_position: Zero-based position of the offending column.
         row_positions: Zero-based row positions of the violations.
+        unique_examples: Whether to select distinct disallowed values by repr
+            before applying ``max_examples``.
+        max_examples: Maximum number of disallowed examples.
 
     Returns:
-        A single-line message with the count and up to three example values.
+        A single-line message with the count and up to ``max_examples``
+        example values.
     """
     count = len(row_positions)
     noun = "value" if count == 1 else "values"
     message = f"{count} {noun} in {rule.column!r} not in allowed values"
     return collapse_whitespace(
         append_examples(
-            message, sample_cell_values(df, (column_position,), row_positions)
+            message,
+            sample_cell_values(
+                df,
+                (column_position,),
+                row_positions,
+                limit=max_examples,
+                unique_examples=unique_examples,
+            ),
         )
     )

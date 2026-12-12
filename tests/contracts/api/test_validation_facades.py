@@ -163,14 +163,44 @@ def test_inplace_is_rejected_on_both_facades() -> None:
         FRAME.bynat.validate(RULES, inplace = True)
 
 
-def test_facade_signatures_expose_only_rules_and_return_validation_report() -> None:
+def _assert_example_options(signature: inspect.Signature) -> None:
+    for name, default in (("unique_examples", True), ("max_examples", 3)):
+        parameter = signature.parameters[name]
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        assert parameter.default is default
+
+
+def test_facade_signatures_expose_rules_options_and_return_validation_report() -> None:
+    public_signature = inspect.signature(validate)
+    assert list(public_signature.parameters) == [
+        "df",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]
+    assert "inplace" not in public_signature.parameters
+    _assert_example_options(public_signature)
+    assert get_type_hints(validate)["return"] is ValidationReport
+
     base_signature = inspect.signature(BaseData.validate)
-    assert list(base_signature.parameters) == ["self", "rules"]
+    assert list(base_signature.parameters) == [
+        "self",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]
     assert "inplace" not in base_signature.parameters
+    _assert_example_options(base_signature)
 
     accessor_signature = inspect.signature(BynatAccessor.validate)
-    assert list(accessor_signature.parameters) == ["self", "rules"]
+    assert list(accessor_signature.parameters) == [
+        "self",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]
     assert "inplace" not in accessor_signature.parameters
+    _assert_example_options(accessor_signature)
 
     base_hints = get_type_hints(BaseData.validate)
     assert base_hints["return"] is ValidationReport
@@ -182,4 +212,9 @@ def test_facade_signatures_expose_only_rules_and_return_validation_report() -> N
 
     accessor_wrapped = getattr(BynatAccessor.validate, "__wrapped__", None)
     assert accessor_wrapped is _core.run_validation
-    assert list(inspect.signature(accessor_wrapped).parameters) == ["df", "rules"]
+    assert list(inspect.signature(accessor_wrapped).parameters) == [
+        "df",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]

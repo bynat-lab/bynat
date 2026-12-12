@@ -2177,7 +2177,16 @@ class BaseData(pd.DataFrame):
 
     def validate(
         self,
-        rules: Iterable[RequiredColumns | NotNull | Unique | NumericRange | AllowedValues],
+        rules: Iterable[
+            RequiredColumns
+            | NotNull
+            | Unique
+            | NumericRange
+            | AllowedValues
+        ],
+        *,
+        unique_examples: bool = True,
+        max_examples: int = 3,
     ) -> ValidationReport:
         """Validate this frame against declarative rules without modifying it.
 
@@ -2195,6 +2204,11 @@ class BaseData(pd.DataFrame):
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
+            unique_examples: Whether to select distinct examples by their
+                original repr before applying ``max_examples``. Defaults to
+                True.
+            max_examples: Maximum number of examples per violation. Defaults
+                to 3.
 
         Returns:
             ValidationReport: One :class:`~bynat.validation.CheckResult` per
@@ -2205,9 +2219,11 @@ class BaseData(pd.DataFrame):
             TypeError: If ``rules`` is a string or bytes, a single rule object,
                 or otherwise not iterable, or if any element is not a rule
                 object. Schema arguments with unsupported types also raise
-                ``TypeError``.
+                ``TypeError``. ``unique_examples`` must be a bool.
             ValueError: If ``rules`` or a schema column is empty, or a schema
-                rule key is unknown or its arguments are invalid.
+                rule key is unknown or its arguments are invalid, or
+                ``max_examples`` is not a non-bool integer greater than or
+                equal to 1.
 
         Example:
         ```
@@ -2224,7 +2240,12 @@ class BaseData(pd.DataFrame):
             print(report.checks[2].violations[0].reason)  # duplicate_value
         ```
         """
-        return validate(self, rules)
+        return validate(
+            self,
+            rules,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
 
 
     def suggest_rules(

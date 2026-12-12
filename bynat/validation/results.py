@@ -266,6 +266,26 @@ def _format_positions(positions: tuple[int, ...], max_rows: int = 5) -> str:
     return text
 
 
+def _format_count_lines(passed: int, show_hint: bool) -> tuple[str, ...]:
+    """Format the hidden-passing count line, optionally with its hint.
+
+    Args:
+        passed: Number of passing checks hidden from the default output.
+        show_hint: Whether to append the hint pointing to the full listing.
+
+    Returns:
+        One count line, or the count line plus an indented hint line when the
+        combined line would exceed 100 columns.
+    """
+    count = f"✓ {passed} other check{'s' if passed != 1 else ''} passed"
+    if not show_hint:
+        return (count,)
+    hint = f" (list {'it' if passed == 1 else 'them'} with .summary(show_passed=True))"
+    if len(count) + len(hint) <= 100:
+        return (count + hint,)
+    return (count, f"  {hint.strip()}")
+
+
 def _filter_values(value: object, name: str, expected: type) -> list[object]:
     """Return a filter value as a list, validating its element type.
 
@@ -307,6 +327,11 @@ class ValidationReport:
     A report requires at least one check because an empty rule collection is
     rejected by the validation entry point; an empty report cannot express a
     meaningful pass.
+
+    By default, :meth:`summary` focuses on failures and hides passing checks.
+    When some checks pass, the count line includes a hint showing how to list
+    them with ``summary(show_passed=True)``; pass ``show_hint=False`` to
+    suppress the hint.
 
     Attributes:
         checks: Check results composing the report; stored as a tuple.
@@ -353,6 +378,7 @@ class ValidationReport:
         *,
         show_passed: bool = False,
         max_rows: int = 5,
+        show_hint: bool = True,
     ) -> str:
         """Return a compact, failure-first summary of the report.
 
@@ -364,18 +390,26 @@ class ValidationReport:
         Row positions are capped at ``max_rows`` entries per violation, with
         the remainder summarized as ``… (+K more)``.
 
+        When the report fails and at least one passing check is hidden, the
+        count line appends a hint showing how to list all checks. Pass
+        ``show_hint=False`` to suppress the hint; the hint is omitted when
+        ``show_passed=True`` or no passing checks are hidden.
+
         Args:
             show_passed: Whether to include passing checks in full output.
                 Defaults to False, which hides them and appends a passing
                 count when any pass.
             max_rows: Maximum number of row positions shown per violation.
                 Defaults to 5. A bool is not accepted as an integer.
+            show_hint: Whether to append the count-line hint pointing to the
+                full listing. Defaults to True. Non-boolean values raise
+                ``TypeError``.
 
         Returns:
             The summary text.
 
         Raises:
-            TypeError: If ``show_passed`` is not a bool.
+            TypeError: If ``show_passed`` or ``show_hint`` is not a bool.
             ValueError: If ``max_rows`` is not an integer greater than or
                 equal to 1, or is a bool.
         """
@@ -389,6 +423,10 @@ class ValidationReport:
             or max_rows < 1
         ):
             raise ValueError("max_rows must be an integer greater than or equal to 1")
+        if not isinstance(show_hint, bool):
+            raise TypeError(
+                f"show_hint must be a bool, not {type(show_hint).__name__}"
+            )
 
         total = len(self.checks)
         failed = sum(1 for check in self.checks if not check.passed)
@@ -446,7 +484,7 @@ class ValidationReport:
                     )
 
         if not self.passed and passed and not show_passed:
-            lines.append(f"✓ {passed} other check{'s' if passed != 1 else ''} passed")
+            lines.extend(_format_count_lines(passed, show_hint))
 
         return "\n".join(lines)
 
@@ -455,7 +493,10 @@ class ValidationReport:
 
         This delegates to :meth:`summary` with default arguments, so passing
         checks are hidden and a passing count is appended when any check
-        passes. Use ``report.summary(show_passed=True)`` for the full listing.
+        passes. When passing checks are hidden, the count line includes a
+        hint showing how to list them; use ``report.summary(show_passed=True)``
+        for the full listing or ``report.summary(show_hint=False)`` to suppress
+        the hint.
         """
         return self.summary()
 

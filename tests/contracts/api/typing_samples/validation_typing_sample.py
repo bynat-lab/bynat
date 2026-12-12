@@ -118,6 +118,7 @@ def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
     assert_type(report.summary(), str)
     assert_type(report.summary(show_passed=True), str)
     assert_type(report.summary(max_rows=3), str)
+    assert_type(report.summary(show_hint=False), str)
 
     legacy_report = validation.validate(
         frame, rules, unique_examples=False, max_examples=2

@@ -64,7 +64,7 @@ def test_str_failed_report_summary_and_lines(report):
     assert "missing_value" in text
     assert "[3]" in text
     assert text.count("✗") == 4
-    assert text.splitlines()[-1] == "✓ 1 other check passed"
+    assert text.splitlines()[-1] == "✓ 1 other check passed (list it with .summary(show_passed=True))"
 
     full = report.summary(show_passed=True)
     assert "  ✓ RequiredColumns(id)" in full

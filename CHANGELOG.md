@@ -21,6 +21,7 @@
   - If every check passed, it prints a single line: `Validation passed: N checks`.
   - Want to see everything? Use `report.summary(show_passed=True)` to include the passing checks too.
   - Use `report.summary(max_rows=N)` to choose how many row positions show for each violation. The default is 5.
+  - Failed reports with hidden passing checks append a hint to the count line pointing to `report.summary(show_passed=True)`; pass `show_hint=False` to suppress it.
 - **Column-first validation.** `validate`, `BaseData.validate` and `df.bynat.validate` now also accept a schema, so you can describe your rules per column, for example `{"id": ["required", "unique"], "age": {"range": (18, 99)}}`.
   - Rules are emitted deterministically: column order, then written rule order.
   - A schema gives the same report as the equivalent list of rules.

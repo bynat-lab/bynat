@@ -576,10 +576,11 @@ Validation failed: 4 of 5 checks failed
     1 value in 'age' below minimum 18 (e.g. 17.0)
   ✗ AllowedValues(status)  not_allowed      1 row   [2]
     1 value in 'status' not in allowed values (e.g. 'unknown')
-✓ 1 other check passed
+✓ 1 other check passed (list it with .summary(show_passed=True))
 ```
 
 `report.summary(show_passed=True)` prints the full listing, including passing checks, when you need every check.
+When passing checks are hidden, the count line also points to `report.summary(show_passed=True)`; pass `report.summary(show_hint=False)` to suppress it.
 
 Example selection is configurable too. This example keeps duplicates and limits each violation to two examples:
 

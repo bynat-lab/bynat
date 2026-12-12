@@ -30,7 +30,7 @@ OLD_FULL = (
 
 OLD_DEFAULT = "\n".join(
     line for line in OLD_FULL.splitlines() if line != "  ✓ RequiredColumns(id)"
-) + "\n✓ 1 other check passed"
+) + "\n✓ 1 other check passed (list it with .summary(show_passed=True))"
 
 
 @pytest.fixture
@@ -72,7 +72,7 @@ def test_summary_default_hides_passing_checks_and_counts_one(mixed_report):
         text.index("  ✗ AllowedValues(status)"),
     ]
     assert positions == sorted(positions)
-    assert text.splitlines()[-1] == "✓ 1 other check passed"
+    assert text.splitlines()[-1] == "✓ 1 other check passed (list it with .summary(show_passed=True))"
 
 
 def test_summary_full_mode_matches_legacy_output(mixed_report):
@@ -94,7 +94,9 @@ def test_summary_count_singular():
         pd.DataFrame({"ok": [1], "bad": [None]}),
         [RequiredColumns("ok"), NotNull("bad")],
     )
-    assert report.summary().splitlines()[-1] == "✓ 1 other check passed"
+    assert report.summary().splitlines()[-1] == (
+        "✓ 1 other check passed (list it with .summary(show_passed=True))"
+    )
 
 
 def test_summary_count_plural():
@@ -102,7 +104,9 @@ def test_summary_count_plural():
         pd.DataFrame({"ok": [1, 2], "bad": [1, None]}),
         [RequiredColumns("ok"), NotNull("ok"), Unique("ok"), NotNull("bad")],
     )
-    assert report.summary().splitlines()[-1] == "✓ 3 other checks passed"
+    assert report.summary().splitlines()[-1] == (
+        "✓ 3 other checks passed (list them with .summary(show_passed=True))"
+    )
 
 
 def test_summary_count_omitted_when_no_checks_pass():
@@ -173,11 +177,13 @@ def test_summary_alignment_uses_only_displayed_checks():
 def test_summary_signature_is_keyword_only_with_defaults():
     parameters = inspect.signature(ValidationReport.summary).parameters
 
-    assert list(parameters) == ["self", "show_passed", "max_rows"]
+    assert list(parameters) == ["self", "show_passed", "max_rows", "show_hint"]
     assert parameters["show_passed"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["show_passed"].default is False
     assert parameters["max_rows"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["max_rows"].default == 5
+    assert parameters["show_hint"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["show_hint"].default is True
 
 
 def test_summary_does_not_change_repr_or_equality(mixed_report):

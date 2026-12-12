@@ -93,6 +93,8 @@ def test_root_exposes_validation_package_only():
     assert validation.__all__ == [
         "validate",
         "suggest_rules",
+        "Schema",
+        "SuggestionSchema",
         "RequiredColumns",
         "NotNull",
         "Unique",

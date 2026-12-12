@@ -21,7 +21,16 @@ from ._evaluators import (
     unique_violations,
 )
 from ._schema import compile_schema
-from ._types import Schema
+from ._types import (
+    AllowedScalar,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    AllowedValue,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    NumericBound,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleArgs,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleKey,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleSpec,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    Schema,
+    SuggestionSchema,
+)
 from .results import CheckResult, ValidationReport
 from .rules import (
     AllowedValues,
@@ -75,7 +84,7 @@ def _validate_example_options(unique_examples: bool, max_examples: int) -> None:
 
 def run_validation(
     df: pd.DataFrame,
-    rules: Iterable[Rule] | Schema,
+    rules: Iterable[Rule] | Schema | SuggestionSchema,
     *,
     unique_examples: bool = True,
     max_examples: int = 3,

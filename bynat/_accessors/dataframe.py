@@ -1051,6 +1051,10 @@ class BynatAccessor:
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
+            unique_examples: Whether to select distinct examples by their
+                original repr before applying ``max_examples``. Defaults to True.
+            max_examples: Maximum number of examples per violation.
+                Defaults to 3.
 
         Returns:
             ValidationReport: One `CheckResult` per rule, in the order supplied.

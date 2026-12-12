@@ -9,7 +9,16 @@ from collections.abc import Iterable
 import pandas as pd
 
 from . import _core
-from ._types import Schema
+from ._types import (
+    AllowedScalar,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    AllowedValue,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    NumericBound,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleArgs,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleKey,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    RuleSpec,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
+    Schema,
+    SuggestionSchema,
+)
 from .results import ValidationReport
 from .rules import Rule
 
@@ -18,7 +27,7 @@ __all__ = ["validate"]
 
 def validate(
     df: pd.DataFrame,
-    rules: Iterable[Rule] | Schema,
+    rules: Iterable[Rule] | Schema | SuggestionSchema,
     *,
     unique_examples: bool = True,
     max_examples: int = 3,

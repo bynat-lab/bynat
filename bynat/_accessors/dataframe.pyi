@@ -1144,7 +1144,7 @@ class BynatAccessor:
     def profile(self, *columns: Any, output_type: type | None = None) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 
 
-    def validate(self, rules: Iterable[Rule] | Schema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
+    def validate(self, rules: Iterable[Rule] | Schema | SuggestionSchema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
         r"""
         Validate a DataFrame against a collection of declarative rules.
 
@@ -1161,6 +1161,10 @@ class BynatAccessor:
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
+            unique_examples: Whether to select distinct examples by their
+                original repr before applying ``max_examples``. Defaults to True.
+            max_examples: Maximum number of examples per violation.
+                Defaults to 3.
 
         Returns:
             ValidationReport: One `CheckResult` per rule, in the order supplied.

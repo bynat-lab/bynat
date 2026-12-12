@@ -19,7 +19,11 @@ from ._internal import (
     sort_distinct_values,
     supports_allowed_rule,
 )
-from ._types import SuggestionColumn, SuggestionSchema
+from ._types import (  # noqa: F401  # RuleArgs is needed by get_type_hints for SuggestionSchema
+    RuleArgs,
+    SuggestionColumn,
+    SuggestionSchema,
+)
 from .rules import AllowedValue, AllowedValues
 
 __all__ = ["build_suggestion", "can_build_allowed_values"]

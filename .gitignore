@@ -50,3 +50,4 @@ graphify-out/cache/
 
 # For Agents
 AGENTS.md
+uv.lock

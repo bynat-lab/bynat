@@ -29,6 +29,7 @@ from .inference import (
     sort_distinct_values,
     supports_allowed_rule,
 )
+from .keys import unique_key_groups
 from .positions import missing_value_positions, resolve_column_positions
 
 __all__ = [
@@ -58,5 +59,6 @@ __all__ = [
     "snapshot_allowed_values",
     "sort_distinct_values",
     "supports_allowed_rule",
+    "unique_key_groups",
     "validate_missing_policy",
 ]

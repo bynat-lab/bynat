@@ -16,8 +16,7 @@ from typing import Literal, cast, get_args
 
 import pandas as pd
 
-from ._internal import ensure_tuple, resolve_column_positions
-from ._internal.keys import unique_key_groups
+from ._internal import ensure_tuple, resolve_column_positions, unique_key_groups
 
 __all__ = ["ViolationReason", "Violation", "CheckResult", "ValidationReport"]
 

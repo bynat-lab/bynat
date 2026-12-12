@@ -8,6 +8,8 @@ import pandas as pd
 
 from .positions import missing_value_positions
 
+__all__ = ["unique_key_groups"]
+
 
 @dataclass(slots=True)
 class _UniqueKeyGroups:
@@ -66,6 +68,3 @@ def unique_key_groups(
         incompatible=incompatible,
         missing_rows=missing_rows,
     )
-
-
-__all__ = ["unique_key_groups"]

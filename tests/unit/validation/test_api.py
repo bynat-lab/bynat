@@ -60,6 +60,7 @@ def test_validation_package_exports_exact_public_all():
         "snapshot_allowed_values",
         "sort_distinct_values",
         "supports_allowed_rule",
+        "unique_key_groups",
         "validate_missing_policy",
     ]
     helper_names = set(internal_module.__all__)

@@ -22,8 +22,8 @@ from ._internal import (
     missing_value_positions,
     resolve_column_positions,
     sample_cell_values,
+    unique_key_groups,
 )
-from ._internal.keys import unique_key_groups
 from .results import Violation
 from .rules import AllowedValues, Custom, DType, Matches, NumericRange, Unique
 

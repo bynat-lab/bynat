@@ -1099,7 +1099,7 @@ class BynatAccessor:
                 omitted. Defaults to 20.
 
         Returns:
-            dict[str, dict[str, Any]]: A column-first schema mapping.
+            SuggestionSchema: A column-first schema mapping.
 
         Raises:
             TypeError: If ``max_allowed_values`` is not an integer.

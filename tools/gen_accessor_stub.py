@@ -111,6 +111,13 @@ for _method in (
 # names, kinds, and defaults stay derived from the accessor implementation.
 
 
+def _import_key(statement: str) -> tuple[int, str]:
+    """Sort straight imports before from-imports, matching ruff/isort."""
+    if statement.startswith("import "):
+        return (0, statement)
+    return (1, statement)
+
+
 class _Imports:
     """Collect import statements and emit them in a stable order."""
 
@@ -133,7 +140,7 @@ class _Imports:
             groups[_group(module)].append(statement)
         for module, names in self.names.items():
             groups[_group(module)].append(self._from_import(module, sorted(names)))
-        blocks = [sorted(groups[group]) for group in (0, 1, 2)]
+        blocks = [sorted(groups[group], key=_import_key) for group in (0, 1, 2)]
         return "\n\n".join("\n".join(block) for block in blocks if block)
 
     @staticmethod
@@ -181,7 +188,40 @@ def _render_forward_ref(name: str, imports: _Imports) -> str:
         imports.name("bynat.profiling.report", "ProfileReport")
         imports.name("bynat.profiling.report", "ProfileReportDict")
         return name
+    if name == "AllowedValue":
+        imports.name("bynat.validation.rules", "AllowedValue")
+        return name
+    if name == "SuggestionSchema":
+        imports.name("bynat.validation._types", "SuggestionSchema")
+        return name
+    if name in ("Schema", "SchemaArgs"):
+        imports.name("bynat.validation._types", name)
+        return name
+    if name in ("RuleArgs", "RuleSpec", "RuleKey", "SuggestionColumn"):
+        imports.name("bynat.validation._types", name)
+        return name
     raise ValueError(f"Unsupported forward reference: {name!r}")
+
+
+def _render_alias(annotation: Any) -> tuple[str, str] | None:
+    """Return the defining module and public alias name for a runtime alias."""
+    from bynat.validation import _types
+    from bynat.validation.rules import AllowedValue, Rule
+
+    aliases = {
+        _types.Schema: ("bynat.validation._types", "Schema"),
+        _types.RuleKey: ("bynat.validation._types", "RuleKey"),
+        _types.RuleArgs: ("bynat.validation._types", "RuleArgs"),
+        _types.RuleSpec: ("bynat.validation._types", "RuleSpec"),
+        _types.SuggestionColumn: ("bynat.validation._types", "SuggestionColumn"),
+        _types.SuggestionSchema: ("bynat.validation._types", "SuggestionSchema"),
+        AllowedValue: ("bynat.validation.rules", "AllowedValue"),
+        Rule: ("bynat.validation.rules", "Rule"),
+    }
+    for alias, target in aliases.items():
+        if annotation is alias:
+            return target
+    return None
 
 
 def _render_class(annotation: type, imports: _Imports) -> str:
@@ -202,9 +242,16 @@ def _render_class(annotation: type, imports: _Imports) -> str:
 def _render_annotation(annotation: Any, imports: _Imports) -> str:
     if annotation is None or annotation is type(None):
         return "None"
+    if annotation is Ellipsis:
+        return "..."
     if annotation is typing.Any:
         imports.name("typing", "Any")
         return "Any"
+    alias = _render_alias(annotation)
+    if alias is not None:
+        module, name = alias
+        imports.name(module, name)
+        return name
     if isinstance(annotation, typing.TypeVar):
         imports.module("pandas", "import pandas as pd")
         return "pd.DataFrame"
@@ -387,7 +434,7 @@ def _display_path(path: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """Generate the stub, or check that the tracked stub matches it."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
         "--check",
         action="store_true",

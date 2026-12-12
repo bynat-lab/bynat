@@ -9,6 +9,7 @@ input DataFrame is never modified. Malformed inputs raise ``TypeError`` or
 ``ValueError``.
 """
 
+from ._types import Schema, SuggestionSchema
 from .results import CheckResult, ValidationError, ValidationReport, Violation
 from .rules import (
     AllowedValues,
@@ -26,6 +27,8 @@ from .validate import validate
 __all__ = [
     "validate",
     "suggest_rules",
+    "Schema",
+    "SuggestionSchema",
     "RequiredColumns",
     "NotNull",
     "Unique",

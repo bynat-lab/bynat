@@ -5,16 +5,14 @@ column targets and reject invalid configurations early; evaluation is handled by
 the private validation core.
 """
 
+from __future__ import annotations
+
 import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
-from datetime import date, time, timedelta
-from decimal import Decimal
-from fractions import Fraction
 from numbers import Real
-from typing import Literal, TypeAlias, cast
+from typing import cast
 
-import numpy as np
 import pandas as pd
 
 from ._internal import (
@@ -24,6 +22,7 @@ from ._internal import (
     snapshot_allowed_values,
     validate_missing_policy,
 )
+from ._types import AllowedValue, DTypeKind, NumericBound
 
 __all__ = [
     "RequiredColumns",
@@ -36,37 +35,6 @@ __all__ = [
     "DType",
     "Custom",
 ]
-
-# ``Real`` covers ``numbers.Real`` implementations; the explicit int/float
-# members keep numeric literals assignable in type checkers that do not model
-# virtual subclass registration.
-NumericBound = int | float | Real
-
-# AllowedValue is the finite immutable candidate shape accepted by
-# AllowedValues. It includes Python immutable scalars, date/time/timedelta
-# values, Decimal/Fraction, NumPy scalars, and recursively immutable tuples/
-# frozensets. Custom hashable mutable objects are intentionally excluded.
-AllowedScalar: TypeAlias = (
-    None
-    | bool
-    | int
-    | float
-    | complex
-    | str
-    | bytes
-    | date
-    | time
-    | timedelta
-    | Decimal
-    | Fraction
-    | np.generic
-)
-
-AllowedValue: TypeAlias = (
-    AllowedScalar
-    | tuple["AllowedValue", ...]
-    | frozenset["AllowedValue"]
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -398,16 +366,6 @@ class AllowedValues:
         )
 
 
-DTypeKind = Literal[
-    "numeric",
-    "integer",
-    "float",
-    "bool",
-    "string",
-    "datetime",
-    "category",
-]
-
 _DTYPE_KINDS: tuple[DTypeKind, ...] = (
     "numeric",
     "integer",
@@ -467,7 +425,7 @@ class Matches:
     full: bool
     case: bool
     missing_policy: MissingPolicy
-    _compiled: re.Pattern[str] = field(init = False, repr = False, compare = False)
+    _compiled: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __init__(
         self,
@@ -510,7 +468,9 @@ class Matches:
         object.__setattr__(self, "pattern", pattern)
         object.__setattr__(self, "full", full)
         object.__setattr__(self, "case", case)
-        object.__setattr__(self, "missing_policy", validate_missing_policy(missing_policy))
+        object.__setattr__(
+            self, "missing_policy", validate_missing_policy(missing_policy)
+        )
         object.__setattr__(self, "_compiled", compiled)
 
 
@@ -554,12 +514,10 @@ class DType:
             ValueError: If ``kind`` is not one of the supported dtype kinds.
             TypeError: If ``column`` is not a string or one-element iterable.
         """
-        columns = normalize_columns(column, allow_multiple = False)
+        columns = normalize_columns(column, allow_multiple=False)
         if not isinstance(kind, str) or kind not in _DTYPE_KINDS:
             valid = ", ".join(_DTYPE_KINDS)
-            raise ValueError(
-                f"kind must be one of: {valid}"
-            )
+            raise ValueError(f"kind must be one of: {valid}")
         object.__setattr__(self, "column", columns[0])
         object.__setattr__(self, "kind", kind)
 
@@ -629,7 +587,7 @@ class Custom:
             ValueError: If ``columns`` is empty, ``reason`` is not a snake_case
                 identifier, or ``missing_policy`` is invalid.
         """
-        columns_tuple = normalize_columns(columns, allow_multiple = True)
+        columns_tuple = normalize_columns(columns, allow_multiple=True)
         if not callable(func):
             raise TypeError("func must be callable")
         if not isinstance(reason, str) or _SNAKE_CASE.fullmatch(reason) is None:
@@ -639,7 +597,9 @@ class Custom:
         object.__setattr__(self, "columns", columns_tuple)
         object.__setattr__(self, "func", func)
         object.__setattr__(self, "reason", reason)
-        object.__setattr__(self, "missing_policy", validate_missing_policy(missing_policy))
+        object.__setattr__(
+            self, "missing_policy", validate_missing_policy(missing_policy)
+        )
 
 
 Rule = (

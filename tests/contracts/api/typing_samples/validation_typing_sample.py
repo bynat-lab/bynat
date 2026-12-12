@@ -214,6 +214,14 @@ def _schema_contract(frame: DataFrame) -> None:
     assert_type(report.to_frame(), pd.DataFrame)
     assert_type(report.failed_rows(frame), pd.DataFrame)
     assert_type(
+        report.failed_rows(frame, include_originals=True),
+        pd.DataFrame,
+    )
+    assert_type(
+        report.failed_rows(frame, include_originals=False),
+        pd.DataFrame,
+    )
+    assert_type(
         report.failed_rows(frame, rule_index=0, reason='not_allowed'),
         pd.DataFrame,
     )

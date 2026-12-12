@@ -23,6 +23,7 @@ from ._internal import (
     resolve_column_positions,
     sample_cell_values,
 )
+from ._internal.keys import unique_key_groups
 from .results import Violation
 from .rules import AllowedValues, Custom, DType, Matches, NumericRange, Unique
 
@@ -184,11 +185,8 @@ def unique_violations(
     if violations:
         return tuple(violations)
 
-    missing_rows = [False] * len(df)
-    for position in positions.values():
-        for row_position in missing_value_positions(df.iloc[:, position]):
-            missing_rows[row_position] = True
-
+    groups = unique_key_groups(df, positions)
+    missing_rows = groups.missing_rows
     missing_positions = tuple(
         row_position for row_position, missing in enumerate(missing_rows) if missing
     )
@@ -202,23 +200,8 @@ def unique_violations(
             )
         )
 
-    values = df.iloc[:, list(positions.values())].to_numpy(dtype=object)
-    seen: dict[tuple[object, ...], int] = {}
-    duplicates: list[int] = []
-    incompatible: list[int] = []
-    for row_position, row in enumerate(values):
-        if missing_rows[row_position]:
-            continue
-        key = tuple(row)
-        try:
-            hash(key)
-        except TypeError:
-            incompatible.append(row_position)
-            continue
-        if key in seen:
-            duplicates.append(row_position)
-        else:
-            seen[key] = row_position
+    duplicates = groups.duplicates
+    incompatible = groups.incompatible
 
     if incompatible:
         violations.append(

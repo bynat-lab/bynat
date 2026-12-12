@@ -610,6 +610,24 @@ print(report.failed_rows(df, reason="missing_value"))
 c   3  NaN  active
 ```
 
+Duplicate failures also have an original row. By default, `failed_rows` returns only the reported duplicate copies; pass `include_originals=True` to include the first occurrence of each duplicated key:
+
+```python
+print(report.failed_rows(df, reason="duplicate_value"))
+print(report.failed_rows(df, reason="duplicate_value", include_originals=True))
+```
+
+```text
+   id  age  status
+a   1  34.0  paused
+
+   id  age  status
+a   1  17.0  active
+a   1  34.0  paused
+```
+
+The first call returns the duplicate copy at row 1. The second returns rows 0 and 1: the original first occurrence and the duplicate copy. Positions are still zero-based, so the repeated `"a"` index label does not select the wrong row.
+
 Two more helpers:
 
 - `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.

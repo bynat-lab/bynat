@@ -14,6 +14,7 @@
   - `print(report)` shows a short pass/fail summary.
   - `report.to_frame()` returns a DataFrame with one row per violation.
   - `report.failed_rows(df)` returns the rows that failed, found by position. Pass a rule or a reason to narrow it down.
+  - `report.failed_rows(df, reason="duplicate_value", include_originals=True)` also includes the first occurrence of each duplicated key. The default remains False.
   - `report.raise_if_failed()` raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass) if any check failed. The message is the report, and the report is on its `.report` attribute.
   - These are additions only. Existing reports, equality and `__repr__` behave exactly as before.
 - **Failure-first validation reports.** `print(report)` now shows the failed checks first and hides the ones that passed.

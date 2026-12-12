@@ -16,7 +16,8 @@ from typing import Literal, cast, get_args
 
 import pandas as pd
 
-from ._internal import ensure_tuple
+from ._internal import ensure_tuple, resolve_column_positions
+from ._internal.keys import unique_key_groups
 
 __all__ = ["ViolationReason", "Violation", "CheckResult", "ValidationReport"]
 
@@ -544,6 +545,7 @@ class ValidationReport:
         *,
         rule_index: int | Iterable[int] | None = None,
         reason: str | Iterable[str] | None = None,
+        include_originals: bool = False,
     ) -> pd.DataFrame:
         """Return the rows behind the report's violations by position.
 
@@ -551,6 +553,13 @@ class ValidationReport:
             df: The DataFrame that was validated. It is never modified.
             rule_index: A rule index or an iterable of rule indices to keep.
             reason: A violation reason or an iterable of reasons to keep.
+            include_originals: Whether to include the first occurrence of each
+                key associated with a ``duplicate_value`` violation that
+                survives the filters. Defaults to False, which returns only
+                the reported rows. Original rows are selected by zero-based
+                position and appended to the selected positions; duplicate
+                positions and originals are de-duplicated and sorted.
+                Non-duplicate violations are unaffected.
 
         Returns:
             A new DataFrame with the selected rows in ascending positional
@@ -559,13 +568,18 @@ class ValidationReport:
             returned when nothing matches.
 
         Raises:
-            TypeError: If ``df`` is not a DataFrame or a filter value has the
-                wrong type.
+            TypeError: If ``df`` is not a DataFrame, a filter value has the
+                wrong type, or ``include_originals`` is not a bool.
             ValueError: If any row position is at or beyond ``len(df)``, which
                 means the DataFrame does not match the validated one.
         """
         if not isinstance(df, pd.DataFrame):
             raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
+        if not isinstance(include_originals, bool):
+            raise TypeError(
+                "include_originals must be a bool, "
+                f"not {type(include_originals).__name__}"
+            )
         positions = sorted({
             position
             for check in self.checks
@@ -580,6 +594,7 @@ class ValidationReport:
             )
 
         selected_checks: list[CheckResult] = list(self.checks)
+        selected_reasons: set[str] | None = None
         if rule_index is not None:
             indices = cast("list[int]", _filter_values(rule_index, "rule_index", int))
             selected_checks = [
@@ -587,6 +602,7 @@ class ValidationReport:
             ]
         if reason is not None:
             reasons = cast("list[str]", _filter_values(reason, "reason", str))
+            selected_reasons = set(reasons)
             selected_checks = [
                 check
                 for check in selected_checks
@@ -599,6 +615,33 @@ class ValidationReport:
             for violation in check.violations
             for position in violation.row_positions
         })
+        if include_originals:
+            originals: set[int] = set()
+            for check in selected_checks:
+                for violation in check.violations:
+                    if violation.reason != "duplicate_value":
+                        continue
+                    if (
+                        selected_reasons is not None
+                        and violation.reason not in selected_reasons
+                    ):
+                        continue
+                    key_positions: dict[str, int] = {}
+                    resolved = True
+                    for column in violation.columns:
+                        matches = resolve_column_positions(df, column)
+                        if matches is None or len(matches) != 1:
+                            resolved = False
+                            break
+                        key_positions[column] = matches[0]
+                    if not resolved:
+                        continue
+                    groups = unique_key_groups(df, key_positions)
+                    for position in violation.row_positions:
+                        original = groups.seen.get(tuple(groups.values[position]))
+                        if original is not None:
+                            originals.add(original)
+            selected = sorted(set(selected) | originals)
         return df.iloc[selected]
 
     def raise_if_failed(self) -> "ValidationReport":

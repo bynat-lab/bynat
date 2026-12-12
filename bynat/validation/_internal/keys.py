@@ -1,0 +1,71 @@
+"""Key grouping helpers for uniqueness validation."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from .positions import missing_value_positions
+
+
+@dataclass(slots=True)
+class _UniqueKeyGroups:
+    """Intermediate key groups shared by evaluation and row lookup."""
+
+    seen: dict[tuple[object, ...], int]
+    values: np.ndarray
+    duplicates: list[int]
+    incompatible: list[int]
+    missing_rows: list[bool]
+
+
+def unique_key_groups(
+    df: pd.DataFrame,
+    positions: Mapping[str, int],
+) -> _UniqueKeyGroups:
+    """Build first-occurrence and duplicate positions for one unique key.
+
+    Args:
+        df: The DataFrame to inspect; it is never modified.
+        positions: Mapping from key column name to its zero-based column
+            position, in the configured key order.
+
+    Returns:
+        The first-position lookup, the object-array key values, later duplicate
+        positions, incompatible (unhashable) positions, and a per-row flag for
+        any missing key component.
+    """
+    missing_rows = [False] * len(df)
+    for position in positions.values():
+        for row_position in missing_value_positions(df.iloc[:, position]):
+            missing_rows[row_position] = True
+
+    values = df.iloc[:, list(positions.values())].to_numpy(dtype=object)
+    seen: dict[tuple[object, ...], int] = {}
+    duplicates: list[int] = []
+    incompatible: list[int] = []
+    for row_position, row in enumerate(values):
+        if missing_rows[row_position]:
+            continue
+        key = tuple(row)
+        try:
+            hash(key)
+        except TypeError:
+            incompatible.append(row_position)
+            continue
+        if key in seen:
+            duplicates.append(row_position)
+        else:
+            seen[key] = row_position
+
+    return _UniqueKeyGroups(
+        seen=seen,
+        values=values,
+        duplicates=duplicates,
+        incompatible=incompatible,
+        missing_rows=missing_rows,
+    )
+
+
+__all__ = ["unique_key_groups"]

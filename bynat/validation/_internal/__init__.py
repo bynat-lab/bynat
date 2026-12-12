@@ -4,6 +4,8 @@ from .allowed import is_supported_allowed_value, snapshot_allowed_values
 from .arguments import (
     MissingPolicy,
     ensure_tuple,
+    normalize_column_label,
+    normalize_column_sequence,
     normalize_columns,
     require_real,
     validate_missing_policy,

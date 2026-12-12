@@ -540,6 +540,18 @@ df.bynat.validate(schema)
 
 Suggestions only know the sample they saw, so review them before you rely on them. The minimum and maximum it picks are just what it observed, not a business rule. And a column that looks unique today may have repeats tomorrow. Treat the suggestion as a first draft, then tighten or loosen it to fit your data.
 
+
+Column labels may be strings or integers. Integer labels are kept as integers, not converted to strings, so `0` and `"0"` stay different columns. This matters for tables read with `header=None`, whose columns are numbered from 0:
+
+```python
+import pandas as pd
+
+df = pd.DataFrame([[10, 20], [30, 40]], columns=[0, 1])
+schema = df.bynat.suggest_rules()
+print(schema)  # {0: {...}, 1: {...}}
+print(df.bynat.validate(schema).passed)  # True
+```
+
 ### Write your own schema
 
 Want to write the rules yourself? A column-first schema is the quickest way. Each column maps to one rule key, or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). All three give the same report, and the examples below start with the accessor:
@@ -570,11 +582,11 @@ print(report)
 
 ```text
 Validation failed: 4 of 5 checks failed
-  ✗ Unique(id)             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)
-  ✗ NotNull(age)           missing_value    1 row   [3]  | 1 missing value in 'age'
-  ✗ NumericRange(age)      out_of_range     1 row   [0]
+  ✗ Unique('id')             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)
+  ✗ NotNull('age')           missing_value    1 row   [3]  | 1 missing value in 'age'
+  ✗ NumericRange('age')      out_of_range     1 row   [0]
     1 value in 'age' below minimum 18 (e.g. 17.0)
-  ✗ AllowedValues(status)  not_allowed      1 row   [2]
+  ✗ AllowedValues('status')  not_allowed      1 row   [2]
     1 value in 'status' not in allowed values (e.g. 'unknown')
 ✓ 1 other check passed (list it with .summary(show_passed=True))
 ```
@@ -739,7 +751,7 @@ In a `custom` entry, the columns are always the schema column. Only `custom` nee
 
 ### Missing values
 
-`Unique`, `NumericRange`, `AllowedValues`, `Matches`, and `Custom` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its name appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
+`Unique`, `NumericRange`, `AllowedValues`, `Matches`, and `Custom` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its label appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
 
 ### Limits and edge cases
 

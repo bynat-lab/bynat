@@ -31,7 +31,7 @@ def suggest_rules(
     Returns:
         A column-first schema mapping suitable for ``validate``. Column order
         follows ``df.columns`` and rule order follows the order above. A column
-        name that appears twice raises ``ValueError``, consistent with
+        label that appears twice raises ``ValueError``, consistent with
         ambiguous columns. An empty frame (no rows) contains only ``required``
         and ``dtype`` per column; a frame with no columns returns ``{}``.
         Object columns holding date, time, timedelta, or container values are
@@ -40,8 +40,9 @@ def suggest_rules(
 
     Raises:
         TypeError: If ``df`` is not a pandas DataFrame, ``max_allowed_values``
-            is not an integer, or a column name is not a string.
-        ValueError: If ``df`` contains duplicate column names or
+            is not an integer, or a column label is not a supported
+            string/integer.
+        ValueError: If ``df`` contains duplicate column labels or
             ``max_allowed_values`` is negative.
 
     Example:

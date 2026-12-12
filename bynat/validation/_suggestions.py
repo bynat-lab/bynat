@@ -5,7 +5,7 @@ It is internal and is not part of the public API.
 """
 
 from collections.abc import Collection
-from typing import cast
+from typing import Any, cast
 
 import pandas as pd
 from pandas.api import types as ptypes
@@ -16,10 +16,12 @@ from ._internal import (
     collect_distinct_values,
     has_unrepresentable_values,
     infer_dtype_rule,
+    normalize_column_label,
     sort_distinct_values,
     supports_allowed_rule,
 )
 from ._types import (  # noqa: F401  # RuleArgs is needed by get_type_hints for SuggestionSchema
+    ColumnLabel,
     RuleArgs,
     SuggestionColumn,
     SuggestionSchema,
@@ -48,7 +50,7 @@ def build_suggestion(
 
     Raises:
         TypeError: If ``df`` is not a DataFrame, ``max_allowed_values`` is not
-            an integer, or a column name is not a string.
+            an integer, or a column label is not a supported string/integer.
         ValueError: If ``df`` has duplicate columns or a negative cap.
     """
     if not isinstance(df, pd.DataFrame):
@@ -62,12 +64,11 @@ def build_suggestion(
             "DataFrame contains duplicate column names; suggest_rules cannot "
             "resolve columns unambiguously"
         )
-    if not all(isinstance(column, str) for column in df.columns):
-        raise TypeError("DataFrame columns must be strings for suggest_rules")
 
     schema: SuggestionSchema = {}
-    for column in df.columns:
-        series = df.loc[:, column]
+    normalized_columns = tuple(normalize_column_label(column) for column in df.columns)
+    for column in normalized_columns:
+        series = df.loc[:, cast(Any, column)]
         rules: SuggestionColumn = {"required": True}
         if len(df) == 0:
             dtype_rule = infer_dtype_rule(series)
@@ -120,7 +121,7 @@ def build_suggestion(
 
 
 def can_build_allowed_values(
-    column: str,
+    column: ColumnLabel,
     values: Collection[object],
 ) -> bool:
     """Return True if ``AllowedValues`` accepts these sampled values."""

@@ -163,9 +163,9 @@ def test_suggest_rules_all_missing_object_typed_string():
 
 
 def test_suggest_rules_allows_mixed_object_column():
-    df = pd.DataFrame(
-        {"value": pd.Series([1, "a", 1, "a", 1, "a", None], dtype=object)}
-    )
+    df = pd.DataFrame({
+        "value": pd.Series([1, "a", 1, "a", 1, "a", None], dtype=object)
+    })
     schema = suggest_rules(df)
     assert "allowed" in schema["value"]
     assert schema["value"]["allowed"] == [1, "a"]
@@ -173,22 +173,26 @@ def test_suggest_rules_allows_mixed_object_column():
 
 
 def test_suggest_rules_skips_allowed_for_object_dates():
-    df = pd.DataFrame(
-        {
-            "value": pd.Series(
-                [date(2024, 1, 1), date(2024, 1, 2)] * 3, dtype=object
-            )
-        }
-    )
+    df = pd.DataFrame({
+        "value": pd.Series([date(2024, 1, 1), date(2024, 1, 2)] * 3, dtype=object)
+    })
     schema = suggest_rules(df)
     assert "allowed" not in schema["value"]
     assert validate(df, schema).passed is True
 
 
-def test_suggest_rules_rejects_non_string_columns():
-    df = pd.DataFrame({0: [1, 2]})
-    with pytest.raises(TypeError, match="strings"):
-        suggest_rules(df)
+def test_suggest_rules_accepts_integer_columns():
+    df = pd.DataFrame([[1, 2], [3, 4]], columns=[0, 1])
+    schema = suggest_rules(df)
+    assert list(schema) == [0, 1]
+    assert validate(df, schema).passed is True
+
+
+def test_suggest_rules_rejects_unsupported_column_labels():
+    for columns in ([True], [1.5], [("a",)], [float("nan")]):
+        df = pd.DataFrame([[1]], columns=columns)
+        with pytest.raises(TypeError, match="column label must be str or int"):
+            suggest_rules(df)
 
 
 def test_suggest_rules_empty_frame_without_columns():

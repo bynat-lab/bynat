@@ -22,6 +22,12 @@ __all__: list[str] = []
 NumericBound: TypeAlias = int | float | Real
 """A numeric bound accepted by range rules: an int, float, or numbers.Real."""
 
+ColumnLabel: TypeAlias = str | int
+"""A normalized DataFrame column label: str or plain int."""
+
+ColumnLabelInput: TypeAlias = str | int | np.integer
+"""A column label accepted by public constructors; NumPy integers are normalized to plain int."""
+
 AllowedScalar: TypeAlias = (
     None
     | bool
@@ -90,8 +96,8 @@ RuleSpec: TypeAlias = (
 )
 """A column rule specification: a key, a key-to-arguments mapping, or a list/tuple of those."""
 
-Schema: TypeAlias = Mapping[str, RuleSpec]
-"""A column-first schema: a mapping of column names to RuleSpec values."""
+Schema: TypeAlias = Mapping[ColumnLabelInput, RuleSpec]
+"""A column-first schema: a mapping of column labels to RuleSpec values."""
 
 SuggestionKey: TypeAlias = Literal[
     "required",
@@ -106,5 +112,5 @@ SuggestionKey: TypeAlias = Literal[
 SuggestionColumn: TypeAlias = dict[SuggestionKey, RuleArgs]
 """One suggested column's mapping of SuggestionKey to RuleArgs; a fresh dict."""
 
-SuggestionSchema: TypeAlias = dict[str, SuggestionColumn]
-"""A suggested column-first schema: a mapping of column names to SuggestionColumn."""
+SuggestionSchema: TypeAlias = dict[ColumnLabel, SuggestionColumn]
+"""A suggested column-first schema: a mapping of column labels to SuggestionColumn."""

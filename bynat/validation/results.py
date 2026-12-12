@@ -16,7 +16,13 @@ from typing import Literal, cast, get_args
 
 import pandas as pd
 
-from ._internal import ensure_tuple, resolve_column_positions, unique_key_groups
+from ._internal import (
+    ensure_tuple,
+    normalize_column_sequence,
+    resolve_column_positions,
+    unique_key_groups,
+)
+from ._types import ColumnLabel, ColumnLabelInput
 
 __all__ = ["ViolationReason", "Violation", "CheckResult", "ValidationReport"]
 
@@ -36,7 +42,7 @@ ViolationReason = Literal[
 
 _VIOLATION_REASONS = frozenset(get_args(ViolationReason))
 
-_ColumnsInput = tuple[str, ...] | list[str]
+_ColumnsInput = ColumnLabelInput | tuple[ColumnLabelInput, ...] | list[ColumnLabelInput]
 _RowsInput = tuple[int, ...] | list[int]
 
 
@@ -51,19 +57,20 @@ class Violation:
 
     Attributes:
         reason: Stable reason code describing the violated check.
-        columns: Columns involved in the violation; stored as a tuple.
+        columns: Column labels involved in the violation; stored as a tuple.
         row_positions: Zero-based row positions of the violating rows; stored
             as a tuple.
         detail: Optional compact human-readable detail; never a raw object.
 
     Constructor inputs:
-        ``columns`` and ``row_positions`` may be tuples or lists; both are
-        normalized once to tuples. Stored fields are tuple-only, so an
-        already-constructed result never retains a caller-owned mutable list.
+        ``columns`` may be a single label or a tuple/list of labels, and
+        ``row_positions`` may be a tuple or list; both are normalized once to
+        tuples. Stored fields are tuple-only, so an already-constructed result
+        never retains a caller-owned mutable list.
     """
 
     reason: ViolationReason
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
     row_positions: tuple[int, ...]
     detail: str | None = None
 
@@ -78,14 +85,15 @@ class Violation:
 
         Args:
             reason: Stable violation reason code.
-            columns: Column names as a tuple or list.
+            columns: Column labels as a single label or a tuple/list.
             row_positions: Zero-based row positions as a tuple or list.
             detail: Optional compact human-readable detail.
 
         Raises:
             ValueError: If the reason code is not a known ``ViolationReason``.
-            TypeError: If ``columns`` or ``row_positions`` is not a tuple/list
-                or contains an element of the wrong type.
+            TypeError: If ``columns`` is not a single label or tuple/list, or
+                contains an element that is not a string or integer; if
+                ``row_positions`` is not a tuple/list of integers.
         """
         object.__setattr__(self, "reason", reason)
         object.__setattr__(self, "columns", columns)
@@ -103,7 +111,9 @@ class Violation:
         """
         if self.reason not in _VIOLATION_REASONS:
             raise ValueError(f"unknown violation reason: {self.reason!r}")
-        object.__setattr__(self, "columns", ensure_tuple(self.columns, "columns", str))
+        object.__setattr__(
+            self, "columns", normalize_column_sequence(self.columns, "columns")
+        )
         object.__setattr__(
             self,
             "row_positions",
@@ -127,7 +137,7 @@ class Violation:
 
         Args:
             reason: The violation reason code.
-            columns: Column names as a tuple or list.
+            columns: Column labels as a tuple or list.
             row_positions: Zero-based row positions as a tuple or list.
             detail: Optional compact human-readable detail.
 
@@ -136,7 +146,9 @@ class Violation:
         """
         violation = cls.__new__(cls)
         object.__setattr__(violation, "reason", reason)
-        object.__setattr__(violation, "columns", ensure_tuple(columns, "columns", str))
+        object.__setattr__(
+            violation, "columns", normalize_column_sequence(columns, "columns")
+        )
         object.__setattr__(
             violation,
             "row_positions",
@@ -166,20 +178,21 @@ class CheckResult:
     Attributes:
         rule_index: Zero-based position of the rule in the validated collection.
         rule_type: Class name of the rule that produced the result.
-        columns: Columns targeted by the rule; stored as a tuple.
+        columns: Column labels targeted by the rule; stored as a tuple.
         passed: Whether the rule produced no violations; must match
             ``len(violations) == 0``.
         violations: Violations detected by the rule, in a deterministic order;
             stored as a tuple.
 
     Constructor inputs:
-        ``columns`` and ``violations`` may be tuples or lists; both are
-        normalized once to tuples. Stored fields are tuple-only.
+        ``columns`` may be a single label or a tuple/list of labels, and
+        ``violations`` may be a tuple or list; both are normalized once to
+        tuples. Stored fields are tuple-only.
     """
 
     rule_index: int
     rule_type: str
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
     passed: bool
     violations: tuple[Violation, ...] = ()
 
@@ -196,7 +209,7 @@ class CheckResult:
         Args:
             rule_index: Zero-based rule position.
             rule_type: Rule class name.
-            columns: Target columns as a tuple or list.
+            columns: Target column labels as a tuple or list.
             passed: Whether the rule produced no violations.
             violations: Detected violations as a tuple or list.
 
@@ -222,7 +235,9 @@ class CheckResult:
         """
         if not isinstance(self.passed, bool):
             raise TypeError("passed must be a bool")
-        object.__setattr__(self, "columns", ensure_tuple(self.columns, "columns", str))
+        object.__setattr__(
+            self, "columns", normalize_column_sequence(self.columns, "columns")
+        )
         object.__setattr__(
             self,
             "violations",
@@ -244,7 +259,7 @@ def _rule_label(check: CheckResult) -> str:
     Returns:
         The rule class name followed by its target columns in parentheses.
     """
-    return f"{check.rule_type}({', '.join(check.columns)})"
+    return f"{check.rule_type}({', '.join(repr(column) for column in check.columns)})"
 
 
 def _format_positions(positions: tuple[int, ...], max_rows: int = 5) -> str:
@@ -417,16 +432,10 @@ class ValidationReport:
             raise TypeError(
                 f"show_passed must be a bool, not {type(show_passed).__name__}"
             )
-        if (
-            not isinstance(max_rows, int)
-            or isinstance(max_rows, bool)
-            or max_rows < 1
-        ):
+        if not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 1:
             raise ValueError("max_rows must be an integer greater than or equal to 1")
         if not isinstance(show_hint, bool):
-            raise TypeError(
-                f"show_hint must be a bool, not {type(show_hint).__name__}"
-            )
+            raise TypeError(f"show_hint must be a bool, not {type(show_hint).__name__}")
 
         total = len(self.checks)
         failed = sum(1 for check in self.checks if not check.passed)
@@ -439,8 +448,10 @@ class ValidationReport:
         else:
             lines = [f"Validation failed: {failed} of {total} checks failed"]
 
-        displayed = self.checks if show_passed else tuple(
-            check for check in self.checks if not check.passed
+        displayed = (
+            self.checks
+            if show_passed
+            else tuple(check for check in self.checks if not check.passed)
         )
         labels = [_rule_label(check) for check in displayed]
         label_width = max((len(label) for label in labels), default=0)
@@ -625,7 +636,7 @@ class ValidationReport:
                         and violation.reason not in selected_reasons
                     ):
                         continue
-                    key_positions: dict[str, int] = {}
+                    key_positions: dict[ColumnLabel, int] = {}
                     resolved = True
                     for column in violation.columns:
                         matches = resolve_column_positions(df, column)

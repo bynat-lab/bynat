@@ -24,6 +24,7 @@ from ._internal import (
     sample_cell_values,
     unique_key_groups,
 )
+from ._types import ColumnLabel
 from .results import Violation
 from .rules import AllowedValues, Custom, DType, Matches, NumericRange, Unique
 
@@ -40,7 +41,7 @@ __all__ = [
 
 
 def missing_column_violations(
-    columns: tuple[str, ...], df: pd.DataFrame
+    columns: tuple[ColumnLabel, ...], df: pd.DataFrame
 ) -> tuple[Violation, ...]:
     """Build one missing/ambiguous violation per unresolvable target.
 
@@ -77,7 +78,7 @@ def missing_column_violations(
 
 
 def missing_value_violations(
-    columns: tuple[str, ...], df: pd.DataFrame
+    columns: tuple[ColumnLabel, ...], df: pd.DataFrame
 ) -> tuple[Violation, ...]:
     """Build one missing-value violation per target containing nulls.
 
@@ -158,7 +159,7 @@ def unique_violations(
         positions are zero-based positions, never DataFrame index labels, and
         are ascending within each finding.
     """
-    positions: dict[str, int] = {}
+    positions: dict[ColumnLabel, int] = {}
     violations: list[Violation] = []
     for column in rule.columns:
         matches = resolve_column_positions(df, column)
@@ -652,7 +653,7 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         Row positions are mapped back to the full frame positionally, so a
         duplicate index cannot shift them.
     """
-    positions: dict[str, int] = {}
+    positions: dict[ColumnLabel, int] = {}
     violations: list[Violation] = []
     for column in rule.columns:
         matches = resolve_column_positions(df, column)

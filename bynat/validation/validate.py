@@ -43,7 +43,7 @@ def validate(
     values are reported as violations instead of raised. The input DataFrame is
     never modified.
 
-    A column-first schema mapping is also accepted. Its keys are column names and
+    A column-first schema mapping is also accepted. Its keys are column labels and
     its values are a rule key (``"unique"``), a mapping of rule keys to arguments
     (``{"range": (18, 99)}``), or a list mixing those forms. The schema is
     compiled in schema order, so a schema report equals the report from the

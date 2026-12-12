@@ -19,18 +19,21 @@ pytestmark = pytest.mark.unit
 
 OLD_FULL = (
     "Validation failed: 4 of 5 checks failed\n"
-    "  ✓ RequiredColumns(id)\n"
-    "  ✗ NotNull(age)           missing_value    1 row   [3]  | 1 missing value in 'age'\n"
-    "  ✗ Unique(id)             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)\n"
-    "  ✗ NumericRange(age)      out_of_range     1 row   [0]\n"
+    "  ✓ RequiredColumns('id')\n"
+    "  ✗ NotNull('age')           missing_value    1 row   [3]  | 1 missing value in 'age'\n"
+    "  ✗ Unique('id')             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)\n"
+    "  ✗ NumericRange('age')      out_of_range     1 row   [0]\n"
     "    1 value in 'age' below minimum 18 (e.g. 17.0)\n"
-    "  ✗ AllowedValues(status)  not_allowed      1 row   [2]\n"
+    "  ✗ AllowedValues('status')  not_allowed      1 row   [2]\n"
     "    1 value in 'status' not in allowed values (e.g. 'unknown')"
 )
 
-OLD_DEFAULT = "\n".join(
-    line for line in OLD_FULL.splitlines() if line != "  ✓ RequiredColumns(id)"
-) + "\n✓ 1 other check passed (list it with .summary(show_passed=True))"
+OLD_DEFAULT = (
+    "\n".join(
+        line for line in OLD_FULL.splitlines() if line != "  ✓ RequiredColumns('id')"
+    )
+    + "\n✓ 1 other check passed (list it with .summary(show_passed=True))"
+)
 
 
 @pytest.fixture
@@ -59,27 +62,30 @@ def test_summary_default_hides_passing_checks_and_counts_one(mixed_report):
     text = mixed_report.summary()
 
     assert text == OLD_DEFAULT
-    assert "  ✓ RequiredColumns(id)" not in text
-    assert "  ✗ NotNull(age)" in text
-    assert "  ✗ Unique(id)" in text
-    assert "  ✗ NumericRange(age)" in text
-    assert "  ✗ AllowedValues(status)" in text
+    assert "  ✓ RequiredColumns('id')" not in text
+    assert "  ✗ NotNull('age')" in text
+    assert "  ✗ Unique('id')" in text
+    assert "  ✗ NumericRange('age')" in text
+    assert "  ✗ AllowedValues('status')" in text
     assert text.count("✗") == 4
     positions = [
-        text.index("  ✗ NotNull(age)"),
-        text.index("  ✗ Unique(id)"),
-        text.index("  ✗ NumericRange(age)"),
-        text.index("  ✗ AllowedValues(status)"),
+        text.index("  ✗ NotNull('age')"),
+        text.index("  ✗ Unique('id')"),
+        text.index("  ✗ NumericRange('age')"),
+        text.index("  ✗ AllowedValues('status')"),
     ]
     assert positions == sorted(positions)
-    assert text.splitlines()[-1] == "✓ 1 other check passed (list it with .summary(show_passed=True))"
+    assert (
+        text.splitlines()[-1]
+        == "✓ 1 other check passed (list it with .summary(show_passed=True))"
+    )
 
 
 def test_summary_full_mode_matches_legacy_output(mixed_report):
     full = mixed_report.summary(show_passed=True)
 
     assert full == OLD_FULL
-    assert "  ✓ RequiredColumns(id)" in full
+    assert "  ✓ RequiredColumns('id')" in full
     assert "other check passed" not in full
 
 
@@ -128,9 +134,7 @@ def test_summary_passed_report_modes():
     assert str(report) == "Validation passed: 2 checks"
     assert report.summary() == "Validation passed: 2 checks"
     assert report.summary(show_passed=True) == (
-        "Validation passed: 2 checks\n"
-        "  ✓ RequiredColumns(id)\n"
-        "  ✓ NotNull(id)"
+        "Validation passed: 2 checks\n  ✓ RequiredColumns('id')\n  ✓ NotNull('id')"
     )
     assert "other check passed" not in report.summary(show_passed=True)
 
@@ -161,15 +165,15 @@ def test_summary_alignment_uses_only_displayed_checks():
     report = ValidationReport((failing, passing))
 
     default_line = next(
-        line for line in report.summary().splitlines() if "NotNull(value)" in line
+        line for line in report.summary().splitlines() if "NotNull('value')" in line
     )
     full_line = next(
         line
         for line in report.summary(show_passed=True).splitlines()
-        if "NotNull(value)" in line
+        if "NotNull('value')" in line
     )
 
-    assert default_line == "  ✗ NotNull(value)  missing_value  1 row   [0]"
+    assert default_line == "  ✗ NotNull('value')  missing_value  1 row   [0]"
     assert full_line != default_line
     assert len(full_line) > len(default_line)
 

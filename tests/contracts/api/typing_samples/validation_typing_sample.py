@@ -10,6 +10,7 @@ from __future__ import annotations
 from numbers import Real
 from typing import Literal, assert_type
 
+import numpy as np
 import pandas as pd
 
 from bynat import validation
@@ -17,56 +18,66 @@ from bynat.cleaning import BaseData
 from bynat.pandas_typing import DataFrame
 from bynat.validation._schema import SchemaRuleKey, SchemaSpec, compile_schema
 from bynat.validation._suggestions import SuggestionSchema
+from bynat.validation._types import ColumnLabel, ColumnLabelInput
 
-frame = DataFrame(
-    {
-        'id': [1, 2],
-        'value': [1.5, 2.5],
-        'status': ['a', 'b'],
-    }
-)
+frame = DataFrame({
+    "id": [1, 2],
+    "value": [1.5, 2.5],
+    "status": ["a", "b"],
+})
 
-required = validation.RequiredColumns('id')
+required = validation.RequiredColumns("id")
 assert_type(required, validation.RequiredColumns)
-assert_type(required.columns, tuple[str, ...])
+assert_type(required.columns, tuple[ColumnLabel, ...])
 
-not_null = validation.NotNull(['id', 'value'])
+not_null = validation.NotNull(["id", "value"])
 assert_type(not_null, validation.NotNull)
-assert_type(not_null.columns, tuple[str, ...])
+assert_type(not_null.columns, tuple[ColumnLabel, ...])
 
-unique = validation.Unique('id', missing_policy='fail')
+unique = validation.Unique("id", missing_policy="fail")
 assert_type(unique, validation.Unique)
-assert_type(unique.columns, tuple[str, ...])
-assert_type(unique.missing_policy, Literal['ignore', 'fail'])
+assert_type(unique.columns, tuple[ColumnLabel, ...])
+assert_type(unique.missing_policy, Literal["ignore", "fail"])
 
-numeric = validation.NumericRange('value', minimum=0, maximum=10)
+numeric = validation.NumericRange("value", minimum=0, maximum=10)
 assert_type(numeric, validation.NumericRange)
-assert_type(numeric.column, str)
+assert_type(numeric.column, ColumnLabel)
 assert_type(numeric.minimum, int | float | Real | None)
 assert_type(numeric.maximum, int | float | Real | None)
 assert_type(numeric.inclusive_minimum, bool)
 assert_type(numeric.inclusive_maximum, bool)
-assert_type(numeric.missing_policy, Literal['ignore', 'fail'])
+assert_type(numeric.missing_policy, Literal["ignore", "fail"])
 
-allowed = validation.AllowedValues('status', ['a', 'b'])
+allowed = validation.AllowedValues("status", ["a", "b"])
 assert_type(allowed, validation.AllowedValues)
-assert_type(allowed.column, str)
+assert_type(allowed.column, ColumnLabel)
 assert_type(
     allowed.allowed_values,
     tuple[validation.rules.AllowedValue, ...],
 )
-assert_type(allowed.missing_policy, Literal['ignore', 'fail'])
+assert_type(allowed.missing_policy, Literal["ignore", "fail"])
 
-matches = validation.Matches('status', r'^[a-z]+$')
+matches = validation.Matches("status", r"^[a-z]+$")
 assert_type(matches, validation.Matches)
 assert_type(matches.pattern, str)
 assert_type(matches.full, bool)
 assert_type(matches.case, bool)
-assert_type(matches.missing_policy, Literal['ignore', 'fail'])
+assert_type(matches.missing_policy, Literal["ignore", "fail"])
 
-dtype_rule = validation.DType('value', 'integer')
+dtype_rule = validation.DType("value", "integer")
 assert_type(dtype_rule, validation.DType)
 assert_type(dtype_rule.kind, validation.rules.DTypeKind)
+
+integer_required = validation.RequiredColumns(0)
+assert_type(integer_required, validation.RequiredColumns)
+assert_type(integer_required.columns, tuple[ColumnLabel, ...])
+integer_numeric = validation.NumericRange(0, minimum=0)
+assert_type(integer_numeric.column, ColumnLabel)
+numpy_integer_required = validation.RequiredColumns(np.int64(0))
+assert_type(numpy_integer_required, validation.RequiredColumns)
+assert_type(numpy_integer_required.columns, tuple[ColumnLabel, ...])
+numpy_integer_numeric = validation.NumericRange(np.int64(0), minimum=0)
+assert_type(numpy_integer_numeric.column, ColumnLabel)
 
 
 def _positive(series: pd.Series | pd.DataFrame) -> pd.Series:
@@ -81,11 +92,15 @@ def _custom(series: pd.Series | pd.DataFrame) -> pd.Series:
     return series.astype(str).str.len() > 0
 
 
-custom = validation.Custom('value', _custom)
+integer_custom = validation.Custom(0, _custom)
+assert_type(integer_custom.columns, tuple[ColumnLabel, ...])
+
+
+custom = validation.Custom("value", _custom)
 assert_type(custom, validation.Custom)
-assert_type(custom.columns, tuple[str, ...])
+assert_type(custom.columns, tuple[ColumnLabel, ...])
 assert_type(custom.reason, str)
-assert_type(custom.missing_policy, Literal['ignore', 'fail'])
+assert_type(custom.missing_policy, Literal["ignore", "fail"])
 
 Rules = (
     validation.RequiredColumns
@@ -142,14 +157,14 @@ def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
     assert_type(check, validation.CheckResult)
     assert_type(check.rule_index, int)
     assert_type(check.rule_type, str)
-    assert_type(check.columns, tuple[str, ...])
+    assert_type(check.columns, tuple[ColumnLabel, ...])
     assert_type(check.passed, bool)
     assert_type(check.violations, tuple[validation.Violation, ...])
 
     violation = check.violations[0]
     assert_type(violation, validation.Violation)
     assert_type(violation.reason, validation.results.ViolationReason)
-    assert_type(violation.columns, tuple[str, ...])
+    assert_type(violation.columns, tuple[ColumnLabel, ...])
     assert_type(violation.row_positions, tuple[int, ...])
     assert_type(violation.detail, str | None)
 
@@ -157,18 +172,21 @@ def _typing_contract(frame: pd.DataFrame, rules: list[Rules]) -> None:
 def _result_constructor_contract() -> None:
     # Never invoked: constructor list acceptance and tuple-only stored fields.
     violation = validation.Violation(
-        reason='missing_value',
-        columns=['value'],
+        reason="missing_value",
+        columns=["value"],
         row_positions=[0],
     )
     assert_type(violation, validation.Violation)
-    assert_type(violation.columns, tuple[str, ...])
+    assert_type(violation.columns, tuple[ColumnLabel, ...])
     assert_type(violation.row_positions, tuple[int, ...])
 
-    check = validation.CheckResult(0, 'NotNull', ['value'], False, [violation])
+    check = validation.CheckResult(0, "NotNull", ["value"], False, [violation])
     assert_type(check, validation.CheckResult)
-    assert_type(check.columns, tuple[str, ...])
+    assert_type(check.columns, tuple[ColumnLabel, ...])
     assert_type(check.violations, tuple[validation.Violation, ...])
+
+    numpy_violation = validation.Violation("missing_value", [np.int64(0)], [0])
+    assert_type(numpy_violation.columns, tuple[ColumnLabel, ...])
 
     report = validation.ValidationReport([check])
     assert_type(report, validation.ValidationReport)
@@ -185,20 +203,21 @@ def _negative_allowed_values_contract() -> None:
     # Negative: a list-valued mutable candidate is not an AllowedValue, so the
     # collection argument is rejected. The ignore is required so
     # warn_unused_ignores cannot silently accept an invalid allowed-values type.
-    mutable_values: list[list[str]] = [['a']]
-    validation.AllowedValues('status', mutable_values)  # type: ignore[arg-type]
+    mutable_values: list[list[str]] = [["a"]]
+    validation.AllowedValues("status", mutable_values)  # type: ignore[arg-type]
 
 
 def _schema_contract(frame: DataFrame) -> None:
     # Never invoked: keeps the column-first schema and report methods static.
-    id_rules: tuple[SchemaRuleKey, ...] = ('required', 'unique')
-    schema: dict[str, SchemaSpec] = {
-        'id': id_rules,
-        'age': {'range': (18, 99)},
-        'status': {'allowed': ['active', 'paused']},
-        'code': {'matches': r'^[a-z]+$'},
-        'value': {'dtype': 'integer'},
-        'note': {'custom': _custom},
+    id_rules: tuple[SchemaRuleKey, ...] = ("required", "unique")
+    schema: dict[ColumnLabelInput, SchemaSpec] = {
+        0: "required",
+        "id": id_rules,
+        "age": {"range": (18, 99)},
+        "status": {"allowed": ["active", "paused"]},
+        "code": {"matches": r"^[a-z]+$"},
+        "value": {"dtype": "integer"},
+        "note": {"custom": _custom},
     }
     assert_type(compile_schema(schema), list[validation.rules.Rule])
 
@@ -222,7 +241,7 @@ def _schema_contract(frame: DataFrame) -> None:
         pd.DataFrame,
     )
     assert_type(
-        report.failed_rows(frame, rule_index=0, reason='not_allowed'),
+        report.failed_rows(frame, rule_index=0, reason="not_allowed"),
         pd.DataFrame,
     )
     assert_type(report.raise_if_failed(), validation.ValidationReport)

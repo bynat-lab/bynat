@@ -3,6 +3,9 @@
 import numpy as np
 import pandas as pd
 
+from .._types import ColumnLabel, ColumnLabelInput
+from .arguments import normalize_column_label
+
 __all__ = [
     "append_examples",
     "collapse_whitespace",
@@ -84,7 +87,7 @@ def _sample_value(
     )
 
 
-def _columns_label(columns: tuple[str, ...] | list[str]) -> str:
+def _columns_label(columns: tuple[ColumnLabel, ...] | list[ColumnLabel]) -> str:
     """Return a stable column label for detail text."""
     if len(columns) == 1:
         return repr(columns[0])
@@ -176,7 +179,7 @@ def append_examples(message: str, examples: list[str]) -> str:
 
 
 def describe_missing(
-    columns: tuple[str, ...] | list[str],
+    columns: tuple[ColumnLabel, ...] | list[ColumnLabel],
     row_positions: tuple[int, ...] | list[int],
 ) -> str:
     """Describe a missing-value violation in one line.
@@ -199,10 +202,10 @@ def describe_missing(
 
 
 def describe_duplicates(
-    columns: tuple[str, ...] | list[str],
+    columns: tuple[ColumnLabel, ...] | list[ColumnLabel],
     row_positions: tuple[int, ...] | list[int],
     df: pd.DataFrame,
-    positions_by_column: dict[str, int],
+    positions_by_column: dict[ColumnLabel, int],
     *,
     unique_examples: bool = True,
     max_examples: int = _MAX_EXAMPLES,
@@ -213,7 +216,7 @@ def describe_duplicates(
         columns: Target column label or labels.
         row_positions: Zero-based row positions of later duplicate occurrences.
         df: The frame being validated; it is never modified.
-        positions_by_column: Zero-based column positions keyed by column name.
+        positions_by_column: Zero-based column positions keyed by column label.
         unique_examples: Whether to select distinct key values by repr before
             applying ``max_examples``.
         max_examples: Maximum number of example keys.
@@ -241,7 +244,7 @@ def describe_duplicates(
 
 
 def describe_incompatible(
-    column: str | tuple[str, ...] | list[str],
+    column: ColumnLabelInput | tuple[ColumnLabelInput, ...] | list[ColumnLabelInput],
     row_positions: tuple[int, ...] | list[int],
     *,
     expected: str,
@@ -258,11 +261,16 @@ def describe_incompatible(
     """
     count = len(row_positions)
     noun = "value" if count == 1 else "values"
-    label = repr(column) if isinstance(column, str) else _columns_label(tuple(column))
+    if isinstance(column, (str, int)) and not isinstance(column, bool):
+        label = repr(column)
+    elif isinstance(column, (tuple, list)):
+        label = _columns_label(tuple(normalize_column_label(item) for item in column))
+    else:
+        label = repr(normalize_column_label(column))
     return collapse_whitespace(f"{count} {noun} in {label} {expected}")
 
 
-def describe_wrong_dtype(column: str, actual_dtype: str, expected: str) -> str:
+def describe_wrong_dtype(column: ColumnLabel, actual_dtype: str, expected: str) -> str:
     """Describe a dtype mismatch and name the actual dtype.
 
     Args:
@@ -273,12 +281,13 @@ def describe_wrong_dtype(column: str, actual_dtype: str, expected: str) -> str:
     Returns:
         A single-line message naming both dtypes.
     """
+    column = normalize_column_label(column)
     return collapse_whitespace(
         f"column {column!r} has dtype {actual_dtype}, expected {expected}"
     )
 
 
-def describe_missing_column(column: str) -> str:
+def describe_missing_column(column: ColumnLabel) -> str:
     """Describe an absent target column.
 
     Args:
@@ -287,10 +296,11 @@ def describe_missing_column(column: str) -> str:
     Returns:
         The one-line detail ``column 'name' not found``.
     """
+    column = normalize_column_label(column)
     return collapse_whitespace(f"column {column!r} not found")
 
 
-def describe_ambiguous_column(column: str) -> str:
+def describe_ambiguous_column(column: ColumnLabel) -> str:
     """Describe a target column that occurs more than once.
 
     Args:
@@ -299,6 +309,7 @@ def describe_ambiguous_column(column: str) -> str:
     Returns:
         The one-line detail naming the duplicated column.
     """
+    column = normalize_column_label(column)
     return collapse_whitespace(f"column {column!r} appears more than once")
 
 

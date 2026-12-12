@@ -20,6 +20,7 @@ from ._evaluators import (
     numeric_range_violations,
     unique_violations,
 )
+from ._internal import normalize_columns
 from ._schema import compile_schema
 from ._types import (
     AllowedScalar,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
@@ -99,7 +100,7 @@ def run_validation(
     Args:
         df: The DataFrame to validate; it is never modified.
         rules: A non-empty iterable of rule objects, or a non-empty
-                column-first schema mapping. A schema maps column names to a
+                column-first schema mapping. A schema maps column labels to a
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
@@ -113,13 +114,15 @@ def run_validation(
     Raises:
         TypeError: If ``df`` is not a pandas DataFrame, if ``rules`` is a string
             or bytes, a single rule object, or otherwise not iterable, or if any
-            element is not a rule object. Schema arguments with unsupported
+            element is not a rule object. DataFrame column labels or schema arguments with unsupported
             types also raise ``TypeError``.
         ValueError: If ``rules`` or a schema column is empty, or a schema rule
             key is unknown or its arguments are invalid.
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
+    if len(df.columns):
+        normalize_columns(df.columns, allow_multiple=True)
     if isinstance(rules, Mapping):
         rule_tuple = tuple(compile_schema(cast(Schema, rules)))
     else:

@@ -1,5 +1,5 @@
 from dataclasses import FrozenInstanceError
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -51,11 +51,17 @@ def test_empty_targets_are_rejected():
             factory([])
 
 
-def test_non_string_targets_are_rejected():
-    with pytest.raises(TypeError, match="column names must be strings"):
-        RequiredColumns(["a", 1])
-    with pytest.raises(TypeError, match="columns must be a string or an iterable"):
-        RequiredColumns(1)
+def test_integer_targets_are_accepted() -> None:
+    assert RequiredColumns(0).columns == (0,)
+    assert RequiredColumns([0, "category"]).columns == (0, "category")
+    assert NotNull(1).columns == (1,)
+    assert Unique([0, "category"]).columns == (0, "category")
+
+
+def test_rule_targets_reject_unsupported_labels() -> None:
+    for value in (True, 1.5, float("nan")):
+        with pytest.raises(TypeError, match="column label must be str or int"):
+            RequiredColumns(cast(Any, value))
 
 
 def test_numeric_range_stores_bounds_and_flags():

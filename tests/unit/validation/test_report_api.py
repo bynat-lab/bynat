@@ -51,7 +51,7 @@ def test_str_passed_report():
 
     assert str(report) == "Validation passed: 2 checks"
     assert report.summary(show_passed=True) == (
-        "Validation passed: 2 checks\n  ✓ RequiredColumns(id)\n  ✓ NotNull(id)"
+        "Validation passed: 2 checks\n  ✓ RequiredColumns('id')\n  ✓ NotNull('id')"
     )
 
 
@@ -59,15 +59,18 @@ def test_str_failed_report_summary_and_lines(report):
     text = str(report)
 
     assert text.startswith("Validation failed: 4 of 5 checks failed\n")
-    assert "  ✓ RequiredColumns(id)" not in text
-    assert "  ✗ NotNull(age)" in text
+    assert "  ✓ RequiredColumns('id')" not in text
+    assert "  ✗ NotNull('age')" in text
     assert "missing_value" in text
     assert "[3]" in text
     assert text.count("✗") == 4
-    assert text.splitlines()[-1] == "✓ 1 other check passed (list it with .summary(show_passed=True))"
+    assert (
+        text.splitlines()[-1]
+        == "✓ 1 other check passed (list it with .summary(show_passed=True))"
+    )
 
     full = report.summary(show_passed=True)
-    assert "  ✓ RequiredColumns(id)" in full
+    assert "  ✓ RequiredColumns('id')" in full
     assert "other check passed" not in full
 
 
@@ -117,7 +120,7 @@ def test_str_multiple_violations_show_rule_name_once():
 
     text = str(report)
 
-    assert text.count("Unique(id)") == 1
+    assert text.count("Unique('id')") == 1
     assert "missing_value" in text
     assert "duplicate_value" in text
 

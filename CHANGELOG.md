@@ -34,6 +34,7 @@
   - `Matches` checks values against a regular expression. Choose full or search matching, and case-sensitive or not. Values that aren't text are reported as `incompatible_value`, not converted.
   - `DType` checks the kind of a column: `numeric`, `integer`, `float`, `bool`, `string`, `datetime` or `category`. Booleans don't count as numeric or integer. A mismatch gives one `wrong_dtype` finding, with no row positions.
   - `Custom` takes one column or several. Row positions always point to the right rows of your full table, even when the index has repeated labels. It supports `missing_policy="ignore"` and `"fail"`, and a snake_case `reason` of your choice.
+- **Integer column labels.** Validation, schemas, and `suggest_rules` accept string and integer DataFrame column labels, keeping each label's type. A schema keyed by `0` targets the integer column, not `"0"`; NumPy integer labels are normalized to plain `int`. Booleans, floats, tuples, and NaN are rejected with a clear `TypeError`.
 - **Rule suggestions.** `bynat.validation.suggest_rules(df)`, `BaseData(df).suggest_rules()` and `df.bynat.suggest_rules()` look at your data and return a starter schema, written column by column.
   - It builds on the profiling statistics, gives the same result every time, and returns plain Python types.
   - It never changes your DataFrame, and passing the schema back to `validate` on the same data works.

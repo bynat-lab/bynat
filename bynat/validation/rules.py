@@ -22,7 +22,13 @@ from ._internal import (
     snapshot_allowed_values,
     validate_missing_policy,
 )
-from ._types import AllowedValue, DTypeKind, NumericBound
+from ._types import (
+    AllowedValue,
+    ColumnLabel,
+    ColumnLabelInput,
+    DTypeKind,
+    NumericBound,
+)
 
 __all__ = [
     "RequiredColumns",
@@ -42,29 +48,29 @@ class RequiredColumns:
     """Require that named columns exist in a DataFrame.
 
     Attributes:
-        columns: Column names that must be present, normalized to a tuple.
+        columns: Column labels that must be present, normalized to a tuple.
 
     Returns:
         A frozen :class:`RequiredColumns` instance.
 
     Raises:
-        TypeError: If ``columns`` is not a string or an iterable of strings.
+        TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers.
         ValueError: If ``columns`` is empty.
 
     Example:
         ``RequiredColumns("id")`` or ``RequiredColumns(["id", "name"])``.
     """
 
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
 
-    def __init__(self, columns: str | Iterable[str]) -> None:
+    def __init__(self, columns: ColumnLabelInput | Iterable[ColumnLabelInput]) -> None:
         """Create a required-columns rule.
 
         Args:
-            columns: A column name or an iterable of column names.
+            columns: A column label or an iterable of column labels.
 
         Raises:
-            TypeError: If ``columns`` is not a string or an iterable of strings.
+            TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers.
             ValueError: If ``columns`` is empty.
         """
         object.__setattr__(
@@ -77,29 +83,29 @@ class NotNull:
     """Require that named columns contain no missing values.
 
     Attributes:
-        columns: Column names to check, normalized to a tuple.
+        columns: Column labels to check, normalized to a tuple.
 
     Returns:
         A frozen :class:`NotNull` instance.
 
     Raises:
-        TypeError: If ``columns`` is not a string or an iterable of strings.
+        TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers.
         ValueError: If ``columns`` is empty.
 
     Example:
         ``NotNull("email")`` or ``NotNull(["user_id", "email"])``.
     """
 
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
 
-    def __init__(self, columns: str | Iterable[str]) -> None:
+    def __init__(self, columns: ColumnLabelInput | Iterable[ColumnLabelInput]) -> None:
         """Create a not-null rule.
 
         Args:
-            columns: A column name or an iterable of column names.
+            columns: A column label or an iterable of column labels.
 
         Raises:
-            TypeError: If ``columns`` is not a string or an iterable of strings.
+            TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers.
             ValueError: If ``columns`` is empty.
         """
         object.__setattr__(
@@ -132,7 +138,7 @@ class Unique:
         A frozen :class:`Unique` instance.
 
     Raises:
-        TypeError: If ``columns`` is not a string or an iterable of strings, or
+        TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers, or
             if ``missing_policy`` is not a string.
         ValueError: If ``columns`` is empty or ``missing_policy`` is invalid.
 
@@ -140,18 +146,18 @@ class Unique:
         ``Unique(["customer_id", "day"], missing_policy="fail")``.
     """
 
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
     missing_policy: MissingPolicy = "ignore"
 
     def __init__(
         self,
-        columns: str | Iterable[str],
+        columns: ColumnLabelInput | Iterable[ColumnLabelInput],
         missing_policy: MissingPolicy = "ignore",
     ) -> None:
         """Create a uniqueness rule.
 
         Args:
-            columns: A column name or an iterable of column names forming a
+            columns: A column label or an iterable of column labels forming a
                 single-column or composite key.
             missing_policy: Missing-value policy (default ``"ignore"``);
                 ``"ignore"`` skips rows with any missing key component and
@@ -159,7 +165,7 @@ class Unique:
                 covering the key columns and every affected row.
 
         Raises:
-            TypeError: If ``columns`` is not a string or an iterable of strings,
+            TypeError: If ``columns`` is not a string/integer or an iterable of strings/integers,
                 or if ``missing_policy`` is not a string.
             ValueError: If ``columns`` is empty or ``missing_policy`` is invalid.
         """
@@ -212,7 +218,7 @@ class NumericRange:
 
     Raises:
         TypeError: If a bound is not a real number, a flag is not a bool, or
-            ``column`` is not a string or one-element iterable.
+            ``column`` is not a string/integer or one-element iterable.
         ValueError: If no bound is supplied, a bound is NaN, ``minimum``
             exceeds ``maximum``, or multiple columns are supplied.
 
@@ -220,7 +226,7 @@ class NumericRange:
         ``NumericRange("age", minimum=0, maximum=120)``.
     """
 
-    column: str
+    column: ColumnLabel
     minimum: NumericBound | None
     maximum: NumericBound | None
     inclusive_minimum: bool
@@ -229,7 +235,7 @@ class NumericRange:
 
     def __init__(
         self,
-        column: str | Iterable[str],
+        column: ColumnLabelInput | Iterable[ColumnLabelInput],
         minimum: NumericBound | None = None,
         maximum: NumericBound | None = None,
         inclusive_minimum: bool = True,
@@ -249,7 +255,7 @@ class NumericRange:
 
         Raises:
             TypeError: If a bound is not a real number, a flag is not a bool,
-                or ``column`` is not a string or one-element iterable.
+                or ``column`` is not a string/integer or one-element iterable.
             ValueError: If no bound is supplied, a bound is NaN, ``minimum``
                 exceeds ``maximum``, or multiple columns are supplied.
         """
@@ -316,7 +322,7 @@ class AllowedValues:
         A frozen :class:`AllowedValues` instance.
 
     Raises:
-        TypeError: If ``column`` is not a string or one-element iterable, if
+        TypeError: If ``column`` is not a string/integer or one-element iterable, if
             ``allowed_values`` is not a ``collections.abc.Collection`` or is a
             string, bytes, bytearray, or mapping, or if a candidate is not an
             AllowedValue.
@@ -327,13 +333,13 @@ class AllowedValues:
         and permits no non-missing value.
     """
 
-    column: str
+    column: ColumnLabel
     allowed_values: tuple[AllowedValue, ...]
     missing_policy: MissingPolicy
 
     def __init__(
         self,
-        column: str | Iterable[str],
+        column: ColumnLabelInput | Iterable[ColumnLabelInput],
         allowed_values: Collection[AllowedValue],
         missing_policy: MissingPolicy = "ignore",
     ) -> None:
@@ -348,7 +354,7 @@ class AllowedValues:
             missing_policy: Missing-value policy (default ``"ignore"``).
 
         Raises:
-            TypeError: If ``column`` is not a string or one-element iterable,
+            TypeError: If ``column`` is not a string/integer or one-element iterable,
                 if ``allowed_values`` is not a ``collections.abc.Collection``
                 or is a string, bytes, bytearray, or mapping, or if a candidate
                 is not an AllowedValue.
@@ -411,7 +417,7 @@ class Matches:
 
     Raises:
         TypeError: If ``pattern`` is not a string, ``full``/``case`` are not
-            bools, or ``column`` is not a string or one-element iterable.
+            bools, or ``column`` is not a string/integer or one-element iterable.
         ValueError: If the pattern is not a valid regular expression or
             ``missing_policy`` is invalid.
 
@@ -420,7 +426,7 @@ class Matches:
         ``case=False`` for case-insensitive matching.
     """
 
-    column: str
+    column: ColumnLabel
     pattern: str
     full: bool
     case: bool
@@ -429,7 +435,7 @@ class Matches:
 
     def __init__(
         self,
-        column: str | Iterable[str],
+        column: ColumnLabelInput | Iterable[ColumnLabelInput],
         pattern: str,
         *,
         full: bool = True,
@@ -447,8 +453,8 @@ class Matches:
 
         Raises:
             TypeError: If ``pattern`` is not a string, ``full``/``case`` are
-                not bools, or ``column`` is not a string or one-element
-                iterable.
+                not bools, or ``column`` is not a string/integer or one-element
+            iterable.
             ValueError: If the pattern is not a valid regular expression or
                 ``missing_policy`` is invalid.
         """
@@ -494,16 +500,20 @@ class DType:
 
     Raises:
         ValueError: If ``kind`` is not one of the supported dtype kinds.
-        TypeError: If ``column`` is not a string or one-element iterable.
+        TypeError: If ``column`` is not a string/integer or one-element iterable.
 
     Example:
         ``DType("age", "integer")``.
     """
 
-    column: str
+    column: ColumnLabel
     kind: DTypeKind
 
-    def __init__(self, column: str | Iterable[str], kind: DTypeKind) -> None:
+    def __init__(
+        self,
+        column: ColumnLabelInput | Iterable[ColumnLabelInput],
+        kind: DTypeKind,
+    ) -> None:
         """Create a dtype rule.
 
         Args:
@@ -512,7 +522,7 @@ class DType:
 
         Raises:
             ValueError: If ``kind`` is not one of the supported dtype kinds.
-            TypeError: If ``column`` is not a string or one-element iterable.
+            TypeError: If ``column`` is not a string/integer or one-element iterable.
         """
         columns = normalize_columns(column, allow_multiple=False)
         if not isinstance(kind, str) or kind not in _DTYPE_KINDS:
@@ -550,7 +560,7 @@ class Custom:
         A frozen :class:`Custom` instance.
 
     Raises:
-        TypeError: If ``columns`` is not a string or iterable of strings, if
+        TypeError: If ``columns`` is not a string/integer or iterable of strings/integers, if
             ``func`` is not callable, or if ``missing_policy`` is not a string.
         ValueError: If ``columns`` is empty, ``reason`` is not a snake_case
             identifier, or ``missing_policy`` is invalid.
@@ -559,14 +569,14 @@ class Custom:
         ``Custom("age", lambda s: s >= 18, reason = "age_too_young")``.
     """
 
-    columns: tuple[str, ...]
+    columns: tuple[ColumnLabel, ...]
     func: Callable[[pd.Series | pd.DataFrame], object]
     reason: str
     missing_policy: MissingPolicy
 
     def __init__(
         self,
-        columns: str | Iterable[str],
+        columns: ColumnLabelInput | Iterable[ColumnLabelInput],
         func: Callable[[pd.Series | pd.DataFrame], object],
         *,
         reason: str = "custom_failed",
@@ -575,13 +585,13 @@ class Custom:
         """Create a custom predicate rule.
 
         Args:
-            columns: A column name or an iterable of column names.
+            columns: A column label or an iterable of column labels.
             func: Predicate receiving one Series or one DataFrame.
             reason: Snake_case reason code for rows the predicate marks false.
             missing_policy: Missing-value policy (default ``"ignore"``).
 
         Raises:
-            TypeError: If ``columns`` is not a string or iterable of strings,
+            TypeError: If ``columns`` is not a string/integer or iterable of strings/integers,
                 if ``func`` is not callable, or if ``missing_policy`` is not
                 a string.
             ValueError: If ``columns`` is empty, ``reason`` is not a snake_case

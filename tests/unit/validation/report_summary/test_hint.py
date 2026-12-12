@@ -45,7 +45,7 @@ def test_summary_default_singular_hint(mixed_report):
     assert text.splitlines()[-1] == (
         "✓ 1 other check passed (list it with .summary(show_passed=True))"
     )
-    assert "  ✓ RequiredColumns(id)" not in text
+    assert "  ✓ RequiredColumns('id')" not in text
 
 
 def test_summary_default_plural_hint():
@@ -85,7 +85,7 @@ def test_summary_full_mode_has_no_hint(mixed_report):
 
     assert full == mixed_report.summary(show_passed=True, show_hint=False)
     assert "list it with" not in full
-    assert "  ✓ RequiredColumns(id)" in full
+    assert "  ✓ RequiredColumns('id')" in full
 
 
 def test_summary_passed_report_has_no_hint():
@@ -96,7 +96,7 @@ def test_summary_passed_report_has_no_hint():
 
     assert report.summary() == "Validation passed: 2 checks"
     assert "list it with" not in report.summary(show_passed=True)
-    assert report.summary(show_passed=True).endswith("  ✓ NotNull(id)")
+    assert report.summary(show_passed=True).endswith("  ✓ NotNull('id')")
 
 
 def test_summary_failed_without_passing_checks_has_no_hint():

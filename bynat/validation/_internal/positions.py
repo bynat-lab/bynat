@@ -1,10 +1,13 @@
 """Column-label and series position helpers."""
 
-
 import pandas as pd
 
+from .._types import ColumnLabel
 
-def resolve_column_positions(df: pd.DataFrame, column: str) -> tuple[int, ...] | None:
+
+def resolve_column_positions(
+    df: pd.DataFrame, column: ColumnLabel
+) -> tuple[int, ...] | None:
     """Return positions of an exact column label without choosing among matches.
 
     Args:

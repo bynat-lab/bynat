@@ -1,6 +1,6 @@
 """Column-first schema shorthand for declarative DataFrame validation.
 
-A schema maps a column name to one or more rules without constructing rule
+A schema maps a column label to one or more rules without constructing rule
 objects. The compiler normalizes the documented grammar into the existing
 immutable rule classes in a deterministic order, so a schema report equals the
 report from the equivalent explicit rule list.
@@ -15,7 +15,8 @@ import difflib
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, cast
 
-from ._types import RuleArgs, RuleKey, RuleSpec
+from ._internal import normalize_column_label
+from ._types import ColumnLabel, ColumnLabelInput, RuleArgs, RuleKey, RuleSpec
 from .rules import (
     AllowedValue,
     AllowedValues,
@@ -52,28 +53,29 @@ _VALID_KEYS: tuple[str, ...] = (
 _SequenceTypes = (list, tuple)
 
 
-def compile_schema(schema: Mapping[str, RuleSpec]) -> list[Rule]:
+def compile_schema(schema: Mapping[ColumnLabelInput, RuleSpec]) -> list[Rule]:
     """Compile a column-first schema into rule objects.
 
-    A schema maps each column to a rule key (``"unique"``), a mapping of rule
-    keys to arguments (``{"range": (18, 99)}``), or a list mixing those forms.
-    Rules are emitted in schema column order and, within a column, in the order
-    written, so the resulting rule order is deterministic. The returned rules
-    are the existing immutable rule classes; composite ``Unique`` keys are not
-    expressible in the shorthand and must use the class directly.
+    A schema maps each column label to a rule key (``"unique"``), a mapping of
+    rule keys to arguments (``{"range": (18, 99)}``), or a list mixing those
+    forms. Rules are emitted in schema column order and, within a column, in the
+    order written, so the resulting rule order is deterministic. The returned
+    rules are the existing immutable rule classes; composite ``Unique`` keys
+    are not expressible in the shorthand and must use the class directly.
 
     Args:
-        schema: A mapping of column names to rule specifications. Each value
+        schema: A mapping of column labels to rule specifications. Each value
             is a rule key, a mapping of rule keys to arguments, or a list of
-            those forms.
+            those forms. Labels may be strings or integers; NumPy integer keys
+            are normalized to plain ints.
 
     Returns:
         The compiled rules in deterministic order.
 
     Raises:
-        TypeError: If ``schema`` is not a mapping, a column name is not a
-            string, a specification has an unsupported type, or a rule
-            argument has an unsupported type.
+        TypeError: If ``schema`` is not a mapping, a column label is not a
+            supported string/integer, a specification has an unsupported type,
+            or a rule argument has an unsupported type.
         ValueError: If ``schema`` or a column has no rules, a rule key is
             unknown, a composite key is used, or the class rejects the
             arguments.
@@ -85,26 +87,22 @@ def compile_schema(schema: Mapping[str, RuleSpec]) -> list[Rule]:
     """
     if not isinstance(schema, Mapping):
         raise TypeError(
-            "schema must be a mapping from column names to rule specifications"
+            "schema must be a mapping from column labels to rule specifications"
         )
     if not schema:
         raise ValueError("rules must contain at least one rule")
 
     rules: list[Rule] = []
     for column, spec in schema.items():
-        if not isinstance(column, str):
-            raise TypeError(
-                f"schema column names must be strings, got {type(column).__name__}"
-            )
-        rules.extend(_compile_column(column, spec))
+        rules.extend(_compile_column(normalize_column_label(column), spec))
     return rules
 
 
-def _compile_column(column: str, spec: RuleSpec) -> list[Rule]:
+def _compile_column(column: ColumnLabel, spec: RuleSpec) -> list[Rule]:
     """Compile one column's specification into its ordered rules.
 
     Args:
-        column: The target column name.
+        column: The target column label.
         spec: A rule key, a mapping of rule keys to arguments, or a list of
             those forms.
 
@@ -154,11 +152,11 @@ def _compile_column(column: str, spec: RuleSpec) -> list[Rule]:
     )
 
 
-def _compile_rule(column: str, key: str, args: RuleArgs) -> Rule:
+def _compile_rule(column: ColumnLabel, key: str, args: RuleArgs) -> Rule:
     """Compile one rule key and its arguments for a column.
 
     Args:
-        column: The target column name.
+        column: The target column label.
         key: The rule key; must be one of the supported shorthand keys.
         args: The rule arguments, or ``None`` when the key takes none.
 
@@ -328,11 +326,11 @@ def _compile_rule(column: str, key: str, args: RuleArgs) -> Rule:
     raise AssertionError(f"unhandled rule key: {key!r}")
 
 
-def _build(column: str, key: str, factory: Callable[[], Rule]) -> Rule:
+def _build(column: ColumnLabel, key: str, factory: Callable[[], Rule]) -> Rule:
     """Build a rule and prefix class-validation errors with column context.
 
     Args:
-        column: The target column name.
+        column: The target column label.
         key: The rule key, used in the error message.
         factory: Callable that constructs the rule.
 

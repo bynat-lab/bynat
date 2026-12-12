@@ -228,9 +228,14 @@ def test_compile_schema_rejects_non_mapping():
         compile_schema(cast("Any", [RequiredColumns("id")]))
 
 
-def test_compile_schema_rejects_non_string_column_key():
-    with pytest.raises(TypeError, match="column names must be strings"):
-        compile_schema(cast("Any", {1: "required"}))
+def test_compile_schema_accepts_integer_column_key():
+    assert compile_schema({1: "required"}) == [RequiredColumns(1)]
+
+
+def test_compile_schema_rejects_unsupported_column_key():
+    for key in (True, 1.5, ("a",), float("nan")):
+        with pytest.raises(TypeError, match="column label must be str or int"):
+            compile_schema(cast("Any", {key: "required"}))
 
 
 def test_compile_schema_rejects_bad_spec_item():

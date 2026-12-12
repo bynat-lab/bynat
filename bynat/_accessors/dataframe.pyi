@@ -1157,7 +1157,7 @@ class BynatAccessor:
 
         Args:
             rules: A non-empty iterable of rule objects, or a non-empty
-                column-first schema mapping. A schema maps column names to a
+                column-first schema mapping. A schema maps column labels to a
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
@@ -1217,7 +1217,7 @@ class BynatAccessor:
 
         Raises:
             TypeError: If ``max_allowed_values`` is not an integer.
-            ValueError: If the frame contains duplicate column names or
+            ValueError: If the frame contains duplicate column labels or
                 ``max_allowed_values`` is negative.
 
         Example:

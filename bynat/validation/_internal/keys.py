@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .._types import ColumnLabel
 from .positions import missing_value_positions
 
 __all__ = ["unique_key_groups"]
@@ -24,13 +25,13 @@ class _UniqueKeyGroups:
 
 def unique_key_groups(
     df: pd.DataFrame,
-    positions: Mapping[str, int],
+    positions: Mapping[ColumnLabel, int],
 ) -> _UniqueKeyGroups:
     """Build first-occurrence and duplicate positions for one unique key.
 
     Args:
         df: The DataFrame to inspect; it is never modified.
-        positions: Mapping from key column name to its zero-based column
+        positions: Mapping from key column label to its zero-based column
             position, in the configured key order.
 
     Returns:

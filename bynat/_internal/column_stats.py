@@ -4,9 +4,8 @@ from typing import Any
 
 import pandas as pd
 
-from bynat._internal import dedupe_key
-
-from .processing import clean_scalar
+from .keys import dedupe_key
+from .scalars import clean_scalar
 
 __all__ = ["compute_numeric_stats",
     "compute_categorical_stats",

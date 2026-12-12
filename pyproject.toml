@@ -68,6 +68,9 @@ bynat = ["py.typed"]
 target-version = "py311"
 preview = true
 
+# Agent skills are instructions/documentation, not project Python source.
+extend-exclude = [".agents/skills"]
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "D", "DOC"]
 # E251/E302/E303/E305 conflict with the repo style once preview is enabled.
@@ -80,6 +83,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "F403"]
 "tests/**" = ["D", "DOC"]
+# Repository tooling is checked separately from the library; tools/ is not package data.
 "tools/**" = ["D", "DOC"]
 "benchmarks/**" = ["D", "DOC"]
 # Generated .pyi docstrings mirror source docstrings verbatim; they are not a second
@@ -108,7 +112,9 @@ files = [
     "bynat/_accessors/_binding.py",
     "bynat/_accessors/dataframe.pyi",
     "bynat/_internal/__init__.py",
+    "bynat/_internal/column_stats.py",
     "bynat/_internal/keys.py",
+    "bynat/_internal/scalars.py",
     "bynat/_internal/types.py",
     "bynat/analytics/__init__.py",
     "bynat/analytics/analyzer.py",
@@ -128,6 +134,23 @@ files = [
     "bynat/profiling/__init__.py",
     "bynat/profiling/profile.py",
     "bynat/profiling/report.py",
+    "bynat/validation/__init__.py",
+    "bynat/validation/_core.py",
+    "bynat/validation/_internal/__init__.py",
+    "bynat/validation/_internal/allowed.py",
+    "bynat/validation/_internal/arguments.py",
+    "bynat/validation/_internal/positions.py",
+    "bynat/validation/_internal/details.py",
+    "bynat/validation/_internal/dtypes.py",
+    "bynat/validation/_internal/inference.py",
+    "bynat/validation/_evaluators.py",
+    "bynat/validation/_suggestions.py",
+    "bynat/validation/_schema.py",
+    "bynat/validation/_types.py",
+    "bynat/validation/results.py",
+    "bynat/validation/rules.py",
+    "bynat/validation/suggest.py",
+    "bynat/validation/validate.py",
     "tests",
 ]
 check_untyped_defs = true

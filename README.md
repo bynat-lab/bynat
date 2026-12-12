@@ -21,6 +21,7 @@
   [Installation](#installation) ·
   [Quick start](#quick-start) ·
   [Usage](#using-bynat) ·
+  [Data validation](#data-validation) ·
   [Advanced](#advanced-features) ·
   [Reference](#cleaning-method-reference) ·
   [Notes](#limitations-and-operational-notes) ·
@@ -39,6 +40,7 @@
 - **Tidy columns:** rename, drop, reorder, move, and reshape columns, and split list values into separate columns.
 - **Work with text:** extract keywords, truncate text at a delimiter, and categorize rows by reference keywords.
 - **Profile data quality:** check completeness, duplicate rows, column types, and per-type statistics without changing your data.
+- **Validate data quality:** check required columns, not-null values, unique keys, numeric ranges, and allowed values, and get clear pass/fail findings without changing your data.
 - **Handle outliers and gaps:** find outliers and fill missing values by comparing each row with similar rows (grouped by a hierarchy of columns).
 - **Enrich data:** translate values, geocode missing coordinates, convert amounts to USD, and extract entities with spaCy.
 - **Read and write files:** load CSV and JSON files, and save data to JSON or a SQL database.
@@ -52,6 +54,7 @@ You can mix these styles in the same project:
 - **Class-based API:** `BaseData`, `JsonFile`, and `CsvFile`. This is the primary API.
 - **pandas accessor:** the optional `df.bynat` accessor adds the same cleaning operations to ordinary `pandas.DataFrame` objects.
 - **Analytics API:** `Analyzer` in `bynat.analytics` turns a DataFrame into dictionary-ready summaries for charts, dashboards, and APIs, independent of any BI tool.
+- **Validation API:** `bynat.validation.validate`, `BaseData.validate`, and `df.bynat.validate` check your data against rules and return a `ValidationReport`.
 - **Caching API:** `CacheManager` stores per-function dictionaries in a SQLite database.
 
 New here? [Install bynat](#installation), then go to the [Quick start](#quick-start).
@@ -84,7 +87,7 @@ python -m pip install -e .
 
 ### Optional integrations
 
-Core cleaning, profiling, and analytics run on just `numpy` and `pandas`. Anything that calls an outside library lives in an optional extra declared in `pyproject.toml`, and it is imported only when a method actually uses it. If the extra is missing, bynat raises an `ImportError` that names it and prints the exact install command, so the fix is one copy-paste away.
+Core cleaning, profiling, validation, and analytics run on just `numpy` and `pandas`. Anything that calls an outside library lives in an optional extra declared in `pyproject.toml`, and it is imported only when a method actually uses it. If the extra is missing, bynat raises an `ImportError` that names it and prints the exact install command, so the fix is one copy-paste away.
 
 | Extra | Enables | Install |
 | --- | --- | --- |
@@ -147,12 +150,13 @@ Both versions return a new object and leave `records` unchanged. Accessor method
 
 ## Using bynat
 
-bynat has four parts that work together:
+bynat has five parts that work together:
 
 - **Cleaning** (`bynat.cleaning`): column, text, statistics, enrichment, and file methods.
 - **Analytics** (`bynat.analytics`): reusable DataFrame aggregations, distributions, time series, KPIs, and histogram bins.
 - **Caching** (`bynat.caching`): SQLite-backed storage for lookup results.
 - **Profiling** (`bynat.profiling`): non-mutating data-quality inspection and profiling reports.
+- **Validation** (`bynat.validation`): rule checks that report failures without changing your data.
 
 Cleaning methods that call outside services (translation, geocoding, NLP extraction, and exchange-rate lookup) use a shared `CacheManager`. See [Caching](#caching).
 
@@ -178,20 +182,29 @@ from bynat.cleaning import BaseData, CsvFile, JsonFile
 from bynat.cleaning.enrich import Geocoder, RateSource, Translator
 from bynat.cleaning.io import save_to_json, save_to_sql
 from bynat.profiling import ProfileReport, profile
+from bynat.validation import (
+    AllowedValues,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+    validate,
+)
 ```
 
 What each module provides:
 
 | Module | Public objects |
 | --- | --- |
-| `bynat` | `cleaning`, `caching`, `analytics`, `profiling`, `read_csv`, `read_json` (importing `bynat` also registers `df.bynat`) |
+| `bynat` | `cleaning`, `caching`, `analytics`, `profiling`, `validation`, `read_csv`, `read_json` (importing `bynat` also registers `df.bynat`) |
 | `bynat.caching` | `CacheManager`, `shared_cache_manager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR` |
 | `bynat.cleaning` | `BaseData`, `JsonFile`, `CsvFile` |
 | `bynat.profiling` | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
+| `bynat.validation` | `validate`, `suggest_rules`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Matches`, `DType`, `Custom`, `Violation`, `CheckResult`, `ValidationReport` |
 | `bynat.cleaning.io` | `read_csv`, `read_json`, `save_to_json`, `save_to_sql` |
 | `bynat.cleaning.enrich` | Provider protocols `Translator`, `Geocoder`, `RateSource`, and their defaults `GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource` |
 
-> **Import submodules explicitly.** The top-level `bynat` namespace exposes the four package entry points (`cleaning`, `caching`, `analytics`, `profiling`) plus the canonical `read_csv` and `read_json` loader functions. `bynat.read_csv` and `bynat.read_json` are the same objects as `bynat.cleaning.io.read_csv` and `bynat.cleaning.io.read_json`; use the module path for the other I/O helpers. Import the class API from `bynat.cleaning`, the cache API from `bynat.caching`, and the profiling API from `bynat.profiling`.
+> **Import submodules explicitly.** The top-level `bynat` namespace exposes the five package entry points (`cleaning`, `caching`, `analytics`, `profiling`, `validation`) plus the canonical `read_csv` and `read_json` loader functions. `bynat.read_csv` and `bynat.read_json` are the same objects as `bynat.cleaning.io.read_csv` and `bynat.cleaning.io.read_json`; use the module path for the other I/O helpers. Import the class API from `bynat.cleaning`, the cache API from `bynat.caching`, the profiling API from `bynat.profiling`, and the rules and report types from `bynat.validation`.
 
 ---
 
@@ -239,7 +252,7 @@ The accessor is an optional extra way to use bynat on ordinary DataFrames. It do
 - Accessor transformations return a new DataFrame by default, and also accept `inplace=True`, which mutates the DataFrame the accessor wraps and returns `None` (or the documented statistics result).
 - `df.bynat.with_cache(...)` returns an accessor that caches in another directory or in an explicit `CacheManager`.
 - `bynat.read_csv` and `bynat.read_json` (also available from `bynat.cleaning.io`) return plain DataFrames that you can use the accessor on right away.
-- `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the wrapped DataFrame, so they do not accept `inplace`.
+- `get_hierarchical_stats`, `profile`, `validate`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the wrapped DataFrame, so they do not accept `inplace`.
 
 ### Editor autocomplete: what to expect
 
@@ -498,6 +511,239 @@ Empty and all-null columns do not raise errors. When a column has no non-null va
 - **Proportions** at the dataset and column level, and `zeros_proportion`, are `0.0` when the denominator is zero. `top_proportion` and `true_proportion` are `None` when there are no non-null values.
 
 ---
+
+## Data validation
+
+Got a table you don't fully trust? Validation checks it against rules you write and tells you what fails. It only reads your data: it never fills, drops, renames, or fixes anything.
+
+### Start from your data
+
+Not sure which rules to write? Let bynat draft them. `suggest_rules` looks at your table and gives you a starter schema, with one entry per column. You can print it, edit it, and pass it straight to `validate`:
+
+```python
+import bynat
+import pandas as pd
+
+df = pd.DataFrame({
+    "id": [1, 2, 3],
+    "status": ["active", "paused", "active"],
+})
+
+schema = df.bynat.suggest_rules()
+print(schema)
+df.bynat.validate(schema)
+```
+
+```text
+{'id': {'required': True, 'dtype': 'integer', 'not_null': True, 'unique': True, 'range': {'minimum': 1, 'maximum': 3}}, 'status': {'required': True, 'dtype': 'string', 'not_null': True}}
+```
+
+Suggestions only know the sample they saw, so review them before you rely on them. The minimum and maximum it picks are just what it observed, not a business rule. And a column that looks unique today may have repeats tomorrow. Treat the suggestion as a first draft, then tighten or loosen it to fit your data.
+
+### Write your own schema
+
+Want to write the rules yourself? A column-first schema is the quickest way. Each column maps to one rule key, or a list of them. You can call it from the pandas accessor (`df.bynat.validate`), from `BaseData` (`BaseData(df).validate`), or as a plain function (`bynat.validation.validate`). All three give the same report, and the examples below start with the accessor:
+
+```python
+import bynat
+import pandas as pd
+
+df = pd.DataFrame(
+    {
+        "id": [1, 1, 2, 3],
+        "age": [17.0, 34.0, 41.0, None],
+        "status": ["active", "paused", "unknown", "active"],
+    },
+    index=["a", "a", "b", "c"],
+)
+
+report = df.bynat.validate(
+    {
+        "id": ["required", "unique"],
+        "age": ["not_null", {"range": (18, 99)}],
+        "status": {"allowed": ["active", "paused"]},
+    }
+)
+
+print(report)
+```
+
+```text
+Validation failed: 4 of 5 checks failed
+  ✗ Unique(id)             duplicate_value  1 row   [1]  | 1 duplicate value in 'id' (e.g. 1)
+  ✗ NotNull(age)           missing_value    1 row   [3]  | 1 missing value in 'age'
+  ✗ NumericRange(age)      out_of_range     1 row   [0]
+    1 value in 'age' below minimum 18 (e.g. 17.0)
+  ✗ AllowedValues(status)  not_allowed      1 row   [2]
+    1 value in 'status' not in allowed values (e.g. 'unknown')
+✓ 1 other check passed
+```
+
+`report.summary(show_passed=True)` prints the full listing, including passing checks, when you need every check.
+
+Example selection is configurable too. This example keeps duplicates and limits each violation to two examples:
+
+```python
+report = df.bynat.validate(
+    {
+        "id": ["required", "unique"],
+        "age": ["not_null", {"range": (18, 99)}],
+    },
+    unique_examples=False,
+    max_examples=2,
+)
+```
+
+Set `unique_examples=True` to select distinct examples with `repr` in first-appearance order, or `False` to keep duplicates. `max_examples` controls how many examples each violation shows (default 3).
+
+Every finding comes with a short explanation. If the line gets too long, the explanation moves to the next line.
+
+`report.failed_rows(df)` gives you back the rows behind the findings. It finds them by position, not index label. Pass a rule or a reason to narrow them down:
+
+```python
+print(report.failed_rows(df, reason="missing_value"))
+```
+
+```text
+   id  age  status
+c   3  NaN  active
+```
+
+Two more helpers:
+
+- `report.to_frame()` gives you a DataFrame with one row per violation. Its columns are `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`.
+- `report.raise_if_failed()` stops your code when any check fails. It raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass). The message is the report, and the report is also on its `.report` attribute. Want it in one line? `report = validate(df, rules).raise_if_failed()`.
+
+To catch the failure and inspect the report:
+
+```python
+from bynat.validation import ValidationError
+
+try:
+    df.bynat.validate(rules).raise_if_failed()
+except ValidationError as e:
+    print(e.report)
+```
+
+Curious what a schema turns into? A schema is only shorthand for the equivalent list of rule objects, so it produces the same report.
+
+### Reading the report
+
+`report.passed` is `True` only when every check passes. `report.checks` has one `CheckResult` per rule, in the order you gave them. Each check has `rule_index`, `rule_type`, `columns`, `passed`, and `violations`. A violation has a `reason`, the `columns` it is about, the `row_positions` (counting from 0), and a short `detail`. A check can have several violations, and the row positions inside one violation go from smallest to largest.
+
+Row positions count rows from the top. They are not index labels: in the example, the repeated `"a"` label still reports row `1`.
+
+Quick recap: `print(report)` is the short summary, `report.to_frame()` is the table, and `report.failed_rows(df)` takes you back to the rows. `report.raise_if_failed()` turns a failure into a `ValidationError` (importable from `bynat.validation`) that carries the report.
+
+### The full rule classes
+
+Need a composite key, custom bounds, or anything the shorthand doesn't cover? Use the rule classes directly. You can call validation three ways, and all three run the same code (they accept a schema too):
+
+- `bynat.validation.validate(df, rules)`: the plain function.
+- `BaseData(df).validate(rules)`: the class-based API.
+- `df.bynat.validate(rules)`: the pandas accessor, after `import bynat`.
+
+All three take the same rules, return the same `ValidationReport`, and leave `df` unchanged. The example below uses the plain function; the other two give identical reports.
+
+```python
+import bynat
+import pandas as pd
+from bynat.cleaning import BaseData
+from bynat.validation import (
+    AllowedValues,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+    validate,
+)
+
+df = pd.DataFrame(
+    {
+        "id": [1, 1, 2, 3],
+        "age": [17.0, 34.0, 41.0, None],
+        "status": ["active", "paused", "unknown", "active"],
+    },
+    index=["a", "a", "b", "c"],
+)
+rules = [
+    RequiredColumns("id"),
+    NotNull("age"),
+    Unique("id"),
+    NumericRange("age", minimum=18, maximum=99),
+    AllowedValues("status", ["active", "paused"]),
+]
+
+module_report = validate(df, rules)
+class_report = BaseData(df).validate(rules)
+accessor_report = df.bynat.validate(rules)
+
+assert module_report == class_report == accessor_report
+print(module_report.passed)  # False
+print(module_report)
+print(module_report.to_frame())
+```
+
+`print(module_report)` shows the same kind of summary as above, and `to_frame()` gives one row per violation. For the full detail of each violation, `report.checks` still has every `CheckResult` and its `Violation` objects.
+
+### Rule families
+
+| Rule | What it checks | Typical call |
+| --- | --- | --- |
+| `RequiredColumns` | That the named columns exist. It does not look at their values. | `RequiredColumns("id")` or `RequiredColumns(["id", "name"])` |
+| `NotNull` | That the named columns have no missing values. | `NotNull("email")` or `NotNull(["user_id", "email"])` |
+| `Unique` | That one column, or a combination of columns, has no repeats. The first row counts as the original; later copies are reported. | `Unique("id")` or `Unique(["customer_id", "day"])` |
+| `NumericRange` | That one numeric column stays within your limits. Each limit can be inclusive or exclusive. | `NumericRange("age", minimum=18, maximum=99)` |
+| `AllowedValues` | That every non-missing value in one column is in your list of allowed values. | `AllowedValues("status", ["active", "paused"])` |
+| `Matches` | That every non-missing value in one column matches a regular expression. By default the whole value must match (`full=True`); set `full=False` to search inside it, and `case=False` to ignore case. Values that aren't text are reported as incompatible, not converted. | `Matches("code", r"^\d{5}$")` or `Matches("code", "abc", full=False, case=False)` |
+| `DType` | That a column is one of these kinds: `numeric`, `integer`, `float`, `bool`, `string`, `datetime`, or `category`. Booleans don't count as numeric or integer. `string` accepts pandas string columns, and object columns where every value is text. | `DType("age", "integer")` or `DType("flag", "bool")` |
+| `Custom` | That rows pass a function you write. The function gets a Series for one column, or a DataFrame for several, with your original index, and returns True for valid rows. By default, rows missing any listed column are skipped. | `Custom("age", lambda s: s >= 18)` or `Custom(["x", "y"], lambda d: d["x"] > d["y"])` |
+
+The schema shorthand covers the single-column forms of these rules. A composite `Unique` key can't be written in a schema, so use `Unique(["customer_id", "day"])` directly for that.
+
+### Schema keys
+
+A column's value in the schema can be a single key, a mapping of keys to arguments, or a list that mixes them. Here are all the keys:
+
+| Schema key | Arguments | Builds |
+| --- | --- | --- |
+| `required` | nothing or `True` | `RequiredColumns(column)` |
+| `not_null` | nothing or `True` | `NotNull(column)` |
+| `unique` | nothing, `True`, or the keyword arguments of `Unique` | `Unique(column, ...)` |
+| `range` | a `(minimum, maximum)` tuple, or a mapping of `NumericRange` arguments | `NumericRange(column, ...)` |
+| `allowed` | a list, tuple, or set of values, or a mapping with a `values` entry | `AllowedValues(column, values, ...)` |
+| `matches` | a pattern string, or a mapping with `pattern` plus optional `full`, `case`, and `missing_policy` | `Matches(column, pattern, ...)` |
+| `dtype` | a kind string (`numeric`, `integer`, `float`, `bool`, `string`, `datetime`, `category`), or a mapping with `kind` | `DType(column, kind)` |
+| `custom` | a function, or a mapping with `func` plus optional `reason` and `missing_policy` | `Custom(column, func, ...)` |
+
+In a `custom` entry, the columns are always the schema column. Only `custom` needs a function, so a printed schema runs as Python only if that function is already defined. A schema gives the same report as the equivalent list of rule classes.
+
+### Missing values
+
+`Unique`, `NumericRange`, `AllowedValues`, `Matches`, and `Custom` skip missing values by default (`missing_policy="ignore"`). Use `missing_policy="fail"` to get one `missing_value` violation per check, with the row positions (counting from 0) of the missing rows. Those rows are still left out of the duplicate and range checks. `NotNull` always checks for missing values, and `RequiredColumns` only cares whether the column exists. If a column is missing, or its name appears twice, you get `missing_column` or `ambiguous_column` instead of a guess.
+
+### Limits and edge cases
+
+- Bad top-level inputs or rule collections raise `TypeError` or `ValueError`. An empty list of rules raises `ValueError`, and so does an empty schema or a schema column with no rules.
+- `NumericRange` does not convert text or object columns, and boolean and complex columns don't work with it. `AllowedValues` does not convert values either, so `1` and `"1"` are different.
+- `Unique` reports `incompatible_value` for key values that can't be hashed (like lists) and leaves those rows out of the duplicate check.
+- An empty table passes, as long as the columns you named exist and appear once.
+
+### Validation versus profiling and cleaning
+
+Profiling describes your data: completeness, duplicate rows, column types, and per-column statistics. Cleaning changes your data. Validation does neither. It checks your rules and reports what broke. A missing value or an out-of-range number tells you what to look at, and fixing it is up to you.
+
+### Where you can call it
+
+`validate` works the same from everywhere, with a schema or with rule classes:
+
+| Style | Call | Good when |
+| --- | --- | --- |
+| pandas accessor | `df.bynat.validate(rules)` | You already have a plain `DataFrame`. |
+| Class-based API | `BaseData(df).validate(rules)` | You work with `BaseData`, `JsonFile`, or `CsvFile`. |
+| Plain function | `validate(df, rules)` | You prefer importing the function from `bynat.validation`. |
+
+All three leave `df` unchanged and return an equal `ValidationReport`.
 
 ## Analytics
 
@@ -780,7 +1026,7 @@ The four cached enrichment methods and `extract_entities_nlp` all run through on
 
 ## Cleaning method reference
 
-The accessor and the supported classes expose the same cleaning methods, and both accept `inplace` for the same transformations; `inplace` works as described in [Cleaning](#cleaning). `get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the frame, so they do not accept `inplace`.
+The accessor and the supported classes expose the same cleaning methods, and both accept `inplace` for the same transformations; `inplace` works as described in [Cleaning](#cleaning). `get_hierarchical_stats`, `profile`, `validate`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the frame, so they do not accept `inplace`.
 
 > **Always use the method's return value.** Most methods skip missing source or target columns with a logged warning and return an unchanged copy. Invalid arguments that would otherwise give silently wrong results raise instead: an unknown `strategy`, an empty `file_path`, invalid `save_to_sql` connection settings, or an unusable `extract_entities_nlp` configuration.
 
@@ -976,6 +1222,7 @@ Use this table to find where things live if you want to read the source or impor
 | `bynat.cleaning._stats` | Outliers, gaps, and group statistics | `handle_outliers`, `drop_outliers`, `fill_missing`, `fill_missing_from`, `get_hierarchical_stats` |
 | `bynat.cleaning.enrich` | Adding information from outside the table | `_translate`, `_geocode`, `_currency`, `_nlp`, the shared cached-lookup `_engine`, and `providers` |
 | `bynat.profiling` | Data quality profiling | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
+| `bynat.validation` | Rule-based data checks | `validate`, `suggest_rules`, the eight rule types, and `Violation`, `CheckResult`, `ValidationReport` |
 | `bynat.cleaning._columns` | Tidying and reshaping columns | Column renaming, dropping, reordering, moving, `melt_transform_pivot`, `split_list_objects` |
 | `bynat.cleaning._text` | Working with text | `extract_keywords`, `truncate_after_substring`, `categorize_by_reference` |
 | `bynat.cleaning.io` | Reading and writing | `save_to_json`, `save_to_sql`, `read_json`, `read_csv` |
@@ -1063,7 +1310,7 @@ CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.13, plus Ruff, my
 
 ### Type checking
 
-Type checking is gradual. `python -m mypy` reads its scope from `[tool.mypy]` in `pyproject.toml`. That scope covers the cache manager and cache internals, the cleaning core, `_internal` helpers, I/O and enrichment packages, the analytics API, the accessor boundary (`_accessors`), and the profiling API, checked against `pandas-stubs`. The supported classes in `bynat/cleaning/base.py` remain a separate gradual-typing boundary.
+Type checking is gradual. `python -m mypy` reads its scope from `[tool.mypy]` in `pyproject.toml`. That scope covers the cache manager and cache internals, the cleaning core, `_internal` helpers, I/O and enrichment packages, the analytics API, the accessor boundary (`_accessors`), the profiling API, and the validation API, checked against `pandas-stubs`. The supported classes in `bynat/cleaning/base.py` remain a separate gradual-typing boundary.
 
 For typed `df.bynat` signatures, construct or annotate frames with `bynat.pandas_typing.DataFrame`, which is backed by a generated typing-only stub (`bynat/_accessors/dataframe.pyi`):
 

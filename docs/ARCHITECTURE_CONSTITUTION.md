@@ -45,10 +45,10 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 
 | ID | Rule |
 |---|---|
-| ARCH-006 | Root `bynat.__all__` is exactly, in order, `['cleaning', 'caching', 'analytics', 'profiling', 'read_csv', 'read_json']`. Importing `bynat` registers `df.bynat` through a private `_accessors` import. The root must not expose `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, `DatasetProfile`, `ColumnProfile`, `profile`, cache internals, or provider classes. |
-| ARCH-007 | Package `__all__` values are exact and non-underscore: `cleaning` → `BaseData, CsvFile, JsonFile`; `caching` → `CacheManager, CACHE_DIR_ENV_VAR, DEFAULT_CACHE_DIR, shared_cache_manager`; `analytics` → `Analyzer`; `profiling` → `profile, ProfileReport, DatasetProfile, ColumnProfile`; `cleaning.enrich` → the six provider symbols; `_internal` → `dedupe_key`; `_accessors` → `BynatAccessor`. |
+| ARCH-006 | Root `bynat.__all__` is exactly, in order, `['cleaning', 'caching', 'analytics', 'profiling', 'validation', 'read_csv', 'read_json']`. The installed distribution must expose the identical ordered sequence; `tools/verify_installed_wheel.py` verifies it in a clean virtualenv, including explicit `bynat.validation` and `validate` imports and the `bynat/validation/__init__.py` and `bynat/validation/validate.py` files, so the root contract cannot drift from the built artifact. Importing `bynat` registers `df.bynat` through a private `_accessors` import. The root must not expose `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, `DatasetProfile`, `ColumnProfile`, `profile`, `validate`, any validation rule or result symbol, cache internals, or provider classes. |
+| ARCH-007 | Package `__all__` values are exact and non-underscore: `cleaning` → `BaseData, CsvFile, JsonFile`; `caching` → `CacheManager, CACHE_DIR_ENV_VAR, DEFAULT_CACHE_DIR, shared_cache_manager`; `analytics` → `Analyzer`; `profiling` → `profile, ProfileReport, DatasetProfile, ColumnProfile`; `validation` → `validate, suggest_rules, Schema, SuggestionSchema, RequiredColumns, NotNull, Unique, NumericRange, AllowedValues, Matches, DType, Custom, Violation, CheckResult, ValidationReport`; `cleaning.enrich` → the six provider symbols; `_internal` → `dedupe_key`; `_accessors` → `BynatAccessor`. |
 | ARCH-008 | Every `bynat/**/*.py` module declares `__all__` as a list or tuple of non-underscore names. (`bynat/_accessors/_binding.py` uses the annotated form `__all__: list[str] = []`.) |
-| ARCH-009 | Before moving or replacing any module path, classify it in exactly one of four categories: (1) public symbols declared in a package `__all__`; (2) public package import paths (`bynat`, `bynat.cleaning`, `bynat.caching`, `bynat.analytics`, `bynat.profiling`); (3) internal implementation module paths imported by repository code or tests; (4) documented import paths not in `__all__` (for example `bynat.cleaning.io`). Record the classification and the preservation requirement in the phase acceptance criteria. |
+| ARCH-009 | Before moving or replacing any module path, classify it in exactly one of four categories: (1) public symbols declared in a package `__all__`; (2) public package import paths (`bynat`, `bynat.cleaning`, `bynat.caching`, `bynat.analytics`, `bynat.profiling`, `bynat.validation`); (3) internal implementation module paths imported by repository code or tests; (4) documented import paths not in `__all__` (for example `bynat.cleaning.io`). Record the classification and the preservation requirement in the phase acceptance criteria. |
 | ARCH-010 | An unchanged `__all__` does **not** by itself prove compatibility. `__all__` governs star-imports and the package namespace only. Direct module imports, package-attribute access, function `__module__`, `__wrapped__` identity, function identity must also be preserved. |
 | ARCH-011 | A module-to-package conversion keeps the module's name (`columns.py` → `columns/`, `text.py` → `text/`, `stats.py` → `stats/`, `io.py` → `io/`, `providers.py` → `providers/`) and re-exports every symbol accessed by repository code and tests. A module and a same-named package must never coexist in one parent package. |
 | ARCH-012 | For the `io` conversion, the `__module__` contract is `read_csv.__module__ == "bynat.cleaning.io"` and `read_json.__module__ == "bynat.cleaning.io"`. **Option A** (define the public functions in `io/__init__.py`) is the approved approach. **Option B** (define in a submodule and assign `__module__`) is viable only with a change to the current docstring mechanism and explicit approval. **Option C** (accept `bynat.cleaning.io.readers`) is rejected because it weakens a pinned public contract. |
@@ -71,8 +71,8 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 
 | ID | Rule |
 |---|---|
-| ARCH-022 | Package dependency direction is: root → public packages, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; caching → no functional package; library `_internal` → no functional package. The only analytics exception is the single named edge `analytics._insights` → `bynat._internal.suggestions` for `suggest_closest`; no other analytics-to-`bynat` import is permitted. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
-| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package except the single named `analytics._insights` → `bynat._internal.suggestions` edge for `suggest_closest`; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
+| ARCH-022 | Package dependency direction is: root → cleaning, caching, analytics, profiling, validation, canonical loaders, and `_accessors` registration; `_accessors` → supported cleaning feature APIs, the validation core implementation `bynat.validation._core.run_validation`, `Analyzer`, `CacheManager`, and profiling; cleaning → caching, profiling adapters, the public validation entry point `validate` plus its public result and rule types, and library/domain `_internal` helpers; profiling → library `_internal`; analytics → no other `bynat` package; validation → no other public `bynat` package, with the single private exception `bynat.validation._suggestions` → `bynat._internal.column_stats` and `bynat._internal.scalars` for `suggest_rules` statistics; caching → no functional package; library `_internal` → no functional package. The only analytics exception is the single named edge `analytics._insights` → `bynat._internal.suggestions` for `suggest_closest`; no other analytics-to-`bynat` import is permitted. Within each package, public API modules delegate to private core modules and `_internal/` helpers; exact private cross-package imports are enumerated in §2.5. |
+| ARCH-023 | Prohibited internal edges: `caching` → `cleaning`/`analytics`/`profiling`/`_accessors`; `analytics` → any other `bynat` package except the single named `analytics._insights` → `bynat._internal.suggestions` edge for `suggest_closest`; `profiling` → `cleaning`/`analytics`/`caching`/`_accessors`; `validation` → any other `bynat` package except the single named private `bynat.validation._suggestions` → `bynat._internal.column_stats`/`bynat._internal.scalars` edge for `suggest_rules`; `cleaning` → `analytics`/`_accessors`; any functional package → `_accessors`; any `_internal` package → a functional package. The explicit accessor delegations and private-helper dependencies recorded in §2.5 are permitted. |
 | ARCH-024 | Cross-package private imports are limited to the exact, enumerated edges in the current dependency inventory (§2.5). Public API modules may import private implementation modules only to delegate their supported contract; accessor-to-cleaning and functional-to-cache/private-helper edges must remain explicit and symbol-limited. No undocumented private edge is permitted. |
 
 | # | Importing module | Imported module | Symbol(s) | Ownership rationale |
@@ -81,7 +81,7 @@ repeal, or renumber explicitly under [§6](#6-governance-and-amendment-procedure
 | 2 | `cleaning.enrich._translate` | `caching._internal` | `cache_has_value`, `cache_lookup_value` | Same. |
 | 3 | `_accessors.dataframe` | `cleaning._internal` | `is_basedata_type` | BaseData-type detection is cleaning-owned; the accessor is the adaptation seam. |
 | 4 | `cleaning.io` | `_internal` | `dedupe_key` | `_internal` is the prescribed private value-helper collection (ARCH-094). |
-| 5 | `profiling._internal.computations` | `_internal` | `dedupe_key` | Same. |
+| 5 | `bynat._internal.column_stats` | `_internal` | `dedupe_key`, `clean_scalar` | Same. |
 | 6–13 | `_accessors.dataframe` | `cleaning._columns`, `cleaning._stats`, `cleaning._text`, `cleaning.io`, `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` | canonical feature functions | The accessor directly delegates public feature contracts; these are deliberate private implementation imports in the implemented boundary. |
 
 | ID | Rule |
@@ -103,7 +103,7 @@ and `_internal/` responsibilities; they do not authorize further separation or r
 | ARCH-030 | Public facades delegate to the core implementations and helpers assigned by the implemented architecture; this rule does not imply moving every public function body out of its established module. `BynatAccessor` adapts shared functions through the binding factories. The dual `BaseData._finish_with_stats` / `bynat._accessors._binding._frame_method(stats=True)` contract, including the accessor methods generated from it, is retained as a parity-pinned duplication, not silently unified. |
 | ARCH-031 | Accessor eligibility is contract-based. A function belongs on `df.bynat` only when all seven criteria hold: DataFrame receiver fit; stable fluent workflow; clear receiver contract; facade independence; optional integration value; justified public API cost; no hidden external boundary. Automatic mirroring is rejected. |
 | ARCH-032 | Classes and protocols are introduced only with a concrete consumer and a lifecycle or structural contract. Composition is preferred over inheritance. The only protocols are `Translator`, `Geocoder`, and `RateSource`. |
-| ARCH-033 | The normative internal interface inventory is: `CacheManager`; `Analyzer`; `BaseData`/`JsonFile`/`CsvFile`; `BynatAccessor`; `Translator`/`Geocoder`/`RateSource`; `DatasetProfile`/`ColumnProfile`/`ProfileReport`; `SQLiteStorage`. |
+| ARCH-033 | The normative internal interface inventory is: `CacheManager`; `Analyzer`; `BaseData`/`JsonFile`/`CsvFile`; `BynatAccessor`; `Translator`/`Geocoder`/`RateSource`; `DatasetProfile`/`ColumnProfile`/`ProfileReport`; `ValidationReport`; `SQLiteStorage`. |
 | ARCH-100 | **Patterns are defaults, not templates.** The adopted patterns in ARCH-028–ARCH-032 are the preferred starting points where their stated responsibilities and contracts fit. Apply a pattern because it solves the concrete problem, not to make unrelated components look uniform. A deviation is valid when repository evidence shows a material difference in responsibility, invariant, ownership, consumer needs, lifecycle, or change reasons; record the reason when the deviation affects an architectural boundary. Do not invent layers, facades, classes, or abstractions solely for consistency, and do not create unexplained variation between components whose relevant constraints are materially the same. |
 | ARCH-102 | **Public API, private core, and helper responsibilities follow the implemented architecture.** Public API modules expose supported contracts and exports; private core modules own the substantive implementation assigned to them by commit `946eb16`; package-local `_internal/` modules own the cohesive helper responsibilities assigned to them. Do not assume every public function is a thin facade or that every helper must be moved into `_internal/`; the current path, ownership, and delegation choices in §2.10 are authoritative. Preserve all supported paths, signatures, behavior, and pinned contracts. Do not add compatibility facades or relocate code based on a generalized template. |
 | ARCH-103 | **Canonical responsibility ownership.** Public API ownership, core implementation ownership, helper ownership, and shared internal implementation ownership are distinct. Each responsibility has one canonical owner; a public API module is not an alternative domain-logic owner, and an internal implementation module is not thereby a public interface. Shared implementation has one canonical owner only when consumers share the same semantics and contract; coincidental similarity does not justify merging distinct responsibilities or contracts. |
@@ -120,6 +120,7 @@ and `_internal/` responsibilities; they do not authorize further separation or r
 | ARCH-105 | Fixed-choice string parameters use a named `Literal` alias defined once in their owning private core module and listed in that module's `__all__`: `JsonOrient`/`IfExists` (`cleaning/_writers.py`), `FillStrategy` (`cleaning/_stats.py`), `ColumnPosition` (`cleaning/_columns.py`), `AnalyticsOrient` (`analytics/_insights.py`). They are not added to any package `__all__`. Open-ended pandas-defined strings such as `agg_func` stay `str` with common values documented, because the runtime accepts any pandas `.agg()` name. |
 | ARCH-106 | The three report models in `profiling/report.py` (`ProfileReport`, `DatasetProfile`, `ColumnProfile`) provide thin `_repr_html_` methods that delegate to `profiling/_internal/html_repr.py`. Output uses `html.escape` for every user-supplied name and value, inline CSS only, no JavaScript, and truncates the column table at 50 columns with a ``... N more columns`` row. Analytics returns plain dict payloads and has no report model to match. |
 | ARCH-107 | `sqlite3` is a standard-library module and is imported eagerly through the single guard `caching/_internal/sqlite_guard.py`; `caching/_storage.py`, `_persistence.py`, and `_migration.py` must not import it directly. A build without `sqlite3` fails at `import bynat` time with one actionable `ImportError`; no PyPI dependency is added for it. |
+| ARCH-108 | `bynat.validation` owns declarative rule configuration, evaluation, and structured result types. The rule, result, facade, core, schema, and helper modules import only pandas, NumPy, and the standard library. The single exception is `bynat.validation._suggestions`, which imports the library-level helpers `bynat._internal.column_stats` and `bynat._internal.scalars` to reuse existing null/uniqueness/dtype/min/max statistics; it imports no other `bynat` package and does not import any public API. The root exposes the package object only and does not re-export its symbols. |
 
 ### 1.7 CacheManager boundaries and lifecycle
 
@@ -139,7 +140,7 @@ and `_internal/` responsibilities; they do not authorize further separation or r
 | ARCH-044 | The canonical name of every private helper is the name declared in its owning module's `__all__`. No module-level compatibility alias is retained; internal consumers import the canonical name. |
 | ARCH-045 | **Implemented.** Redundant private wrappers and aliases were removed; canonical helpers now live in their established `_internal/` packages or responsibility-owned private modules. Consumers import the canonical names. |
 | ARCH-046 | **Implemented.** Redundant private cache wrappers and aliases are removed. Cache loading and saving are implemented in `caching/_persistence.py`; migration is implemented by the module-level `migrate_legacy_json_cache` in `caching/_migration.py`, and SQLite operations by `SQLiteStorage` in `caching/_storage.py`. These private implementation functions are not `CacheManager` methods. |
-| ARCH-047 | Consumer-side local naming (`cleaning/io.py` importing `dedupe_key as _dedupe_key`) is a naming convention, not a module-level alias, and remains unchanged. Profiling imports the canonical helper from `profiling/_internal/computations.py`. |
+| ARCH-047 | Consumer-side local naming (`cleaning/io.py` importing `dedupe_key as _dedupe_key`) is a naming convention, not a module-level alias, and remains unchanged. Profiling imports the canonical helper from `bynat._internal.column_stats`. |
 | ARCH-048 | **Implemented.** Cache migration and quarantine have canonical module-level owners; `CacheManager` does not retain private wrapper methods for them. |
 | ARCH-049 | Every module that emits logs uses `logging.getLogger(__name__)`, so logger names match the actual module path. Modules that do not log do not define unused loggers. Legacy class-named logger strings are not retained. |
 
@@ -196,7 +197,7 @@ These are **Conditional** rules. Each phase is opened only when its trigger fire
 |---|---|
 | ARCH-075 | Architecture enforcement must cover: exact public exports; the public API/private core/helper ownership boundaries established by commit `946eb16` (ARCH-102–ARCH-104); helper placement, cohesion, and `_internal` naming where those rules apply (ARCH-092–ARCH-097); permitted and prohibited dependency directions; the enumerated private-import exceptions; `_internal` independence; accessor delegation-only ownership; profiling and analytics independence; absence of cycles; module export declarations; public signature/docstring/stub alignment including generated-stub freshness; the prohibition on row-wise data-path iteration; and the discoverability/analyzability expectations in ARCH-101. Enforcement must not impose additional facade or relocation rules beyond the implemented architecture. |
 | ARCH-101 | **Human discoverability and machine analyzability.** A reviewer should be able to infer a module's responsibility and owner from its name, location, and nearby package boundaries without tracing unrelated code or relying on undocumented tribal knowledge. Related components and their permitted dependencies should be findable through clear ownership and explicit exports/imports; avoid intermediate modules or layers that add indirection without a concrete boundary benefit. A machine-assisted analysis should be able to identify package/module ownership, dependency edges, public/private boundaries, and documented exceptions from repository artifacts and explicit rules rather than guessing from naming similarity or directory shape alone. Do not force identical file layouts to achieve this: use the narrowest clear organization that fits each responsibility. Automate objective checks where practical; assess semantic clarity, cohesion, and whether indirection adds value through human review. |
-| ARCH-076 | The enforcement mechanism MAY be a repository-native static or structural check, a dedicated dependency-analysis tool, or another reviewable mechanism selected for the repository. The mechanism MUST represent all five private-import exceptions precisely and MUST NOT require a runtime dependency merely to describe the architecture. |
+| ARCH-076 | The enforcement mechanism MAY be a repository-native static or structural check, a dedicated dependency-analysis tool, or another reviewable mechanism selected for the repository. The mechanism MUST represent all documented private-import exceptions precisely and MUST NOT require a runtime dependency merely to describe the architecture. |
 | ARCH-077 | A new **module** has one responsibility, the correct owner under the implemented architecture, no unapproved cross-package private import, an explicit export boundary, and placement consistent with the committed package boundaries. Do not add a facade or relocate an existing responsibility merely to enforce a generalized interface/implementation template. A new **subpackage** requires an explicit architectural decision, curates `__init__`, adds no cycle, inherits the parent's dependency budget, and changes no public API. A new **domain package** requires an explicit architectural decision, its own public contract, ≥2–3 operations, no dependency on functional internals, and an explicit extension to the dependency matrix. |
 | ARCH-078 | Every structural change review states the trigger it satisfies and its rollback. |
 
@@ -348,16 +349,29 @@ bynat/
 │       ├── _nlp.py
 │       ├── providers.py
 │       └── _translate.py
-└── profiling/
+├── profiling/
+│   ├── __init__.py
+│   ├── _builders.py
+│   ├── _internal/
+│   │   ├── __init__.py
+│   │   ├── computations.py
+│   │   ├── html_repr.py
+│   │   └── processing.py
+│   ├── profile.py
+│   └── report.py
+└── validation/
     ├── __init__.py
-    ├── _builders.py
+    ├── _core.py
+    ├── _types.py
     ├── _internal/
     │   ├── __init__.py
-    │   ├── computations.py
-    │   ├── html_repr.py
-    │   └── processing.py
-    ├── profile.py
-    └── report.py
+    │   ├── arguments.py
+    │   ├── allowed.py
+    │   └── positions.py
+    ├── _schema.py
+    ├── results.py
+    ├── rules.py
+    └── validate.py
 ```
 
 The current tree is the explicit public-API/private-core/`_internal` organization implemented by commit `946eb16` (`refactor: split packages into public API, private core, and _internal helpers`). Public API modules define supported interfaces and delegate substantive work to private core modules; private core modules own domain implementation; `_internal/` packages contain cohesive private helpers. The public package exports remain narrow; underscore-prefixed modules are private implementation paths. The accessor is implemented in `bynat/_accessors/dataframe.py`; its typing-only stub is generated in `bynat/_accessors/dataframe.pyi` by `tools/gen_accessor_stub.py`, and `bynat/pandas_typing.py` is a `TYPE_CHECKING` bridge whose runtime alias is `pd.DataFrame`.
@@ -366,25 +380,26 @@ The current tree is the explicit public-API/private-core/`_internal` organizatio
 
 | Surface | `__all__` |
 |---|---|
-| `bynat` | `cleaning`, `caching`, `analytics`, `profiling`, `read_csv`, `read_json` |
+| `bynat` | `cleaning`, `caching`, `analytics`, `profiling`, `validation`, `read_csv`, `read_json` |
 | `bynat.cleaning` | `BaseData`, `CsvFile`, `JsonFile` |
 | `bynat.caching` | `CacheManager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR`, `shared_cache_manager` |
 | `bynat.analytics` | `Analyzer` |
 | `bynat.profiling` | `profile`, `ProfileReport`, `DatasetProfile`, `ColumnProfile` |
+| `bynat.validation` | `validate`, `suggest_rules`, `Schema`, `SuggestionSchema`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Matches`, `DType`, `Custom`, `Violation`, `CheckResult`, `ValidationReport` |
 | `bynat.cleaning.enrich` | `Translator`, `Geocoder`, `RateSource`, `GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource` |
 | `bynat._internal` | `dedupe_key` |
 | `bynat._accessors` | `BynatAccessor` |
 | `bynat.pandas_typing` | `DataFrame` |
 
-Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, and `profile` are **not** root attributes. All 62 `.py` modules declare `__all__`.
+Importing `bynat` registers `df.bynat`. `BaseData`, `CsvFile`, `JsonFile`, `BynatAccessor`, `ProfileReport`, `profile`, `validate`, and validation rule/result symbols are **not** root attributes. All `bynat` package `.py` modules declare `__all__`.
 
 ### 2.4 Current dependency matrix
 
-The module-level dependencies follow the package direction in ARCH-022. The root binds the four public packages, canonical loaders, and accessor registration. Public API modules delegate to private core modules. Cleaning core uses cleaning `_internal/`, enrichment core uses its `_internal/` helpers and cache internals, profiling uses profiling `_internal/` plus the canonical library value helper, and caching delegates persistence orchestration to `_persistence.py`, migration to `_migration.py`, and SQLite operations to `_storage.py`. Analytics owns its implementation in `_insights.py` and `analytics/_internal/` and imports no other `bynat` package. The runtime import graph is acyclic; `tests/contracts/architecture/test_dependency_edges.py` enforces the current boundaries.
+The module-level dependencies follow the package direction in ARCH-022. The root binds the five public packages, including validation, canonical loaders, and accessor registration. Public API modules delegate to private core modules. Cleaning core uses cleaning `_internal/`, enrichment core uses its `_internal/` helpers and cache internals, profiling uses profiling `_internal/` plus the canonical library value helper, and caching delegates persistence orchestration to `_persistence.py`, migration to `_migration.py`, and SQLite operations to `_storage.py`. Analytics owns its implementation in `_insights.py` and `analytics/_internal/` and imports no other `bynat` package; `validation` owns declarative rule configuration, schema compilation, evaluation, and result types, with its rule, result, facade, core, schema, and helper modules importing no other `bynat` package and its `_suggestions` module reusing the library-level `bynat._internal.column_stats`/`scalars` helpers. The runtime import graph is acyclic; `tests/contracts/architecture/test_dependency_edges.py` enforces the current boundaries. The validation edges are `_accessors` → `bynat.validation._core.run_validation` (the private core the accessor binds), `_accessors` → `bynat.validation._suggestions` (the private suggestions core for `df.bynat.suggest_rules`), `cleaning` → `bynat.validation` / `bynat.validation.validate` (including the public `suggest_rules` binding for `BaseData.suggest_rules`), and the public facade `bynat.validation.validate` remains for direct use, and validation itself still imports no other `bynat` package; its `_suggestions` core uses the library-level `bynat._internal.column_stats`/`scalars` helpers.
 
 ### 2.5 Current private-import exceptions
 
-Observed in the current checkout and enforced as the exact private-import inventory by the architecture dependency contract. Package-internal relative imports are not cross-package exceptions; root accessor registration is separately required by ARCH-006.
+Observed in the current checkout and enforced as the exact private-import inventory by the architecture dependency contract. Package-internal relative imports are not cross-package exceptions; root accessor registration is separately required by ARCH-006. The new `validation` package introduces one cross-package private import: `bynat.validation._suggestions` → `bynat._internal.column_stats` and `bynat._internal.scalars`, recorded below for `suggest_rules` statistics. Its rule, result, facade, core, evaluator, and other helper modules introduce none. The accessor's validation edges to `bynat.validation._core.run_validation` and `bynat.validation._suggestions` are private-import exceptions recorded in §2.4 and the exact allowlist; cleaning's public validation edges are public API imports, so this table is otherwise unchanged.
 
 | # | Importer | Import statement |
 |---|---|---|
@@ -392,7 +407,7 @@ Observed in the current checkout and enforced as the exact private-import invent
 | 2 | `bynat/cleaning/enrich/_translate.py` | `from bynat.caching._internal import cache_has_value, cache_lookup_value` |
 | 3 | `bynat/_accessors/dataframe.py` | `from bynat.cleaning._internal import is_basedata_type` |
 | 4 | `bynat/cleaning/io.py` | `from bynat._internal import dedupe_key as _dedupe_key` |
-| 5 | `bynat/profiling/_internal/computations.py` | `from bynat._internal import dedupe_key` |
+| 5 | `bynat/_internal/column_stats.py` | `from .keys import dedupe_key`; `from .scalars import clean_scalar` |
 | 6 | `bynat/_accessors/dataframe.py` | Imports canonical cleaning feature modules `_columns`, `_stats`, `_text`, `io`, and `cleaning.enrich._currency`, `_geocode`, `_nlp`, `_translate` for direct delegation, plus `AnalyticsOrient` from `analytics/_insights.py`. |
 | 7 | `bynat/cleaning/_columns.py` | `from bynat._internal.suggestions import suggest_closest` |
 | 8 | `bynat/cleaning/_stats.py` | `from bynat._internal.suggestions import suggest_closest` |
@@ -400,13 +415,15 @@ Observed in the current checkout and enforced as the exact private-import invent
 | 10 | `bynat/analytics/_insights.py` | `from bynat._internal.suggestions import suggest_closest` — the only permitted analytics-to-`bynat` edge, by module and symbol. |
 | 11 | `bynat/_accessors/_export_glue.py` | `from bynat.cleaning._writers import IfExists, JsonOrient, write_json, write_sql` |
 | 12 | `bynat/_accessors/_profile_dispatch.py` | `from bynat._internal import is_named_type_from_module` and `from bynat.profiling._builders import ProfileReport, build_report` |
+| 13 | `bynat/validation/_suggestions.py` | `from bynat._internal.column_stats import compute_distinct_count, compute_numeric_stats` |
+| 14 | `bynat/validation/_suggestions.py` | `from bynat._internal.scalars import clean_scalar` |
 
 The canonical exports are `cache_value_key`, `cache_has_value`, `cache_lookup_value` in `_internal/keys.py`, and `is_basedata_type` in `cleaning/_internal/outputs.py`. Importers 1–2 import the canonical names. `suggest_closest` is the only helper in `_internal/suggestions.py` and is never re-exported by `bynat._internal.__all__`.
 
 The root package's own registration import, `bynat/__init__.py → bynat._accessors`, is separately required by ARCH-006 ("Importing `bynat` registers `df.bynat` through a private
 `_accessors` import") and is a root-to-registration-package import, not a functional-package cross-package
 private-module import. The dependency-graph test observes it separately as a mandatory root edge; the count of
-ARCH-024 private-import exceptions is now nine: the original five plus the four named `suggest_closest` consumers.
+ARCH-024 private-import exceptions is now eleven: the original five, the four named `suggest_closest` consumers, and the two library-internal column/scalar imports in `bynat.validation._suggestions`.
 
 ### 2.6 Compatibility surfaces
 
@@ -438,7 +455,7 @@ ARCH-024 private-import exceptions is now nine: the original five plus the four 
 ### 2.8 Current architecture-governance state
 
 The repository has existing boundary-verification evidence for the root API, package exports, accessor ownership,
-profiling independence, and the canonical `_internal` helper. The dependency-graph enforcement required by ARCH-075 is
+profiling independence, validation independence, and the canonical `_internal` helper. The dependency-graph enforcement required by ARCH-075 is
 provided by the AST contract test `tests/contracts/architecture/test_dependency_edges.py` in the current
 checkout: it models runtime package/module edges, rejects prohibited and unlisted edges, enforces the five
 private-import exceptions with their exact symbol allowlists, detects runtime cycles with TYPE_CHECKING-only imports
@@ -446,7 +463,7 @@ ignored, and rejects row-wise iteration (ARCH-027) in production transformation 
 separate from human review: the AST dependency contract plus the root public-API/export contract
 (`tests/contracts/api/test_root_api.py`), accessor ownership/boundary tests
 (`tests/contracts/architecture/test_accessor_boundary.py`, `tests/contracts/architecture/test_accessor_delegation.py`), profiling independence
-(`tests/contracts/api/test_profiling_api.py`, `tests/contracts/architecture/test_profiling_package_boundary.py`), and the canonical `_internal` helper contract
+(`tests/contracts/api/test_profiling_api.py`, `tests/contracts/architecture/test_profiling_package_boundary.py`), validation independence (`tests/contracts/architecture/test_import_boundaries.py`, `tests/contracts/architecture/test_accessor_boundary.py`, and `tests/contracts/architecture/test_dependency_edges.py`), and the canonical `_internal` helper contract
 (`test_internal_shared_helpers.py`) mechanically verify names, import edges, symbols, and signatures. Semantic
 helper placement, public-API/core-implementation and helper/core separation, canonical ownership, discoverability,
 cohesion, and whether indirection adds value are **not** inferred from module or package names alone; they remain
@@ -539,7 +556,7 @@ public API.
 
 | Path | Responsibility | Main contents | Internal dependencies | Status |
 |---|---|---|---|---|
-| `bynat/__init__.py` | Root API and accessor registration | 6-name `__all__`; package bindings; `read_csv`/`read_json`; private `_accessors` import | all packages, `_accessors`, `cleaning.io` | Public |
+| `bynat/__init__.py` | Root API and accessor registration | 7-name `__all__`; package bindings; `read_csv`/`read_json`; private `_accessors` import | all packages including validation, `_accessors`, `cleaning.io` | Public |
 | `bynat/py.typed` | PEP 561 typing marker | marker file | none | Public |
 | `bynat/_accessors/__init__.py` | Export the accessor class | `BynatAccessor` | `_accessors.dataframe` | Package-internal |
 | `bynat/_accessors/_binding.py` | Wrapper factories and the analytics inplace guard | `_method_signature`, `_with_inplace`, `_frame_method`, `_cached_frame_method`, `_reject_inplace`, `_analytics_frame_method` | none | Private |
@@ -557,7 +574,7 @@ public API.
 | `bynat/caching/_storage.py` | SQLite persistence | `SQLiteStorage`, `connect_sqlite`, constants | none | Private |
 | `bynat/caching/manager.py` | Public cache API and manager | `CacheManager`, registry, constants | `_persistence`, `_migration`, `_storage`, caching `_internal` | Public API |
 | `bynat/cleaning/__init__.py` | Export class facade | `BaseData`, `CsvFile`, `JsonFile` | `cleaning.base` | Public |
-| `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, validation, docs | cleaning core | Private helpers |
+| `bynat/cleaning/_internal/` | Cleaning-scoped cohesive helpers | frames, hierarchy, matching, optional imports, outputs, SQL, input validation, docs | cleaning core | Private helpers |
 | `bynat/cleaning/base.py` | Supported `DataFrame` subclass API | `BaseData`, `JsonFile`, `CsvFile` | private cleaning cores, caching, profiling | Public API |
 | `bynat/cleaning/_columns.py` | Column/reshape core | 9 functions | `_internal` | Private core |
 | `bynat/cleaning/io.py` | JSON/CSV loaders and thin public export wrappers | `read_json`, `read_csv`, `save_to_json`, `save_to_sql` | `_writers`, `_internal`, library `_internal` | Public API |
@@ -577,8 +594,22 @@ public API.
 | `bynat/profiling/_builders.py` | Profiling report assembly | report builders | profiling `_internal`, report models | Private core |
 | `bynat/profiling/_internal/` | Profiling computations, processing, and HTML rendering | metric/type helpers, `html_repr` | library `_internal` | Private helpers |
 | `bynat/profiling/__init__.py` | Export profiling API | `profile`, 3 report models | `profiling.profile`, `profiling.report` | Public |
-| `bynat/profiling/profile.py` | Public profiling API | `profile` and validation/output dispatch | `_builders`, `report` | Public API |
+| `bynat/profiling/profile.py` | Public profiling API | `profile` and input/output dispatch | `_builders`, `report` | Public API |
 | `bynat/profiling/report.py` | Report data models and thin HTML methods | `ProfileReport`, `DatasetProfile`, `ColumnProfile` | profiling `_internal.html_repr` | Package-internal |
+| `bynat/validation/__init__.py` | Export validation API | `validate`, `suggest_rules`, `Schema`, `SuggestionSchema`, `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Matches`, `DType`, `Custom`, `Violation`, `CheckResult`, `ValidationReport`, `ValidationError` | `validate`, `_core`, `suggest`, `results`, `rules`, `._types`, `_internal` | Public |
+| `bynat/validation/suggest.py` | Public starter-schema facade | `suggest_rules` (public facade; stable signature/docstring; delegates the heuristic to `_suggestions`; plain Python output; never mutates). It does not re-export internal helpers. | `pandas`, `._suggestions`, `._types` | Public API |
+| `bynat/validation/_suggestions.py` | Private suggestion logic | `build_suggestion` (full column-first heuristic: required/dtype/not_null/unique/range/allowed) and the internal helper `can_build_allowed_values` (used by `build_suggestion`; not part of the public facade) | `bynat._internal.column_stats`, `bynat._internal.scalars`, `._internal`, `._types`, `rules.AllowedValues`, pandas | Private |
+| `bynat/validation/_internal/inference.py` | Private suggestion inference | `infer_dtype_rule`, `supports_allowed_rule`, `collect_distinct_values`, `sort_distinct_values`, `has_unrepresentable_values` | `bynat._internal`, numpy, pandas | Private helpers |
+| `bynat/validation/validate.py` | Public validation facade | `validate` (stable signature; input/rule preflight, ordered evaluation, one check per rule, data failures reported as violations; delegates to `_core`) | `_core`, `results`, `rules`, `._types`, pandas | Public API |
+| `bynat/validation/_core.py` | Private validation dispatcher | `run_validation` (private input/rule preflight, schema mapping dispatch to `_schema.compile_schema`, ordered evaluation through `_evaluate_rule`, and one `CheckResult` per rule; not a public entry point) with `_evaluate_rule` and `_RULE_TYPES` | `._evaluators`, `_schema`, `results`, `rules`, `._types`, pandas | Private |
+| `bynat/validation/_evaluators.py` | Private rule-specific evaluators | The eight evaluators (`missing_column_violations`, `missing_value_violations`, `unique_violations`, `numeric_range_violations`, `allowed_values_violations`, `dtype_violations`, `matches_violations`, `custom_violations`) plus the private helpers `_is_out_of_range`, `_out_of_range_detail`, and `_not_allowed_detail`; one rule and a DataFrame in, violations out | `._internal`, `results`, `rules`, numpy, pandas | Private |
+| `bynat/validation/_internal/details.py` | Private detail-building helpers | `collapse_whitespace`, `sample_cell_values`, `append_examples`, and the `describe_*` detail builders used by the evaluators | numpy, pandas | Private helpers |
+| `bynat/validation/_internal/dtypes.py` | Private dtype-kind predicates | `is_real_numeric_dtype` and `matches_dtype_kind` | numpy, pandas, `pandas.api.extensions.ExtensionDtype` | Private helpers |
+| `bynat/validation/_internal/` | Private cohesive validation helpers | `MissingPolicy`, `ensure_tuple`, `normalize_columns`, `require_real`, `validate_missing_policy`, `is_supported_allowed_value`, `snapshot_allowed_values`, `resolve_column_positions`, `missing_value_positions` | numpy, pandas | Private helpers |
+| `bynat/validation/_types.py` | Private shared validation aliases | `RuleKey`, `RuleArgs`, `RuleSpec`, `Schema`, `SuggestionKey`, `SuggestionColumn`, `SuggestionSchema`, and the moved `AllowedScalar`/`AllowedValue`/`DTypeKind`/`NumericBound` aliases; public `Schema`/`SuggestionSchema` re-exports | `typing`, numpy | Private |
+| `bynat/validation/_schema.py` | Private column-first schema compiler | `compile_schema` (column -> string/key/multi-rule spec including `pattern`, `dtype`, and `custom` keys, deterministic order, contextual key/args errors; private entry point) | `._types`, `rules` | Private |
+| `bynat/validation/results.py` | Structured validation result models | `ViolationReason` (including `pattern_mismatch`, `wrong_dtype`, `custom_error`), `Violation` (with the trusted-code constructor), `CheckResult`, `ValidationReport` (tuple-only stored fields; list-accepting constructors), `ValidationReport.__str__` (summary plus each violation's one-line detail, inline or indented), `to_frame`, `failed_rows`, `raise_if_failed`, and `ValidationError` (a `ValueError` subclass carrying the report and re-exported from `bynat.validation`) | `_internal` | Public API |
+| `bynat/validation/rules.py` | Immutable rule configurations | rule configuration types including `RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`, `Matches`, `DType`, and `Custom`, and re-exports the `AllowedValue`, `DTypeKind`, and `NumericBound` aliases from `_types.py` | `._types`, `_internal`, pandas, re, typing | Public API |
 
 **Current organization (Current facts).** Public API modules expose supported interfaces; underscore-prefixed modules contain private core implementations; cohesive shared helper sets live in package-level `_internal/` directories; library-wide domain-independent value normalization lives in `bynat/_internal/`. Commit `946eb16` establishes this organization. Keep these file locations, names, import boundaries, and responsibility assignments as the standard; do not treat conditional growth examples as authorization to reorganize them.
 
@@ -825,21 +856,41 @@ Acceptance: `enrich.__all__` and the public feature functions unchanged; provide
 consumers; no new cross-package private imports. Rollback: re-inline the provider modules into `providers.py`.
 
 **E5 — A new domain emerges (Stage D).**
-Premise: a coherent capability appears that is not cleaning, caching, analytics, or profiling — for example
-the roadmap's `DQ-02` “declarative DataFrame quality checks”. Trigger evidence: a coherent capability with
-its own public contract and ≥2–3 operations; no dependency on existing package internals; a distinct user
-workflow.
+Premise: a coherent capability appears that is not cleaning, caching, analytics, or profiling. The
+roadmap's `DQ-02` “declarative DataFrame quality checks” meets that bar as the
+independent `bynat.validation` package, owning declarative rule configuration, structured results,
+and ordered evaluation behind a public `validate` facade. Its rule/evaluation core has no dependency
+on existing package internals; the optional `suggest_rules` helper delegates to `bynat.validation._suggestions`, which reuses library-level `bynat._internal.column_stats`/`scalars` helpers.
+It evaluates each rule in the order supplied and reports findings as reason-coded violations without modifying the input; it does
+not clean or correct data. That ownership is distinct from profiling, which produces descriptive
+quality summaries such as completeness, duplicate rows, column types, and statistics, and from
+cleaning, which transforms data. A validation finding identifies what failed; it does not fill,
+drop, rename, or otherwise repair the frame. Trigger evidence: a coherent capability
+with its own public contract and ≥2–3 operations; a distinct user workflow.
 
 ```text
-bynat/validation/               # conditional new domain
-├── __init__.py                 # exports check_frame, ValidationReport, ...
-├── core.py
-└── rules.py
+bynat/validation/               # independent domain (DQ-02)
+├── __init__.py                 # exports validate, suggest_rules, the eight rule types, and three result types
+├── validate.py                 # public facade; delegates to the private core
+├── _core.py                    # private dispatcher: preflight and ordered dispatch via _evaluate_rule
+├── _evaluators.py              # private rule-specific evaluators
+├── _internal/                  # cohesive private helpers
+│   ├── __init__.py
+│   ├── arguments.py
+│   ├── allowed.py
+│   ├── positions.py
+│   ├── details.py              # private detail builders
+│   ├── dtypes.py               # private dtype-kind predicates
+│   └── inference.py            # private dtype/allowed-value inference
+├── _types.py                   # private shared validation aliases
+├── _schema.py                  # private column-first schema compiler
+├── _suggestions.py             # private suggestion heuristic
+├── suggest.py                  # public starter-schema facade
+├── rules.py                    # immutable rule configurations
+└── results.py                  # structured results and report rendering
 ```
 
-Acceptance: the new package has its own `__all__` and boundary checks; it imports no functional package
-internals; the dependency matrix is extended with the new package. Rollback: remove the new package; no other
-package depends on it.
+Acceptance: the package has its own `__all__` and boundary checks; its rule/evaluation modules import no functional package and have zero cross-package dependencies; the `_suggestions` core is the single documented exception for library-level `_internal` helpers; the root exposes the package object only and does not re-export its symbols; the dependency matrix and import-boundary contracts include it.
 
 **E6 — Cross-domain shared logic grows (M4, module addition).**
 Premise: more domain-independent helpers appear with real consumers in ≥2 packages. Trigger evidence: ≥2
@@ -960,7 +1011,7 @@ These rows preserve earlier decisions and unresolved questions. They do not defi
 | AE-Q4 | How should SQL URL construction be owned? | Resolved by commit `946eb16`: `build_engine_url` lives in `cleaning/_internal/sql.py`; `save_to_sql` remains in `cleaning/io.py` and owns the export flow. No further move is implied. | A separate explicit architecture decision |
 | AE-Q5 | Should dependency-boundary enforcement be hardened now? | No | A demonstrated repository enforcement need (Phase 2) |
 | AE-Q6 | When a derived `BaseData` frame's `CacheManager` is cleared or replaced, should the recreated manager inherit the originating custom `cache_dir`? | Missing behavioral contract; no intended contract is stated in repository evidence, so none is invented | A user report or a decision to propagate `_bynat_cache_dir` through pandas metadata |
-| AE-Q7 | Should a `validation` domain be created? | Defer | Roadmap `DQ-02` becomes a concrete requirement |
+| AE-Q7 | Should a `validation` domain be created? | Approved — `bynat.validation` is an independent top-level package under DQ-02 owning immutable rule configurations, result types, and ordered evaluation behind a public `validate` facade; the root exposes the package object only and does not re-export its symbols. | Rule evaluation expansion or a validation contract change |
 | AE-Q8 | Should a second cache backend be added? | Defer | A concrete backend requirement |
 | AE-Q9 | Should `_internal` expand? | Defer | ≥2 domain-independent helpers with real consumers |
 | AE-Q10 | Should the flat layout move to `src/`? | No | A packaging reason (none now) |
@@ -1056,9 +1107,9 @@ require a boundary to be verifiable, but they do not prescribe how that verifica
 
 | # | Conflict | Resolution |
 |---|---|---|
-| 1 | `ARCHITECTURE_RESEARCH.md` Phase 0.2/0.3 describes a four-name root and profiling under `cleaning`; its Phase 3 status update and the current code describe a six-name root and `bynat.profiling`. | The research Phase 0 sections are the historical `b2a5f43` baseline. Phase 1–3 were implemented; the six-name root, `bynat.profiling`, and `bynat/_accessors/` are **Current**. |
+| 1 | `ARCHITECTURE_RESEARCH.md` Phase 0.2/0.3 describes a four-name root and profiling under `cleaning`; its Phase 3 status update and the current code describe a seven-name root and `bynat.profiling`. | The research Phase 0 sections are the historical `b2a5f43` baseline. Phase 1–3 and DQ-02 Phase 2 were implemented; the seven-name root, `bynat.profiling`, and `bynat/_accessors/` are **Current**. |
 | 2 | Research §7 names obsolete pre-refactor cache-key owners and consumers. | The current owner is `_internal.keys`; enrichment consumers are `cleaning.enrich._engine` and `_translate`. The manager does not import cache-key helpers. |
-| 3 | Research §7.1 and the design §3.3 F-7 describe `dedupe_key` ownership. | One canonical implementation exists in `bynat/_internal/keys.py`; `cleaning.io` and `profiling._internal.computations` import it. The removed `cleaning._common` path is historical only. |
+| 3 | Research §7.1 and the design §3.3 F-7 describe `dedupe_key` ownership. | One canonical implementation exists in `bynat/_internal/keys.py`; `cleaning.io` and `bynat._internal.column_stats` import it. The removed `cleaning._common` path is historical only. |
 | 4 | Research baseline measurements (10,171 physical LOC) differ from the design baseline (10,317). | Different commits (`b2a5f43` vs `6bf68bd`) and Phase 1–3 implementation. Not a decision conflict; the design baseline is the later one. |
 | 5 | The task referenced `BYNAT_SCALABLE_ARCHITECTURE_EVOLUTION_STRATEGY.md`. | That file does not exist; the actual document is `architecture/BYNAT_ARCHITECTURE_EVOLUTION_STRATEGY.md`, corrected in place and not renamed. |
 | 6 | The design and strategy decide private-alias normalization and dependency-graph enforcement. | Private-alias normalization is implemented by commit `946eb16`; current dependency checks are separately recorded in §2.8. |
@@ -1067,6 +1118,8 @@ require a boundary to be verifiable, but they do not prescribe how that verifica
 | 9 | ARCH-022 as previously written omitted the accessor's imports of the `cleaning.enrich` feature modules, while `_accessors/dataframe.py` imports `currency`, `geocode`, `nlp`, and `translate`. | Verified correction: the actual delegation imports are now permitted edges in ARCH-022 (`_accessors` → `cleaning.enrich.{currency,geocode,nlp,translate}`) because the accessor must directly delegate those public functions; the dependency matrix in §2.4 records them. Rationale: preserve the accessor's required direct delegation without routing through a facade. Rollback would remove these imports only together with an approved alternate permitted delegation path. No public API change; stable ARCH IDs preserved. |
 | 10 | Earlier rules described moving the `save_to_sql` implementation out of `cleaning/io.py`, which conflicts with the responsibility split implemented by commit `946eb16`. | Resolved: `save_to_sql` remains in `cleaning/io.py`; `build_engine_url` is in `cleaning/_internal/sql.py` (ARCH-036). No further move is authorized by the earlier proposal. |
 | 11 | ARCH-092(a)/ARCH-096 kept a single-consumer helper in its file, while ARCH-104 requires helpers to be separate from the core implementation they support. | Harmonized: ARCH-104 is the distinct architectural requirement that overrides the one-file default; the helper goes to the narrowest common scope under ARCH-092 with `_internal` naming (ARCH-094), cohesion (ARCH-093), and no artificial fragmentation. A single helper uses `_internal.py` rather than `_internal/`; related helpers may share a module. |
+| 12 | ARCH-006/007/022 and the E5/AE-Q7 rows described validation as conditional or deferred. | Resolved by the approved DQ-02 decision: `bynat.validation` is an independent top-level package owning immutable rule configurations, result types, and ordered evaluation behind a public `validate` facade; the root exposes the package object only. Stable IDs preserved; ARCH-108 records the ownership boundary. |
+| 13 | Validation is reachable only through `bynat.validation.validate`, while `BaseData` and `df.bynat` should also expose it. | Resolved by adding `BaseData.validate` and the `df.bynat.validate` binding over the same logic, with the accessor binding the private core `bynat.validation._core.run_validation` rather than the public facade, plus the updated ARCH-022/§2.4 wording and the exact `(bynat._accessors.dataframe, bynat.validation._core) -> {_core}` allowlist. Validation still imports no other `bynat` package, §2.5 remains unchanged, and no new root symbol or `Rule` alias was added. |
 
 ### 8.2 Rule-to-source mapping
 

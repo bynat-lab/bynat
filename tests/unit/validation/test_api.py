@@ -1,0 +1,154 @@
+import importlib
+import inspect
+
+import pandas as pd
+import pytest
+
+import bynat.validation as validation_package
+from bynat.validation import (
+    RequiredColumns,
+    results,
+    rules,
+    validate,
+)
+
+validate_module = importlib.import_module("bynat.validation.validate")
+core_module = importlib.import_module("bynat.validation._core")
+internal_module = importlib.import_module("bynat.validation._internal")
+
+pytestmark = pytest.mark.unit
+
+
+def test_validation_package_exports_exact_public_all():
+    assert rules.__all__ == [
+        "RequiredColumns",
+        "NotNull",
+        "Unique",
+        "NumericRange",
+        "AllowedValues",
+        "AllowedValue",
+        "Matches",
+        "DType",
+        "Custom",
+    ]
+    assert validate_module.__all__ == ["validate"]
+    assert core_module.__all__ == ["run_validation"]
+    assert internal_module.__all__ == [
+        "MissingPolicy",
+        "append_examples",
+        "collapse_whitespace",
+        "collect_distinct_values",
+        "describe_ambiguous_column",
+        "describe_custom_error",
+        "describe_custom_failed",
+        "describe_duplicates",
+        "describe_incompatible",
+        "describe_missing",
+        "describe_missing_column",
+        "describe_wrong_dtype",
+        "ensure_tuple",
+        "has_unrepresentable_values",
+        "infer_dtype_rule",
+        "is_real_numeric_dtype",
+        "is_supported_allowed_value",
+        "matches_dtype_kind",
+        "missing_value_positions",
+        "normalize_columns",
+        "require_real",
+        "resolve_column_positions",
+        "sample_cell_values",
+        "snapshot_allowed_values",
+        "sort_distinct_values",
+        "supports_allowed_rule",
+        "validate_missing_policy",
+    ]
+    helper_names = set(internal_module.__all__)
+    assert not helper_names & set(validation_package.__all__)
+    assert not helper_names & set(rules.__all__)
+    assert not helper_names & set(results.__all__)
+    assert results.__all__ == [
+        "ViolationReason",
+        "Violation",
+        "CheckResult",
+        "ValidationReport",
+    ]
+
+
+def test_rules_module_exports_allowed_value_alias():
+    assert "AllowedValue" in rules.__all__
+
+
+def test_validate_public_signature():
+    signature = inspect.signature(validate)
+    assert list(signature.parameters) == [
+        "df",
+        "rules",
+        "unique_examples",
+        "max_examples",
+    ]
+    assert signature.parameters["df"].annotation is pd.DataFrame
+    assert signature.parameters["rules"].annotation is not inspect.Parameter.empty
+    assert (
+        signature.parameters["unique_examples"].kind is inspect.Parameter.KEYWORD_ONLY
+    )
+    assert signature.parameters["unique_examples"].default is True
+    assert signature.parameters["max_examples"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert signature.parameters["max_examples"].default == 3
+    assert signature.return_annotation is results.ValidationReport
+    assert validate.__module__ == "bynat.validation.validate"
+    assert core_module.run_validation.__module__ == "bynat.validation._core"
+
+
+def test_validate_facade_delegates_to_private_core(monkeypatch):
+    sentinel = object()
+    received = {}
+
+    def fake_run_validation(df, rules, **kwargs):
+        received.update(kwargs)
+        return sentinel
+
+    monkeypatch.setattr(core_module, "run_validation", fake_run_validation)
+    assert validate(object(), [], unique_examples=False, max_examples=2) is sentinel
+    assert received == {"unique_examples": False, "max_examples": 2}
+
+
+@pytest.fixture
+def frame() -> pd.DataFrame:
+    return pd.DataFrame({"id": [1, 2], "value": [1.0, 2.0], "status": ["a", "b"]})
+
+
+def test_validate_rejects_non_dataframe(frame):
+    with pytest.raises(TypeError, match="df must be a pandas.DataFrame"):
+        validate([1, 2], [RequiredColumns("id")])
+
+
+def test_validate_rejects_non_iterable_rules(frame):
+    with pytest.raises(TypeError, match="rules must be an iterable"):
+        validate(frame, 42)
+
+
+def test_validate_rejects_string_rules(frame):
+    with pytest.raises(TypeError, match="not a string"):
+        validate(frame, "RequiredColumns")
+
+
+def test_validate_rejects_single_rule(frame):
+    with pytest.raises(TypeError, match="not a single rule"):
+        validate(frame, RequiredColumns("id"))
+
+
+def test_validate_rejects_empty_rule_collection(frame):
+    with pytest.raises(ValueError, match="at least one rule"):
+        validate(frame, [])
+
+
+def test_validate_rejects_non_rule_element(frame):
+    with pytest.raises(TypeError, match=r"rules\[1\] must be a rule object"):
+        validate(frame, [RequiredColumns("id"), "not-a-rule"])
+
+
+def test_validate_accepts_rule_generators_for_supported_rules(frame):
+    rule = RequiredColumns("id")
+    report = validate(frame, (rule for rule in [rule]))
+    assert report.passed is True
+    assert [check.rule_type for check in report.checks] == ["RequiredColumns"]

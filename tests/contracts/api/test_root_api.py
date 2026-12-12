@@ -1,6 +1,8 @@
 import importlib
 import inspect
 import json
+import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -15,8 +17,21 @@ pytestmark = pytest.mark.unit
 
 PACKAGE_ROOT = Path(bynat.__file__).resolve().parent
 
+REPO_ROOT = Path(
+    os.environ.get("BYNAT_VERIFY_SOURCE_ROOT", str(Path(__file__).resolve().parents[3]))
+).resolve()
+VERIFIER_PATH = REPO_ROOT / "tools" / "verify_installed_wheel.py"
 
-EXPECTED_ALL = ["cleaning", "caching", "analytics", "profiling", "read_csv", "read_json"]
+
+EXPECTED_ALL = [
+    "cleaning",
+    "caching",
+    "analytics",
+    "profiling",
+    "validation",
+    "read_csv",
+    "read_json",
+]
 
 
 PACKAGE_EXPORTS = {
@@ -24,6 +39,7 @@ PACKAGE_EXPORTS = {
     "caching": "bynat.caching",
     "analytics": "bynat.analytics",
     "profiling": "bynat.profiling",
+    "validation": "bynat.validation",
 }
 
 
@@ -34,19 +50,66 @@ FORBIDDEN_ATTRIBUTES = (
     "ProfileReport",
     "profile",
     "BynatAccessor",
+    "validate",
+    "RequiredColumns",
+    "NotNull",
+    "Unique",
+    "NumericRange",
+    "AllowedValues",
+    "Violation",
+    "CheckResult",
+    "ValidationReport",
+    "ViolationReason",
 )
 
 
-def test_root_all_is_exactly_the_six_names_in_order():
+def test_root_all_is_exactly_the_seven_names_in_order():
     assert bynat.__all__ == EXPECTED_ALL
     assert set(bynat.__all__) == set(EXPECTED_ALL)
 
 
-def test_root_exposes_the_four_package_objects():
+def test_installed_wheel_verifier_expectation_matches_the_root_api():
+    # runpy loads the verifier without executing its main; the expected export
+    # order must stay pinned to the public API.
+    module = runpy.run_path(
+        str(VERIFIER_PATH), run_name="verify_installed_wheel_contract"
+    )
+    top_level_exports = module["TOP_LEVEL_EXPORTS"]
+    assert isinstance(top_level_exports, (list, tuple)), type(top_level_exports)
+    assert tuple(top_level_exports) == tuple(EXPECTED_ALL)
+
+
+def test_root_exposes_the_package_objects():
     for name, module_name in PACKAGE_EXPORTS.items():
         attribute = getattr(bynat, name)
         assert attribute is importlib.import_module(module_name)
         assert attribute.__name__ == module_name
+
+
+def test_root_exposes_validation_package_only():
+    import bynat.validation as validation
+
+    assert validation.__name__ == "bynat.validation"
+    assert validation.__all__ == [
+        "validate",
+        "suggest_rules",
+        "Schema",
+        "SuggestionSchema",
+        "RequiredColumns",
+        "NotNull",
+        "Unique",
+        "NumericRange",
+        "AllowedValues",
+        "Matches",
+        "DType",
+        "Custom",
+        "Violation",
+        "CheckResult",
+        "ValidationReport",
+        "ValidationError",
+    ]
+    for name in validation.__all__:
+        assert not hasattr(bynat, name), name
 
 
 def test_root_readers_are_canonical_references_from_cleaning_io():
@@ -130,6 +193,7 @@ def test_root_readers_load_csv_and_json(tmp_path):
         "bynat.caching",
         "bynat.analytics",
         "bynat.profiling",
+        "bynat.validation",
         "bynat.cleaning.io",
         "bynat._accessors",
     ],
@@ -145,7 +209,7 @@ def test_fresh_import_order_registers_and_exports_the_root_api(first_import):
         "assert bynat.read_csv is io.read_csv\n"
         "assert bynat.read_json is io.read_json\n"
         "assert isinstance(pd.DataFrame({'a': [1]}).bynat, BynatAccessor)\n"
-        "for forbidden in ('BaseData', 'CsvFile', 'JsonFile', 'ProfileReport', 'BynatAccessor', 'profile'):\n"
+        "for forbidden in ('BaseData', 'CsvFile', 'JsonFile', 'ProfileReport', 'BynatAccessor', 'profile', 'validate', 'RequiredColumns', 'NotNull', 'Unique', 'NumericRange', 'AllowedValues', 'Violation', 'CheckResult', 'ValidationReport', 'ViolationReason'):\n"
         "    assert not hasattr(bynat, forbidden), forbidden\n"
     )
     completed = subprocess.run(

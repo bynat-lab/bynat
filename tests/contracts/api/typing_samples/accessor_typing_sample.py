@@ -12,6 +12,7 @@ from typing import Any, assert_type, reveal_type
 import pandas as pd
 
 from bynat.pandas_typing import DataFrame
+from bynat.validation._schema import SchemaRuleKey, SchemaSpec
 
 frame = DataFrame({
     'keep': [1, 2, 3],
@@ -70,3 +71,36 @@ assert_type(base.drop_by_substring("unused", True), None)
 from bynat.cleaning import _stats  # noqa: E402
 
 assert_type(_stats.fill_missing(frame, "value", strategy="median"), DataFrame)
+
+
+# --- Validation facades return a ValidationReport, not a frame ---
+from bynat.validation import (  # noqa: E402
+    AllowedValues,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+    ValidationReport,
+)
+
+validation_rules: list[
+    RequiredColumns | NotNull | Unique | NumericRange | AllowedValues
+] = [
+    RequiredColumns("salary"),
+    NotNull("salary"),
+    Unique("country"),
+    NumericRange("year", minimum=2000, maximum=2030),
+    AllowedValues("country", ["US", "EG"]),
+]
+
+assert_type(frame.bynat.validate(validation_rules), ValidationReport)
+assert_type(base.validate(validation_rules), ValidationReport)
+
+
+id_rules: tuple[SchemaRuleKey, ...] = ('required', 'unique')
+schema: dict[str, SchemaSpec] = {
+    'id': id_rules,
+    'salary': {'range': (100.0, 500.0)},
+}
+
+assert_type(frame.bynat.validate(schema), ValidationReport)

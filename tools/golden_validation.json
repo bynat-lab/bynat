@@ -1,0 +1,3831 @@
+{
+  "validate:clean": {
+    "label": "clean",
+    "passed": false,
+    "str": "Validation failed: 2 of 13 checks failed\n  \u2713 RequiredColumns(id, score, name)\n  \u2713 NotNull(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(score)\n  \u2717 AllowedValues(status)             missing_column  column 'status' not found\n  \u2717 Matches(code)                     missing_column  column 'code' not found\n  \u2713 DType(id)\n  \u2713 DType(score)\n  \u2713 DType(active)\n  \u2713 DType(name)\n  \u2713 DType(when)\n  \u2713 DType(bucket)\n  \u2713 Custom(id)",
+    "frame": {
+      "rule_index": [
+        4,
+        5
+      ],
+      "rule_type": [
+        "AllowedValues",
+        "Matches"
+      ],
+      "columns": [
+        [
+          "status"
+        ],
+        [
+          "code"
+        ]
+      ],
+      "reason": [
+        "missing_column",
+        "missing_column"
+      ],
+      "row_positions": [
+        [],
+        []
+      ],
+      "n_rows": [
+        0,
+        0
+      ],
+      "detail": [
+        "column 'status' not found",
+        "column 'code' not found"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "RequiredColumns",
+        "columns": [
+          "id",
+          "score",
+          "name"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NotNull",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NumericRange",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "Matches",
+        "columns": [
+          "code"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 6,
+        "rule_type": "DType",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 7,
+        "rule_type": "DType",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 8,
+        "rule_type": "DType",
+        "columns": [
+          "active"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 9,
+        "rule_type": "DType",
+        "columns": [
+          "name"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 10,
+        "rule_type": "DType",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 11,
+        "rule_type": "DType",
+        "columns": [
+          "bucket"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 12,
+        "rule_type": "Custom",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": [
+      {
+        "reason": "missing_column",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [],
+        "detail": "column 'status' not found",
+        "repr": "Violation(reason='missing_column', columns=('status',), row_positions=(), detail=\"column 'status' not found\")"
+      },
+      {
+        "reason": "missing_column",
+        "columns": [
+          "code"
+        ],
+        "row_positions": [],
+        "detail": "column 'code' not found",
+        "repr": "Violation(reason='missing_column', columns=('code',), row_positions=(), detail=\"column 'code' not found\")"
+      }
+    ]
+  },
+  "suggest:clean": {
+    "label": "clean",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "integer",
+        "not_null": true,
+        "unique": true,
+        "range": {
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "score": {
+        "required": true,
+        "dtype": "float",
+        "not_null": true,
+        "range": {
+          "minimum": 0.5,
+          "maximum": 2.5
+        }
+      },
+      "active": {
+        "required": true,
+        "dtype": "bool",
+        "not_null": true
+      },
+      "name": {
+        "required": true,
+        "dtype": "string",
+        "not_null": true,
+        "unique": true
+      },
+      "when": {
+        "required": true,
+        "dtype": "datetime",
+        "not_null": true,
+        "unique": true
+      },
+      "bucket": {
+        "required": true,
+        "dtype": "category",
+        "not_null": true
+      },
+      "meta": {
+        "required": true,
+        "unique": true
+      }
+    }
+  },
+  "validate:missing_values": {
+    "label": "missing_values",
+    "passed": false,
+    "str": "Validation failed: 5 of 6 checks failed\n  \u2717 NotNull(id, score, status)  missing_value     2 rows   [1, 3]  | 2 missing values in 'id'\n                                missing_value     1 row   [1]  | 1 missing value in 'score'\n                                missing_value     1 row   [1]  | 1 missing value in 'status'\n  \u2717 NumericRange(score)         missing_value     1 row   [1]  | 1 missing value in 'score'\n                                out_of_range      2 rows   [2, 3]\n    2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)\n  \u2717 AllowedValues(status)       missing_value     1 row   [1]  | 1 missing value in 'status'\n                                not_allowed       1 row   [2]\n    1 value in 'status' not in allowed values (e.g. 'c')\n  \u2717 Matches(code)               missing_value     1 row   [2]  | 1 missing value in 'code'\n                                pattern_mismatch  1 row   [1]\n    1 value in 'code' does not match the configured pattern (e.g. 'x45')\n  \u2717 Unique(id, status)          missing_value     2 rows   [1, 3]\n    2 rows with missing values in ['id', 'status']\n  \u2713 Custom(status)",
+    "frame": {
+      "rule_index": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
+      "rule_type": [
+        "NotNull",
+        "NotNull",
+        "NotNull",
+        "NumericRange",
+        "NumericRange",
+        "AllowedValues",
+        "AllowedValues",
+        "Matches",
+        "Matches",
+        "Unique"
+      ],
+      "columns": [
+        [
+          "id"
+        ],
+        [
+          "score"
+        ],
+        [
+          "status"
+        ],
+        [
+          "score"
+        ],
+        [
+          "score"
+        ],
+        [
+          "status"
+        ],
+        [
+          "status"
+        ],
+        [
+          "code"
+        ],
+        [
+          "code"
+        ],
+        [
+          "id",
+          "status"
+        ]
+      ],
+      "reason": [
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "out_of_range",
+        "missing_value",
+        "not_allowed",
+        "missing_value",
+        "pattern_mismatch",
+        "missing_value"
+      ],
+      "row_positions": [
+        [
+          1,
+          3
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          2
+        ],
+        [
+          1
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "n_rows": [
+        2,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "detail": [
+        "2 missing values in 'id'",
+        "1 missing value in 'score'",
+        "1 missing value in 'status'",
+        "1 missing value in 'score'",
+        "2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)",
+        "1 missing value in 'status'",
+        "1 value in 'status' not in allowed values (e.g. 'c')",
+        "1 missing value in 'code'",
+        "1 value in 'code' does not match the configured pattern (e.g. 'x45')",
+        "2 rows with missing values in ['id', 'status']"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "NotNull",
+        "columns": [
+          "id",
+          "score",
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NumericRange",
+        "columns": [
+          "score"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "Matches",
+        "columns": [
+          "code"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "Unique",
+        "columns": [
+          "id",
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "Custom",
+        "columns": [
+          "status"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": [
+      {
+        "reason": "missing_value",
+        "columns": [
+          "id"
+        ],
+        "row_positions": [
+          1,
+          3
+        ],
+        "detail": "2 missing values in 'id'",
+        "repr": "Violation(reason='missing_value', columns=('id',), row_positions=(1, 3), detail=\"2 missing values in 'id'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "score"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'score'",
+        "repr": "Violation(reason='missing_value', columns=('score',), row_positions=(1,), detail=\"1 missing value in 'score'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'status'",
+        "repr": "Violation(reason='missing_value', columns=('status',), row_positions=(1,), detail=\"1 missing value in 'status'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "score"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'score'",
+        "repr": "Violation(reason='missing_value', columns=('score',), row_positions=(1,), detail=\"1 missing value in 'score'\")"
+      },
+      {
+        "reason": "out_of_range",
+        "columns": [
+          "score"
+        ],
+        "row_positions": [
+          2,
+          3
+        ],
+        "detail": "2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)",
+        "repr": "Violation(reason='out_of_range', columns=('score',), row_positions=(2, 3), detail=\"2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'status'",
+        "repr": "Violation(reason='missing_value', columns=('status',), row_positions=(1,), detail=\"1 missing value in 'status'\")"
+      },
+      {
+        "reason": "not_allowed",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [
+          2
+        ],
+        "detail": "1 value in 'status' not in allowed values (e.g. 'c')",
+        "repr": "Violation(reason='not_allowed', columns=('status',), row_positions=(2,), detail=\"1 value in 'status' not in allowed values (e.g. 'c')\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "code"
+        ],
+        "row_positions": [
+          2
+        ],
+        "detail": "1 missing value in 'code'",
+        "repr": "Violation(reason='missing_value', columns=('code',), row_positions=(2,), detail=\"1 missing value in 'code'\")"
+      },
+      {
+        "reason": "pattern_mismatch",
+        "columns": [
+          "code"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 value in 'code' does not match the configured pattern (e.g. 'x45')",
+        "repr": "Violation(reason='pattern_mismatch', columns=('code',), row_positions=(1,), detail=\"1 value in 'code' does not match the configured pattern (e.g. 'x45')\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "id",
+          "status"
+        ],
+        "row_positions": [
+          1,
+          3
+        ],
+        "detail": "2 rows with missing values in ['id', 'status']",
+        "repr": "Violation(reason='missing_value', columns=('id', 'status'), row_positions=(1, 3), detail=\"2 rows with missing values in ['id', 'status']\")"
+      }
+    ]
+  },
+  "suggest:missing_values": {
+    "label": "missing_values",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "float",
+        "range": {
+          "minimum": 1.0,
+          "maximum": 3.0
+        }
+      },
+      "score": {
+        "required": true,
+        "dtype": "float",
+        "range": {
+          "minimum": -5.0,
+          "maximum": 99.0
+        }
+      },
+      "status": {
+        "required": true,
+        "dtype": "string"
+      },
+      "code": {
+        "required": true,
+        "dtype": "string",
+        "unique": true
+      }
+    }
+  },
+  "validate:duplicates": {
+    "label": "duplicates",
+    "passed": false,
+    "str": "Validation failed: 4 of 4 checks failed\n  \u2717 Unique(id)           duplicate_value     3 rows   [1, 3, 4]\n    3 duplicate values in 'id' (e.g. 1, 2, 2)\n  \u2717 Unique(id, pair)     duplicate_value     2 rows   [1, 3]\n    2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\n  \u2717 Unique(obj)          incompatible_value  5 rows   [0, 1, 2, 3, 4]\n    5 values in 'obj' could not be hashed (unhashable key value)\n  \u2717 AllowedValues(pair)  not_allowed         1 row   [4]\n    1 value in 'pair' not in allowed values (e.g. 'c')",
+    "frame": {
+      "rule_index": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "rule_type": [
+        "Unique",
+        "Unique",
+        "Unique",
+        "AllowedValues"
+      ],
+      "columns": [
+        [
+          "id"
+        ],
+        [
+          "id",
+          "pair"
+        ],
+        [
+          "obj"
+        ],
+        [
+          "pair"
+        ]
+      ],
+      "reason": [
+        "duplicate_value",
+        "duplicate_value",
+        "incompatible_value",
+        "not_allowed"
+      ],
+      "row_positions": [
+        [
+          1,
+          3,
+          4
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4
+        ]
+      ],
+      "n_rows": [
+        3,
+        2,
+        5,
+        1
+      ],
+      "detail": [
+        "3 duplicate values in 'id' (e.g. 1, 2, 2)",
+        "2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))",
+        "5 values in 'obj' could not be hashed (unhashable key value)",
+        "1 value in 'pair' not in allowed values (e.g. 'c')"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "Unique",
+        "columns": [
+          "id",
+          "pair"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "Unique",
+        "columns": [
+          "obj"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "pair"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "duplicate_value",
+        "columns": [
+          "id"
+        ],
+        "row_positions": [
+          1,
+          3,
+          4
+        ],
+        "detail": "3 duplicate values in 'id' (e.g. 1, 2, 2)",
+        "repr": "Violation(reason='duplicate_value', columns=('id',), row_positions=(1, 3, 4), detail=\"3 duplicate values in 'id' (e.g. 1, 2, 2)\")"
+      },
+      {
+        "reason": "duplicate_value",
+        "columns": [
+          "id",
+          "pair"
+        ],
+        "row_positions": [
+          1,
+          3
+        ],
+        "detail": "2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))",
+        "repr": "Violation(reason='duplicate_value', columns=('id', 'pair'), row_positions=(1, 3), detail=\"2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\")"
+      },
+      {
+        "reason": "incompatible_value",
+        "columns": [
+          "obj"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "detail": "5 values in 'obj' could not be hashed (unhashable key value)",
+        "repr": "Violation(reason='incompatible_value', columns=('obj',), row_positions=(0, 1, 2, 3, 4), detail=\"5 values in 'obj' could not be hashed (unhashable key value)\")"
+      },
+      {
+        "reason": "not_allowed",
+        "columns": [
+          "pair"
+        ],
+        "row_positions": [
+          4
+        ],
+        "detail": "1 value in 'pair' not in allowed values (e.g. 'c')",
+        "repr": "Violation(reason='not_allowed', columns=('pair',), row_positions=(4,), detail=\"1 value in 'pair' not in allowed values (e.g. 'c')\")"
+      }
+    ]
+  },
+  "suggest:duplicates": {
+    "label": "duplicates",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "integer",
+        "not_null": true,
+        "range": {
+          "minimum": 1,
+          "maximum": 2
+        }
+      },
+      "pair": {
+        "required": true,
+        "dtype": "string",
+        "not_null": true
+      },
+      "obj": {
+        "required": true,
+        "not_null": true
+      }
+    }
+  },
+  "validate:mixed": {
+    "label": "mixed",
+    "passed": false,
+    "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType(a)            wrong_dtype         column 'a' has dtype object, expected integer\n  \u2717 DType(b)            wrong_dtype         column 'b' has dtype object, expected bool\n  \u2717 DType(c)            wrong_dtype         column 'c' has dtype object, expected string\n  \u2717 NumericRange(a)     incompatible_dtype  column 'a' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues(c)    not_allowed         2 rows   [0, 1]\n    2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])\n  \u2717 AllowedValues(arr)  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                        incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                        not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')\n  \u2717 Matches(b)          incompatible_value  3 rows   [0, 1, 3]\n    3 values in 'b' is not a string and cannot be matched",
+    "frame": {
+      "rule_index": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        5,
+        5,
+        6
+      ],
+      "rule_type": [
+        "DType",
+        "DType",
+        "DType",
+        "NumericRange",
+        "AllowedValues",
+        "AllowedValues",
+        "AllowedValues",
+        "AllowedValues",
+        "Matches"
+      ],
+      "columns": [
+        [
+          "a"
+        ],
+        [
+          "b"
+        ],
+        [
+          "c"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ],
+        [
+          "arr"
+        ],
+        [
+          "arr"
+        ],
+        [
+          "arr"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "reason": [
+        "wrong_dtype",
+        "wrong_dtype",
+        "wrong_dtype",
+        "incompatible_dtype",
+        "not_allowed",
+        "missing_value",
+        "incompatible_value",
+        "not_allowed",
+        "incompatible_value"
+      ],
+      "row_positions": [
+        [],
+        [],
+        [],
+        [],
+        [
+          0,
+          1
+        ],
+        [
+          3
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          2
+        ],
+        [
+          0,
+          1,
+          3
+        ]
+      ],
+      "n_rows": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        1,
+        2,
+        1,
+        3
+      ],
+      "detail": [
+        "column 'a' has dtype object, expected integer",
+        "column 'b' has dtype object, expected bool",
+        "column 'c' has dtype object, expected string",
+        "column 'a' has dtype object, expected a numeric dtype",
+        "2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])",
+        "1 missing value in 'arr'",
+        "2 values in 'arr' could not be compared with any allowed value",
+        "1 value in 'arr' not in allowed values (e.g. 's')",
+        "3 values in 'b' is not a string and cannot be matched"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "a"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "DType",
+        "columns": [
+          "b"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "DType",
+        "columns": [
+          "c"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NumericRange",
+        "columns": [
+          "a"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "c"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "arr"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 6,
+        "rule_type": "Matches",
+        "columns": [
+          "b"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "a"
+        ],
+        "row_positions": [],
+        "detail": "column 'a' has dtype object, expected integer",
+        "repr": "Violation(reason='wrong_dtype', columns=('a',), row_positions=(), detail=\"column 'a' has dtype object, expected integer\")"
+      },
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "b"
+        ],
+        "row_positions": [],
+        "detail": "column 'b' has dtype object, expected bool",
+        "repr": "Violation(reason='wrong_dtype', columns=('b',), row_positions=(), detail=\"column 'b' has dtype object, expected bool\")"
+      },
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "c"
+        ],
+        "row_positions": [],
+        "detail": "column 'c' has dtype object, expected string",
+        "repr": "Violation(reason='wrong_dtype', columns=('c',), row_positions=(), detail=\"column 'c' has dtype object, expected string\")"
+      },
+      {
+        "reason": "incompatible_dtype",
+        "columns": [
+          "a"
+        ],
+        "row_positions": [],
+        "detail": "column 'a' has dtype object, expected a numeric dtype",
+        "repr": "Violation(reason='incompatible_dtype', columns=('a',), row_positions=(), detail=\"column 'a' has dtype object, expected a numeric dtype\")"
+      },
+      {
+        "reason": "not_allowed",
+        "columns": [
+          "c"
+        ],
+        "row_positions": [
+          0,
+          1
+        ],
+        "detail": "2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])",
+        "repr": "Violation(reason='not_allowed', columns=('c',), row_positions=(0, 1), detail=\"2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "arr"
+        ],
+        "row_positions": [
+          3
+        ],
+        "detail": "1 missing value in 'arr'",
+        "repr": "Violation(reason='missing_value', columns=('arr',), row_positions=(3,), detail=\"1 missing value in 'arr'\")"
+      },
+      {
+        "reason": "incompatible_value",
+        "columns": [
+          "arr"
+        ],
+        "row_positions": [
+          0,
+          1
+        ],
+        "detail": "2 values in 'arr' could not be compared with any allowed value",
+        "repr": "Violation(reason='incompatible_value', columns=('arr',), row_positions=(0, 1), detail=\"2 values in 'arr' could not be compared with any allowed value\")"
+      },
+      {
+        "reason": "not_allowed",
+        "columns": [
+          "arr"
+        ],
+        "row_positions": [
+          2
+        ],
+        "detail": "1 value in 'arr' not in allowed values (e.g. 's')",
+        "repr": "Violation(reason='not_allowed', columns=('arr',), row_positions=(2,), detail=\"1 value in 'arr' not in allowed values (e.g. 's')\")"
+      },
+      {
+        "reason": "incompatible_value",
+        "columns": [
+          "b"
+        ],
+        "row_positions": [
+          0,
+          1,
+          3
+        ],
+        "detail": "3 values in 'b' is not a string and cannot be matched",
+        "repr": "Violation(reason='incompatible_value', columns=('b',), row_positions=(0, 1, 3), detail=\"3 values in 'b' is not a string and cannot be matched\")"
+      }
+    ]
+  },
+  "suggest:mixed": {
+    "label": "mixed",
+    "result": {
+      "a": {
+        "required": true,
+        "unique": true
+      },
+      "b": {
+        "required": true
+      },
+      "c": {
+        "required": true,
+        "not_null": true,
+        "unique": true
+      },
+      "arr": {
+        "required": true,
+        "unique": true
+      }
+    }
+  },
+  "validate:empty": {
+    "label": "empty",
+    "passed": true,
+    "str": "Validation passed: 12 checks\n  \u2713 RequiredColumns(id, value, status)\n  \u2713 NotNull(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(value)\n  \u2713 AllowedValues(status)\n  \u2713 Matches(when)\n  \u2713 DType(id)\n  \u2713 DType(value)\n  \u2713 DType(status)\n  \u2713 DType(when)\n  \u2713 DType(flag)\n  \u2713 DType(cat)",
+    "frame": {
+      "rule_index": [],
+      "rule_type": [],
+      "columns": [],
+      "reason": [],
+      "row_positions": [],
+      "n_rows": [],
+      "detail": []
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "RequiredColumns",
+        "columns": [
+          "id",
+          "value",
+          "status"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NotNull",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NumericRange",
+        "columns": [
+          "value"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "status"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "Matches",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 6,
+        "rule_type": "DType",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 7,
+        "rule_type": "DType",
+        "columns": [
+          "value"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 8,
+        "rule_type": "DType",
+        "columns": [
+          "status"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 9,
+        "rule_type": "DType",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 10,
+        "rule_type": "DType",
+        "columns": [
+          "flag"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 11,
+        "rule_type": "DType",
+        "columns": [
+          "cat"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": []
+  },
+  "suggest:empty": {
+    "label": "empty",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "integer"
+      },
+      "value": {
+        "required": true,
+        "dtype": "float"
+      },
+      "status": {
+        "required": true,
+        "dtype": "string"
+      },
+      "when": {
+        "required": true,
+        "dtype": "datetime"
+      },
+      "flag": {
+        "required": true,
+        "dtype": "bool"
+      },
+      "cat": {
+        "required": true,
+        "dtype": "category"
+      }
+    }
+  },
+  "validate:all_null": {
+    "label": "all_null",
+    "passed": false,
+    "str": "Validation failed: 9 of 12 checks failed\n  \u2717 NotNull(id)            missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NotNull(value)         missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 NotNull(status)        missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 NotNull(when)          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 Unique(id)             missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NumericRange(value)    missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 AllowedValues(status)  missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 Matches(when)          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 DType(id)              wrong_dtype    column 'id' has dtype object, expected integer\n  \u2713 DType(value)\n  \u2713 DType(status)\n  \u2713 DType(when)",
+    "frame": {
+      "rule_index": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "rule_type": [
+        "NotNull",
+        "NotNull",
+        "NotNull",
+        "NotNull",
+        "Unique",
+        "NumericRange",
+        "AllowedValues",
+        "Matches",
+        "DType"
+      ],
+      "columns": [
+        [
+          "id"
+        ],
+        [
+          "value"
+        ],
+        [
+          "status"
+        ],
+        [
+          "when"
+        ],
+        [
+          "id"
+        ],
+        [
+          "value"
+        ],
+        [
+          "status"
+        ],
+        [
+          "when"
+        ],
+        [
+          "id"
+        ]
+      ],
+      "reason": [
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "wrong_dtype"
+      ],
+      "row_positions": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          1,
+          2
+        ],
+        []
+      ],
+      "n_rows": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        0
+      ],
+      "detail": [
+        "3 missing values in 'id'",
+        "3 missing values in 'value'",
+        "3 missing values in 'status'",
+        "3 missing values in 'when'",
+        "3 missing values in 'id'",
+        "3 missing values in 'value'",
+        "3 missing values in 'status'",
+        "3 missing values in 'when'",
+        "column 'id' has dtype object, expected integer"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "NotNull",
+        "columns": [
+          "id"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NotNull",
+        "columns": [
+          "value"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "NotNull",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NotNull",
+        "columns": [
+          "when"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "NumericRange",
+        "columns": [
+          "value"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 6,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 7,
+        "rule_type": "Matches",
+        "columns": [
+          "when"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 8,
+        "rule_type": "DType",
+        "columns": [
+          "id"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 9,
+        "rule_type": "DType",
+        "columns": [
+          "value"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 10,
+        "rule_type": "DType",
+        "columns": [
+          "status"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 11,
+        "rule_type": "DType",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": [
+      {
+        "reason": "missing_value",
+        "columns": [
+          "id"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'id'",
+        "repr": "Violation(reason='missing_value', columns=('id',), row_positions=(0, 1, 2), detail=\"3 missing values in 'id'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "value"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'value'",
+        "repr": "Violation(reason='missing_value', columns=('value',), row_positions=(0, 1, 2), detail=\"3 missing values in 'value'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'status'",
+        "repr": "Violation(reason='missing_value', columns=('status',), row_positions=(0, 1, 2), detail=\"3 missing values in 'status'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "when"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'when'",
+        "repr": "Violation(reason='missing_value', columns=('when',), row_positions=(0, 1, 2), detail=\"3 missing values in 'when'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "id"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'id'",
+        "repr": "Violation(reason='missing_value', columns=('id',), row_positions=(0, 1, 2), detail=\"3 missing values in 'id'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "value"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'value'",
+        "repr": "Violation(reason='missing_value', columns=('value',), row_positions=(0, 1, 2), detail=\"3 missing values in 'value'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'status'",
+        "repr": "Violation(reason='missing_value', columns=('status',), row_positions=(0, 1, 2), detail=\"3 missing values in 'status'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "when"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2
+        ],
+        "detail": "3 missing values in 'when'",
+        "repr": "Violation(reason='missing_value', columns=('when',), row_positions=(0, 1, 2), detail=\"3 missing values in 'when'\")"
+      },
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "id"
+        ],
+        "row_positions": [],
+        "detail": "column 'id' has dtype object, expected integer",
+        "repr": "Violation(reason='wrong_dtype', columns=('id',), row_positions=(), detail=\"column 'id' has dtype object, expected integer\")"
+      }
+    ]
+  },
+  "suggest:all_null": {
+    "label": "all_null",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "string"
+      },
+      "value": {
+        "required": true,
+        "dtype": "float"
+      },
+      "status": {
+        "required": true,
+        "dtype": "string"
+      },
+      "when": {
+        "required": true,
+        "dtype": "datetime"
+      }
+    }
+  },
+  "validate:long_values": {
+    "label": "long_values",
+    "passed": false,
+    "str": "Validation failed: 1 of 3 checks failed\n  \u2717 Matches(code)        pattern_mismatch  4 rows   [0, 1, 2, 3]\n    4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)\n  \u2713 Matches(note)\n  \u2713 AllowedValues(note)",
+    "frame": {
+      "rule_index": [
+        0
+      ],
+      "rule_type": [
+        "Matches"
+      ],
+      "columns": [
+        [
+          "code"
+        ]
+      ],
+      "reason": [
+        "pattern_mismatch"
+      ],
+      "row_positions": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "n_rows": [
+        4
+      ],
+      "detail": [
+        "4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "Matches",
+        "columns": [
+          "code"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "Matches",
+        "columns": [
+          "note"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "note"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": [
+      {
+        "reason": "pattern_mismatch",
+        "columns": [
+          "code"
+        ],
+        "row_positions": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "detail": "4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)",
+        "repr": "Violation(reason='pattern_mismatch', columns=('code',), row_positions=(0, 1, 2, 3), detail=\"4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)\")"
+      }
+    ]
+  },
+  "suggest:long_values": {
+    "label": "long_values",
+    "result": {
+      "code": {
+        "required": true,
+        "dtype": "string",
+        "not_null": true,
+        "unique": true
+      },
+      "note": {
+        "required": true,
+        "dtype": "string",
+        "not_null": true,
+        "allowed": [
+          "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        ]
+      }
+    }
+  },
+  "validate:nullable": {
+    "label": "nullable",
+    "passed": false,
+    "str": "Validation failed: 4 of 7 checks failed\n  \u2717 NotNull(i)        missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange(i)   missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange(f)   missing_value  1 row   [1]  | 1 missing value in 'f'\n  \u2717 AllowedValues(s)  missing_value  1 row   [1]  | 1 missing value in 's'\n  \u2713 DType(i)\n  \u2713 DType(f)\n  \u2713 DType(s)",
+    "frame": {
+      "rule_index": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "rule_type": [
+        "NotNull",
+        "NumericRange",
+        "NumericRange",
+        "AllowedValues"
+      ],
+      "columns": [
+        [
+          "i"
+        ],
+        [
+          "i"
+        ],
+        [
+          "f"
+        ],
+        [
+          "s"
+        ]
+      ],
+      "reason": [
+        "missing_value",
+        "missing_value",
+        "missing_value",
+        "missing_value"
+      ],
+      "row_positions": [
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "n_rows": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "detail": [
+        "1 missing value in 'i'",
+        "1 missing value in 'i'",
+        "1 missing value in 'f'",
+        "1 missing value in 's'"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "NotNull",
+        "columns": [
+          "i"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NumericRange",
+        "columns": [
+          "i"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "NumericRange",
+        "columns": [
+          "f"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "s"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "DType",
+        "columns": [
+          "i"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "DType",
+        "columns": [
+          "f"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 6,
+        "rule_type": "DType",
+        "columns": [
+          "s"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": [
+      {
+        "reason": "missing_value",
+        "columns": [
+          "i"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'i'",
+        "repr": "Violation(reason='missing_value', columns=('i',), row_positions=(1,), detail=\"1 missing value in 'i'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "i"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'i'",
+        "repr": "Violation(reason='missing_value', columns=('i',), row_positions=(1,), detail=\"1 missing value in 'i'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "f"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 'f'",
+        "repr": "Violation(reason='missing_value', columns=('f',), row_positions=(1,), detail=\"1 missing value in 'f'\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "s"
+        ],
+        "row_positions": [
+          1
+        ],
+        "detail": "1 missing value in 's'",
+        "repr": "Violation(reason='missing_value', columns=('s',), row_positions=(1,), detail=\"1 missing value in 's'\")"
+      }
+    ]
+  },
+  "suggest:nullable": {
+    "label": "nullable",
+    "result": {
+      "i": {
+        "required": true,
+        "dtype": "integer",
+        "unique": true,
+        "range": {
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "f": {
+        "required": true,
+        "dtype": "float",
+        "range": {
+          "minimum": 1.5,
+          "maximum": 3.5
+        }
+      },
+      "s": {
+        "required": true,
+        "dtype": "string",
+        "unique": true
+      }
+    }
+  },
+  "validate:datetime": {
+    "label": "datetime",
+    "passed": false,
+    "str": "Validation failed: 1 of 3 checks failed\n  \u2713 DType(when)\n  \u2713 DType(ts)\n  \u2717 Matches(when)  incompatible_value  2 rows   [0, 1]\n    2 values in 'when' is not a string and cannot be matched",
+    "frame": {
+      "rule_index": [
+        2
+      ],
+      "rule_type": [
+        "Matches"
+      ],
+      "columns": [
+        [
+          "when"
+        ]
+      ],
+      "reason": [
+        "incompatible_value"
+      ],
+      "row_positions": [
+        [
+          0,
+          1
+        ]
+      ],
+      "n_rows": [
+        2
+      ],
+      "detail": [
+        "2 values in 'when' is not a string and cannot be matched"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "DType",
+        "columns": [
+          "ts"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "Matches",
+        "columns": [
+          "when"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "incompatible_value",
+        "columns": [
+          "when"
+        ],
+        "row_positions": [
+          0,
+          1
+        ],
+        "detail": "2 values in 'when' is not a string and cannot be matched",
+        "repr": "Violation(reason='incompatible_value', columns=('when',), row_positions=(0, 1), detail=\"2 values in 'when' is not a string and cannot be matched\")"
+      }
+    ]
+  },
+  "suggest:datetime": {
+    "label": "datetime",
+    "result": {
+      "when": {
+        "required": true,
+        "dtype": "datetime",
+        "unique": true
+      },
+      "ts": {
+        "required": true,
+        "dtype": "datetime",
+        "unique": true
+      }
+    }
+  },
+  "validate:bool_dtype": {
+    "label": "bool_dtype",
+    "passed": false,
+    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 DType(flag)         wrong_dtype         column 'flag' has dtype object, expected bool\n  \u2717 NumericRange(flag)  incompatible_dtype  column 'flag' has dtype object, expected a numeric dtype",
+    "frame": {
+      "rule_index": [
+        0,
+        1
+      ],
+      "rule_type": [
+        "DType",
+        "NumericRange"
+      ],
+      "columns": [
+        [
+          "flag"
+        ],
+        [
+          "flag"
+        ]
+      ],
+      "reason": [
+        "wrong_dtype",
+        "incompatible_dtype"
+      ],
+      "row_positions": [
+        [],
+        []
+      ],
+      "n_rows": [
+        0,
+        0
+      ],
+      "detail": [
+        "column 'flag' has dtype object, expected bool",
+        "column 'flag' has dtype object, expected a numeric dtype"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "flag"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NumericRange",
+        "columns": [
+          "flag"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "flag"
+        ],
+        "row_positions": [],
+        "detail": "column 'flag' has dtype object, expected bool",
+        "repr": "Violation(reason='wrong_dtype', columns=('flag',), row_positions=(), detail=\"column 'flag' has dtype object, expected bool\")"
+      },
+      {
+        "reason": "incompatible_dtype",
+        "columns": [
+          "flag"
+        ],
+        "row_positions": [],
+        "detail": "column 'flag' has dtype object, expected a numeric dtype",
+        "repr": "Violation(reason='incompatible_dtype', columns=('flag',), row_positions=(), detail=\"column 'flag' has dtype object, expected a numeric dtype\")"
+      }
+    ]
+  },
+  "suggest:bool_dtype": {
+    "label": "bool_dtype",
+    "result": {
+      "flag": {
+        "required": true,
+        "unique": true
+      }
+    }
+  },
+  "validate:complex_dtype": {
+    "label": "complex_dtype",
+    "passed": false,
+    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 NumericRange(z)  incompatible_dtype  column 'z' has dtype complex128, expected a numeric dtype\n  \u2717 DType(z)         wrong_dtype         column 'z' has dtype complex128, expected numeric",
+    "frame": {
+      "rule_index": [
+        0,
+        1
+      ],
+      "rule_type": [
+        "NumericRange",
+        "DType"
+      ],
+      "columns": [
+        [
+          "z"
+        ],
+        [
+          "z"
+        ]
+      ],
+      "reason": [
+        "incompatible_dtype",
+        "wrong_dtype"
+      ],
+      "row_positions": [
+        [],
+        []
+      ],
+      "n_rows": [
+        0,
+        0
+      ],
+      "detail": [
+        "column 'z' has dtype complex128, expected a numeric dtype",
+        "column 'z' has dtype complex128, expected numeric"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "NumericRange",
+        "columns": [
+          "z"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "DType",
+        "columns": [
+          "z"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "incompatible_dtype",
+        "columns": [
+          "z"
+        ],
+        "row_positions": [],
+        "detail": "column 'z' has dtype complex128, expected a numeric dtype",
+        "repr": "Violation(reason='incompatible_dtype', columns=('z',), row_positions=(), detail=\"column 'z' has dtype complex128, expected a numeric dtype\")"
+      },
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "z"
+        ],
+        "row_positions": [],
+        "detail": "column 'z' has dtype complex128, expected numeric",
+        "repr": "Violation(reason='wrong_dtype', columns=('z',), row_positions=(), detail=\"column 'z' has dtype complex128, expected numeric\")"
+      }
+    ]
+  },
+  "suggest:complex_dtype": {
+    "label": "complex_dtype",
+    "result": {
+      "z": {
+        "required": true,
+        "unique": true,
+        "range": {
+          "minimum": "(1+2j)",
+          "maximum": "(3+4j)"
+        }
+      }
+    }
+  },
+  "validate:object_numbers": {
+    "label": "object_numbers",
+    "passed": false,
+    "str": "Validation failed: 3 of 3 checks failed\n  \u2717 DType(v)          wrong_dtype         column 'v' has dtype object, expected numeric\n  \u2717 NumericRange(v)   incompatible_dtype  column 'v' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues(v)  missing_value       1 row   [3]  | 1 missing value in 'v'",
+    "frame": {
+      "rule_index": [
+        0,
+        1,
+        2
+      ],
+      "rule_type": [
+        "DType",
+        "NumericRange",
+        "AllowedValues"
+      ],
+      "columns": [
+        [
+          "v"
+        ],
+        [
+          "v"
+        ],
+        [
+          "v"
+        ]
+      ],
+      "reason": [
+        "wrong_dtype",
+        "incompatible_dtype",
+        "missing_value"
+      ],
+      "row_positions": [
+        [],
+        [],
+        [
+          3
+        ]
+      ],
+      "n_rows": [
+        0,
+        0,
+        1
+      ],
+      "detail": [
+        "column 'v' has dtype object, expected numeric",
+        "column 'v' has dtype object, expected a numeric dtype",
+        "1 missing value in 'v'"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "v"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NumericRange",
+        "columns": [
+          "v"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "v"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "wrong_dtype",
+        "columns": [
+          "v"
+        ],
+        "row_positions": [],
+        "detail": "column 'v' has dtype object, expected numeric",
+        "repr": "Violation(reason='wrong_dtype', columns=('v',), row_positions=(), detail=\"column 'v' has dtype object, expected numeric\")"
+      },
+      {
+        "reason": "incompatible_dtype",
+        "columns": [
+          "v"
+        ],
+        "row_positions": [],
+        "detail": "column 'v' has dtype object, expected a numeric dtype",
+        "repr": "Violation(reason='incompatible_dtype', columns=('v',), row_positions=(), detail=\"column 'v' has dtype object, expected a numeric dtype\")"
+      },
+      {
+        "reason": "missing_value",
+        "columns": [
+          "v"
+        ],
+        "row_positions": [
+          3
+        ],
+        "detail": "1 missing value in 'v'",
+        "repr": "Violation(reason='missing_value', columns=('v',), row_positions=(3,), detail=\"1 missing value in 'v'\")"
+      }
+    ]
+  },
+  "suggest:object_numbers": {
+    "label": "object_numbers",
+    "result": {
+      "v": {
+        "required": true,
+        "unique": true
+      }
+    }
+  },
+  "validate:category": {
+    "label": "category",
+    "passed": true,
+    "str": "Validation passed: 2 checks\n  \u2713 DType(cat)\n  \u2713 AllowedValues(cat)",
+    "frame": {
+      "rule_index": [],
+      "rule_type": [],
+      "columns": [],
+      "reason": [],
+      "row_positions": [],
+      "n_rows": [],
+      "detail": []
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "cat"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "cat"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": []
+  },
+  "suggest:category": {
+    "label": "category",
+    "result": {
+      "cat": {
+        "required": true,
+        "dtype": "category"
+      }
+    }
+  },
+  "validate:datetime_only": {
+    "label": "datetime_only",
+    "passed": false,
+    "str": "Validation failed: 1 of 2 checks failed\n  \u2713 DType(when)\n  \u2717 NumericRange(when)  incompatible_dtype  column 'when' has dtype datetime64[us], expected a numeric dtype",
+    "frame": {
+      "rule_index": [
+        1
+      ],
+      "rule_type": [
+        "NumericRange"
+      ],
+      "columns": [
+        [
+          "when"
+        ]
+      ],
+      "reason": [
+        "incompatible_dtype"
+      ],
+      "row_positions": [
+        []
+      ],
+      "n_rows": [
+        0
+      ],
+      "detail": [
+        "column 'when' has dtype datetime64[us], expected a numeric dtype"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "DType",
+        "columns": [
+          "when"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "NumericRange",
+        "columns": [
+          "when"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "incompatible_dtype",
+        "columns": [
+          "when"
+        ],
+        "row_positions": [],
+        "detail": "column 'when' has dtype datetime64[us], expected a numeric dtype",
+        "repr": "Violation(reason='incompatible_dtype', columns=('when',), row_positions=(), detail=\"column 'when' has dtype datetime64[us], expected a numeric dtype\")"
+      }
+    ]
+  },
+  "suggest:datetime_only": {
+    "label": "datetime_only",
+    "result": {
+      "when": {
+        "required": true,
+        "dtype": "datetime",
+        "not_null": true,
+        "unique": true
+      }
+    }
+  },
+  "suggest:empty_frame_no_columns": {
+    "label": "suggest:empty_frame_no_columns",
+    "result": {}
+  },
+  "suggest:max_allowed_zero": {
+    "label": "suggest:max_allowed_zero",
+    "result": {
+      "id": {
+        "required": true,
+        "dtype": "integer",
+        "not_null": true,
+        "unique": true,
+        "range": {
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "score": {
+        "required": true,
+        "dtype": "float",
+        "not_null": true,
+        "range": {
+          "minimum": 0.5,
+          "maximum": 2.5
+        }
+      },
+      "active": {
+        "required": true,
+        "dtype": "bool",
+        "not_null": true
+      },
+      "name": {
+        "required": true,
+        "dtype": "string",
+        "not_null": true,
+        "unique": true
+      },
+      "when": {
+        "required": true,
+        "dtype": "datetime",
+        "not_null": true,
+        "unique": true
+      },
+      "bucket": {
+        "required": true,
+        "dtype": "category",
+        "not_null": true
+      },
+      "meta": {
+        "required": true,
+        "unique": true
+      }
+    }
+  },
+  "suggest:max_allowed_negative": {
+    "label": "suggest:max_allowed_negative",
+    "error": "ValueError: max_allowed_values must be non-negative"
+  },
+  "suggest:not_dataframe": {
+    "label": "suggest:not_dataframe",
+    "error": "TypeError: df must be a pandas.DataFrame, got list"
+  },
+  "suggest_bool_max": {
+    "label": "suggest_bool_max",
+    "error": "TypeError: max_allowed_values must be an integer"
+  },
+  "suggest_duplicate_columns": {
+    "label": "suggest_duplicate_columns",
+    "error": "ValueError: DataFrame contains duplicate column names; suggest_rules cannot resolve columns unambiguously"
+  },
+  "suggest_non_string_columns": {
+    "label": "suggest_non_string_columns",
+    "error": "TypeError: DataFrame columns must be strings for suggest_rules"
+  },
+  "suggest_schema_shorthand": {
+    "label": "schema_shorthand",
+    "passed": false,
+    "str": "Validation failed: 2 of 6 checks failed\n  \u2713 RequiredColumns(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(score)\n  \u2713 NotNull(score)\n  \u2717 AllowedValues(status)  missing_column  column 'status' not found\n  \u2717 DType(status)          missing_column  column 'status' not found",
+    "frame": {
+      "rule_index": [
+        4,
+        5
+      ],
+      "rule_type": [
+        "AllowedValues",
+        "DType"
+      ],
+      "columns": [
+        [
+          "status"
+        ],
+        [
+          "status"
+        ]
+      ],
+      "reason": [
+        "missing_column",
+        "missing_column"
+      ],
+      "row_positions": [
+        [],
+        []
+      ],
+      "n_rows": [
+        0,
+        0
+      ],
+      "detail": [
+        "column 'status' not found",
+        "column 'status' not found"
+      ]
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "RequiredColumns",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "NumericRange",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NotNull",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "AllowedValues",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      },
+      {
+        "rule_index": 5,
+        "rule_type": "DType",
+        "columns": [
+          "status"
+        ],
+        "passed": false
+      }
+    ],
+    "violations": [
+      {
+        "reason": "missing_column",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [],
+        "detail": "column 'status' not found",
+        "repr": "Violation(reason='missing_column', columns=('status',), row_positions=(), detail=\"column 'status' not found\")"
+      },
+      {
+        "reason": "missing_column",
+        "columns": [
+          "status"
+        ],
+        "row_positions": [],
+        "detail": "column 'status' not found",
+        "repr": "Violation(reason='missing_column', columns=('status',), row_positions=(), detail=\"column 'status' not found\")"
+      }
+    ]
+  },
+  "suggest_schema_list_mixed": {
+    "label": "schema_list_mixed",
+    "passed": true,
+    "str": "Validation passed: 5 checks\n  \u2713 RequiredColumns(id)\n  \u2713 Unique(id)\n  \u2713 NotNull(id)\n  \u2713 NumericRange(score)\n  \u2713 DType(score)",
+    "frame": {
+      "rule_index": [],
+      "rule_type": [],
+      "columns": [],
+      "reason": [],
+      "row_positions": [],
+      "n_rows": [],
+      "detail": []
+    },
+    "checks": [
+      {
+        "rule_index": 0,
+        "rule_type": "RequiredColumns",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 1,
+        "rule_type": "Unique",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 2,
+        "rule_type": "NotNull",
+        "columns": [
+          "id"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 3,
+        "rule_type": "NumericRange",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      },
+      {
+        "rule_index": 4,
+        "rule_type": "DType",
+        "columns": [
+          "score"
+        ],
+        "passed": true
+      }
+    ],
+    "violations": []
+  },
+  "schema_empty_columns": {
+    "label": "schema_empty_columns",
+    "error": "ValueError: rules must contain at least one rule"
+  },
+  "schema_unknown_key": {
+    "label": "schema_unknown_key",
+    "error": "ValueError: Unknown rule 'nope' for column 'id'.\nValid rule keys: required, not_null, unique, range, allowed, matches, dtype, custom."
+  },
+  "schema_composite_unique": {
+    "label": "schema_composite_unique",
+    "error": "ValueError: Composite keys are not supported in schema shorthand for column 'id'; use Unique(['a', 'b']) explicitly."
+  },
+  "schema_invalid_range": {
+    "label": "schema_invalid_range",
+    "error": "ValueError: Invalid arguments for rule 'range' on column 'score': minimum must not be greater than maximum"
+  },
+  "schema_invalid_allowed_type": {
+    "label": "schema_invalid_allowed_type",
+    "error": "TypeError: Invalid arguments for rule 'allowed' on column 'status': expected a list/tuple/set of values or a mapping with a 'values' entry, got str."
+  },
+  "schema_non_string_column": {
+    "label": "schema_non_string_column",
+    "error": "TypeError: schema column names must be strings, got int"
+  },
+  "schema_empty_column": {
+    "label": "schema_empty_column",
+    "error": "ValueError: Column 'id' has no rules; each column needs at least one rule."
+  },
+  "errors": {
+    "non_dataframe": {
+      "label": "non_dataframe",
+      "error": "TypeError: df must be a pandas.DataFrame, got list"
+    },
+    "string_rules": {
+      "label": "string_rules",
+      "error": "TypeError: rules must be an iterable of rule objects, not a string"
+    },
+    "single_rule": {
+      "label": "single_rule",
+      "error": "TypeError: rules must be an iterable of rule objects, not a single rule"
+    },
+    "empty_rules": {
+      "label": "empty_rules",
+      "error": "ValueError: rules must contain at least one rule"
+    },
+    "non_rule_element": {
+      "label": "non_rule_element",
+      "error": "TypeError: rules[1] must be a rule object, got str"
+    },
+    "non_iterable_rules": {
+      "label": "non_iterable_rules",
+      "error": "TypeError: rules must be an iterable of rule objects"
+    },
+    "missing_column_only": {
+      "label": "missing_column_only",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 RequiredColumns(absent)  missing_column  column 'absent' not found",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "RequiredColumns"
+        ],
+        "columns": [
+          [
+            "absent"
+          ]
+        ],
+        "reason": [
+          "missing_column"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "column 'absent' not found"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "RequiredColumns",
+          "columns": [
+            "absent"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "missing_column",
+          "columns": [
+            "absent"
+          ],
+          "row_positions": [],
+          "detail": "column 'absent' not found",
+          "repr": "Violation(reason='missing_column', columns=('absent',), row_positions=(), detail=\"column 'absent' not found\")"
+        }
+      ]
+    },
+    "ambiguous_column": {
+      "label": "ambiguous_column",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NotNull(id)  ambiguous_column  column 'id' appears more than once",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "NotNull"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "ambiguous_column"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "column 'id' appears more than once"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "NotNull",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "ambiguous_column",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "column 'id' appears more than once",
+          "repr": "Violation(reason='ambiguous_column', columns=('id',), row_positions=(), detail=\"column 'id' appears more than once\")"
+        }
+      ]
+    },
+    "custom_raises": {
+      "label": "custom_raises",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: ZeroDivisionError: division by zero",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: ZeroDivisionError: division by zero"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: ZeroDivisionError: division by zero",
+          "repr": "Violation(reason='custom_error', columns=('id',), row_positions=(), detail='Custom check error: ZeroDivisionError: division by zero')"
+        }
+      ]
+    },
+    "custom_wrong_length": {
+      "label": "custom_wrong_length",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned 2 values, expected 3",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: func returned 2 values, expected 3"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: func returned 2 values, expected 3",
+          "repr": "Violation(reason='custom_error', columns=('id',), row_positions=(), detail='Custom check error: func returned 2 values, expected 3')"
+        }
+      ]
+    },
+    "custom_nan_result": {
+      "label": "custom_nan_result",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: func returned non-boolean values (NaN or other types)"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: func returned non-boolean values (NaN or other types)",
+          "repr": "Violation(reason='custom_error', columns=('id',), row_positions=(), detail='Custom check error: func returned non-boolean values (NaN or other types)')"
+        }
+      ]
+    },
+    "custom_non_array": {
+      "label": "custom_non_array",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func must return a boolean Series or array",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: func must return a boolean Series or array"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: func must return a boolean Series or array",
+          "repr": "Violation(reason='custom_error', columns=('id',), row_positions=(), detail='Custom check error: func must return a boolean Series or array')"
+        }
+      ]
+    },
+    "custom_non_bool": {
+      "label": "custom_non_bool",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: func returned non-boolean values (NaN or other types)"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: func returned non-boolean values (NaN or other types)",
+          "repr": "Violation(reason='custom_error', columns=('id',), row_positions=(), detail='Custom check error: func returned non-boolean values (NaN or other types)')"
+        }
+      ]
+    },
+    "custom_reason_failure": {
+      "label": "custom_reason_failure",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  id_too_small  1 row   [0]  | 1 row did not satisfy custom rule 'id_too_small'",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "id_too_small"
+        ],
+        "row_positions": [
+          [
+            0
+          ]
+        ],
+        "n_rows": [
+          1
+        ],
+        "detail": [
+          "1 row did not satisfy custom rule 'id_too_small'"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "id_too_small",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [
+            0
+          ],
+          "detail": "1 row did not satisfy custom rule 'id_too_small'",
+          "repr": "Violation(reason='id_too_small', columns=('id',), row_positions=(0,), detail=\"1 row did not satisfy custom rule 'id_too_small'\")"
+        }
+      ]
+    },
+    "custom_multi_column": {
+      "label": "custom_multi_column",
+      "passed": true,
+      "str": "Validation passed: 1 checks\n  \u2713 Custom(id, score)",
+      "frame": {
+        "rule_index": [],
+        "rule_type": [],
+        "columns": [],
+        "reason": [],
+        "row_positions": [],
+        "n_rows": [],
+        "detail": []
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id",
+            "score"
+          ],
+          "passed": true
+        }
+      ],
+      "violations": []
+    },
+    "custom_multi_column_error": {
+      "label": "custom_multi_column_error",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id, score)  custom_error  Custom check error: func must return a boolean Series or array",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Custom"
+        ],
+        "columns": [
+          [
+            "id",
+            "score"
+          ]
+        ],
+        "reason": [
+          "custom_error"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "Custom check error: func must return a boolean Series or array"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Custom",
+          "columns": [
+            "id",
+            "score"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "custom_error",
+          "columns": [
+            "id",
+            "score"
+          ],
+          "row_positions": [],
+          "detail": "Custom check error: func must return a boolean Series or array",
+          "repr": "Violation(reason='custom_error', columns=('id', 'score'), row_positions=(), detail='Custom check error: func must return a boolean Series or array')"
+        }
+      ]
+    },
+    "allowed_uncomparable": {
+      "label": "allowed_uncomparable",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 AllowedValues(arr)  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                        incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                        not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')",
+      "frame": {
+        "rule_index": [
+          0,
+          0,
+          0
+        ],
+        "rule_type": [
+          "AllowedValues",
+          "AllowedValues",
+          "AllowedValues"
+        ],
+        "columns": [
+          [
+            "arr"
+          ],
+          [
+            "arr"
+          ],
+          [
+            "arr"
+          ]
+        ],
+        "reason": [
+          "missing_value",
+          "incompatible_value",
+          "not_allowed"
+        ],
+        "row_positions": [
+          [
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "n_rows": [
+          1,
+          2,
+          1
+        ],
+        "detail": [
+          "1 missing value in 'arr'",
+          "2 values in 'arr' could not be compared with any allowed value",
+          "1 value in 'arr' not in allowed values (e.g. 's')"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "AllowedValues",
+          "columns": [
+            "arr"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "missing_value",
+          "columns": [
+            "arr"
+          ],
+          "row_positions": [
+            3
+          ],
+          "detail": "1 missing value in 'arr'",
+          "repr": "Violation(reason='missing_value', columns=('arr',), row_positions=(3,), detail=\"1 missing value in 'arr'\")"
+        },
+        {
+          "reason": "incompatible_value",
+          "columns": [
+            "arr"
+          ],
+          "row_positions": [
+            0,
+            1
+          ],
+          "detail": "2 values in 'arr' could not be compared with any allowed value",
+          "repr": "Violation(reason='incompatible_value', columns=('arr',), row_positions=(0, 1), detail=\"2 values in 'arr' could not be compared with any allowed value\")"
+        },
+        {
+          "reason": "not_allowed",
+          "columns": [
+            "arr"
+          ],
+          "row_positions": [
+            2
+          ],
+          "detail": "1 value in 'arr' not in allowed values (e.g. 's')",
+          "repr": "Violation(reason='not_allowed', columns=('arr',), row_positions=(2,), detail=\"1 value in 'arr' not in allowed values (e.g. 's')\")"
+        }
+      ]
+    },
+    "allowed_unhashable_key": {
+      "label": "allowed_unhashable_key",
+      "error": "TypeError: allowed_values must contain only immutable scalars or recursively immutable tuples/frozensets"
+    },
+    "matches_non_string": {
+      "label": "matches_non_string",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Matches(id)  incompatible_value  3 rows   [0, 1, 2]\n    3 values in 'id' is not a string and cannot be matched",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Matches"
+        ],
+        "columns": [
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "incompatible_value"
+        ],
+        "row_positions": [
+          [
+            0,
+            1,
+            2
+          ]
+        ],
+        "n_rows": [
+          3
+        ],
+        "detail": [
+          "3 values in 'id' is not a string and cannot be matched"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Matches",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "incompatible_value",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [
+            0,
+            1,
+            2
+          ],
+          "detail": "3 values in 'id' is not a string and cannot be matched",
+          "repr": "Violation(reason='incompatible_value', columns=('id',), row_positions=(0, 1, 2), detail=\"3 values in 'id' is not a string and cannot be matched\")"
+        }
+      ]
+    },
+    "unique_unhashable": {
+      "label": "unique_unhashable",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Unique(meta)  incompatible_value  2 rows   [0, 1]\n    2 values in 'meta' could not be hashed (unhashable key value)",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "Unique"
+        ],
+        "columns": [
+          [
+            "meta"
+          ]
+        ],
+        "reason": [
+          "incompatible_value"
+        ],
+        "row_positions": [
+          [
+            0,
+            1
+          ]
+        ],
+        "n_rows": [
+          2
+        ],
+        "detail": [
+          "2 values in 'meta' could not be hashed (unhashable key value)"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Unique",
+          "columns": [
+            "meta"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "incompatible_value",
+          "columns": [
+            "meta"
+          ],
+          "row_positions": [
+            0,
+            1
+          ],
+          "detail": "2 values in 'meta' could not be hashed (unhashable key value)",
+          "repr": "Violation(reason='incompatible_value', columns=('meta',), row_positions=(0, 1), detail=\"2 values in 'meta' could not be hashed (unhashable key value)\")"
+        }
+      ]
+    },
+    "range_inclusive_exclusive": {
+      "label": "range_inclusive_exclusive",
+      "passed": true,
+      "str": "Validation passed: 2 checks\n  \u2713 NumericRange(score)\n  \u2713 NumericRange(score)",
+      "frame": {
+        "rule_index": [],
+        "rule_type": [],
+        "columns": [],
+        "reason": [],
+        "row_positions": [],
+        "n_rows": [],
+        "detail": []
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "NumericRange",
+          "columns": [
+            "score"
+          ],
+          "passed": true
+        },
+        {
+          "rule_index": 1,
+          "rule_type": "NumericRange",
+          "columns": [
+            "score"
+          ],
+          "passed": true
+        }
+      ],
+      "violations": []
+    },
+    "range_both_sides": {
+      "label": "range_both_sides",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange(v)  out_of_range  2 rows   [0, 1]\n    2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "NumericRange"
+        ],
+        "columns": [
+          [
+            "v"
+          ]
+        ],
+        "reason": [
+          "out_of_range"
+        ],
+        "row_positions": [
+          [
+            0,
+            1
+          ]
+        ],
+        "n_rows": [
+          2
+        ],
+        "detail": [
+          "2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "NumericRange",
+          "columns": [
+            "v"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "out_of_range",
+          "columns": [
+            "v"
+          ],
+          "row_positions": [
+            0,
+            1
+          ],
+          "detail": "2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)",
+          "repr": "Violation(reason='out_of_range', columns=('v',), row_positions=(0, 1), detail=\"2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)\")"
+        }
+      ]
+    },
+    "range_empty": {
+      "label": "range_empty",
+      "passed": true,
+      "str": "Validation passed: 1 checks\n  \u2713 NumericRange(v)",
+      "frame": {
+        "rule_index": [],
+        "rule_type": [],
+        "columns": [],
+        "reason": [],
+        "row_positions": [],
+        "n_rows": [],
+        "detail": []
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "NumericRange",
+          "columns": [
+            "v"
+          ],
+          "passed": true
+        }
+      ],
+      "violations": []
+    },
+    "range_object_dtype": {
+      "label": "range_object_dtype",
+      "passed": false,
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange(v)  incompatible_dtype  column 'v' has dtype str, expected a numeric dtype",
+      "frame": {
+        "rule_index": [
+          0
+        ],
+        "rule_type": [
+          "NumericRange"
+        ],
+        "columns": [
+          [
+            "v"
+          ]
+        ],
+        "reason": [
+          "incompatible_dtype"
+        ],
+        "row_positions": [
+          []
+        ],
+        "n_rows": [
+          0
+        ],
+        "detail": [
+          "column 'v' has dtype str, expected a numeric dtype"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "NumericRange",
+          "columns": [
+            "v"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "incompatible_dtype",
+          "columns": [
+            "v"
+          ],
+          "row_positions": [],
+          "detail": "column 'v' has dtype str, expected a numeric dtype",
+          "repr": "Violation(reason='incompatible_dtype', columns=('v',), row_positions=(), detail=\"column 'v' has dtype str, expected a numeric dtype\")"
+        }
+      ]
+    },
+    "dtype_all_kinds_wrong": {
+      "label": "dtype_all_kinds_wrong",
+      "passed": false,
+      "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType(id)      wrong_dtype  column 'id' has dtype int64, expected float\n  \u2717 DType(score)   wrong_dtype  column 'score' has dtype float64, expected integer\n  \u2717 DType(active)  wrong_dtype  column 'active' has dtype bool, expected string\n  \u2717 DType(name)    wrong_dtype  column 'name' has dtype str, expected datetime\n  \u2717 DType(when)    wrong_dtype  column 'when' has dtype datetime64[us], expected category\n  \u2717 DType(bucket)  wrong_dtype  column 'bucket' has dtype category, expected numeric\n  \u2717 DType(id)      wrong_dtype  column 'id' has dtype int64, expected bool",
+      "frame": {
+        "rule_index": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "rule_type": [
+          "DType",
+          "DType",
+          "DType",
+          "DType",
+          "DType",
+          "DType",
+          "DType"
+        ],
+        "columns": [
+          [
+            "id"
+          ],
+          [
+            "score"
+          ],
+          [
+            "active"
+          ],
+          [
+            "name"
+          ],
+          [
+            "when"
+          ],
+          [
+            "bucket"
+          ],
+          [
+            "id"
+          ]
+        ],
+        "reason": [
+          "wrong_dtype",
+          "wrong_dtype",
+          "wrong_dtype",
+          "wrong_dtype",
+          "wrong_dtype",
+          "wrong_dtype",
+          "wrong_dtype"
+        ],
+        "row_positions": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
+        "n_rows": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "detail": [
+          "column 'id' has dtype int64, expected float",
+          "column 'score' has dtype float64, expected integer",
+          "column 'active' has dtype bool, expected string",
+          "column 'name' has dtype str, expected datetime",
+          "column 'when' has dtype datetime64[us], expected category",
+          "column 'bucket' has dtype category, expected numeric",
+          "column 'id' has dtype int64, expected bool"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "DType",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 1,
+          "rule_type": "DType",
+          "columns": [
+            "score"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 2,
+          "rule_type": "DType",
+          "columns": [
+            "active"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 3,
+          "rule_type": "DType",
+          "columns": [
+            "name"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 4,
+          "rule_type": "DType",
+          "columns": [
+            "when"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 5,
+          "rule_type": "DType",
+          "columns": [
+            "bucket"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 6,
+          "rule_type": "DType",
+          "columns": [
+            "id"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "column 'id' has dtype int64, expected float",
+          "repr": "Violation(reason='wrong_dtype', columns=('id',), row_positions=(), detail=\"column 'id' has dtype int64, expected float\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "score"
+          ],
+          "row_positions": [],
+          "detail": "column 'score' has dtype float64, expected integer",
+          "repr": "Violation(reason='wrong_dtype', columns=('score',), row_positions=(), detail=\"column 'score' has dtype float64, expected integer\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "active"
+          ],
+          "row_positions": [],
+          "detail": "column 'active' has dtype bool, expected string",
+          "repr": "Violation(reason='wrong_dtype', columns=('active',), row_positions=(), detail=\"column 'active' has dtype bool, expected string\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "name"
+          ],
+          "row_positions": [],
+          "detail": "column 'name' has dtype str, expected datetime",
+          "repr": "Violation(reason='wrong_dtype', columns=('name',), row_positions=(), detail=\"column 'name' has dtype str, expected datetime\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "when"
+          ],
+          "row_positions": [],
+          "detail": "column 'when' has dtype datetime64[us], expected category",
+          "repr": "Violation(reason='wrong_dtype', columns=('when',), row_positions=(), detail=\"column 'when' has dtype datetime64[us], expected category\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "bucket"
+          ],
+          "row_positions": [],
+          "detail": "column 'bucket' has dtype category, expected numeric",
+          "repr": "Violation(reason='wrong_dtype', columns=('bucket',), row_positions=(), detail=\"column 'bucket' has dtype category, expected numeric\")"
+        },
+        {
+          "reason": "wrong_dtype",
+          "columns": [
+            "id"
+          ],
+          "row_positions": [],
+          "detail": "column 'id' has dtype int64, expected bool",
+          "repr": "Violation(reason='wrong_dtype', columns=('id',), row_positions=(), detail=\"column 'id' has dtype int64, expected bool\")"
+        }
+      ]
+    },
+    "pattern_full_and_search": {
+      "label": "pattern_full_and_search",
+      "passed": false,
+      "str": "Validation failed: 3 of 3 checks failed\n  \u2717 Matches(name)  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')\n  \u2717 Matches(name)  pattern_mismatch  2 rows   [1, 2]\n    2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')\n  \u2717 Matches(name)  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
+      "frame": {
+        "rule_index": [
+          0,
+          1,
+          2
+        ],
+        "rule_type": [
+          "Matches",
+          "Matches",
+          "Matches"
+        ],
+        "columns": [
+          [
+            "name"
+          ],
+          [
+            "name"
+          ],
+          [
+            "name"
+          ]
+        ],
+        "reason": [
+          "pattern_mismatch",
+          "pattern_mismatch",
+          "pattern_mismatch"
+        ],
+        "row_positions": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            1,
+            2
+          ]
+        ],
+        "n_rows": [
+          3,
+          2,
+          3
+        ],
+        "detail": [
+          "3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
+          "2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')",
+          "3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')"
+        ]
+      },
+      "checks": [
+        {
+          "rule_index": 0,
+          "rule_type": "Matches",
+          "columns": [
+            "name"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 1,
+          "rule_type": "Matches",
+          "columns": [
+            "name"
+          ],
+          "passed": false
+        },
+        {
+          "rule_index": 2,
+          "rule_type": "Matches",
+          "columns": [
+            "name"
+          ],
+          "passed": false
+        }
+      ],
+      "violations": [
+        {
+          "reason": "pattern_mismatch",
+          "columns": [
+            "name"
+          ],
+          "row_positions": [
+            0,
+            1,
+            2
+          ],
+          "detail": "3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
+          "repr": "Violation(reason='pattern_mismatch', columns=('name',), row_positions=(0, 1, 2), detail=\"3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')\")"
+        },
+        {
+          "reason": "pattern_mismatch",
+          "columns": [
+            "name"
+          ],
+          "row_positions": [
+            1,
+            2
+          ],
+          "detail": "2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')",
+          "repr": "Violation(reason='pattern_mismatch', columns=('name',), row_positions=(1, 2), detail=\"2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')\")"
+        },
+        {
+          "reason": "pattern_mismatch",
+          "columns": [
+            "name"
+          ],
+          "row_positions": [
+            0,
+            1,
+            2
+          ],
+          "detail": "3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
+          "repr": "Violation(reason='pattern_mismatch', columns=('name',), row_positions=(0, 1, 2), detail=\"3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')\")"
+        }
+      ]
+    }
+  }
+}

@@ -12,12 +12,15 @@ from bynat.caching.manager import CacheManager
 from bynat.cleaning._stats import HierarchicalStatsDict
 from bynat.cleaning.enrich.providers import Geocoder, RateSource, Translator
 from bynat.profiling.report import ProfileReport, ProfileReportDict
+from bynat.validation._types import Schema, SuggestionSchema
+from bynat.validation.results import ValidationReport
+from bynat.validation.rules import Rule
 
 __all__ = ['BynatAccessor']
 
 class BynatAccessor:
     r"""
-    bynat cleaning, enrichment, and export methods for any `pandas.DataFrame`.
+    bynat cleaning, enrichment, validation, and export methods for any `pandas.DataFrame`.
 
     Notes:
         Every transformation returns a new DataFrame and leaves the original
@@ -31,7 +34,8 @@ class BynatAccessor:
         original untouched. Cached methods (translation, geocoding, currency
         conversion, and NLP) use one shared `CacheManager` per cache directory:
         the `BYNAT_CACHE_DIR` environment variable or the default directory,
-        unless `with_cache(...)` selects another one.
+        unless `with_cache(...)` selects another one. `validate` is read-only:
+        it returns a `ValidationReport` and never modifies the wrapped frame.
 
     Example:
     ```
@@ -1139,6 +1143,93 @@ class BynatAccessor:
     @overload
     def profile(self, *columns: Any, output_type: type | None = None) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 
+
+    def validate(self, rules: Iterable[Rule] | Schema | SuggestionSchema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
+        r"""
+        Validate a DataFrame against a collection of declarative rules.
+
+        This is the `df.bynat` surface of `bynat.validation.validate`: rules are
+        evaluated in the order supplied, each check is reported independently,
+        and a data-dependent failure does not stop later rules.
+        `ValidationReport.passed` is True only when every check passes. The
+        wrapped frame is never modified, including when it has duplicate index
+        labels; findings use zero-based row positions rather than index labels.
+
+        Args:
+            rules: A non-empty iterable of rule objects, or a non-empty
+                column-first schema mapping. A schema maps column names to a
+                rule key, a mapping of rule keys to arguments, or a list mixing
+                those forms; composite ``Unique`` keys are not expressible in
+                the shorthand and must use the class directly.
+            unique_examples: Whether to select distinct examples by their
+                original repr before applying ``max_examples``. Defaults to True.
+            max_examples: Maximum number of examples per violation.
+                Defaults to 3.
+
+        Returns:
+            ValidationReport: One `CheckResult` per rule, in the order supplied.
+            Each check exposes `rule_index`, `rule_type`, `columns`, `passed`,
+            and `violations`.
+
+        Raises:
+            TypeError: If `rules` is a string or bytes, a single rule object, or
+                otherwise not iterable, or if any element is not a rule object.
+                Schema arguments with unsupported types also raise `TypeError`.
+            ValueError: If `rules` or a schema column is empty, or a schema rule
+                key is unknown or its arguments are invalid.
+
+        Notes:
+            The wrapped frame is not modified and there is no `inplace`
+            parameter. `BaseData.validate` and `bynat.validation.validate`
+            expose the same evaluator for other frame types.
+
+        Example:
+        ```
+            import bynat
+            import pandas as pd
+            from bynat.validation import NotNull, RequiredColumns, Unique
+
+            df = pd.DataFrame({"id": [1, 1, 2], "status": ["active", "paused", "unknown"]})
+
+            report = df.bynat.validate([RequiredColumns("id"), NotNull("status"), Unique("id")])
+            print(report.passed)  # False
+            print(report.checks[2].violations[0].reason)  # duplicate_value
+        ```
+        """
+        ...
+
+    def suggest_rules(self, *, max_allowed_values: int = 20) -> SuggestionSchema:
+        r"""
+        Build a readable, copy-pasteable starter schema for a DataFrame.
+
+        The suggestions are heuristics over the current data and should be
+        reviewed before use; observed minima and maxima are starting points,
+        not business rules. The wrapped frame is never modified. The result is
+        a column-first schema mapping suitable for ``validate``; column order
+        follows the frame and rule order is fixed.
+
+        Args:
+            max_allowed_values: Maximum distinct values before ``allowed`` is
+                omitted. Defaults to 20.
+
+        Returns:
+            SuggestionSchema: A column-first schema mapping.
+
+        Raises:
+            TypeError: If ``max_allowed_values`` is not an integer.
+            ValueError: If the frame contains duplicate column names or
+                ``max_allowed_values`` is negative.
+
+        Example:
+        ```
+            import pandas as pd
+
+            df = pd.DataFrame({"id": [1, 2], "age": [20, 30]})
+            schema = df.bynat.suggest_rules()
+            print(df.bynat.validate(schema).passed)  # True
+        ```
+        """
+        ...
 
     def get_categorical_distribution(self, x_col: str, top_n: int | None = None, show_others: bool = False, filters: dict[str, Any] | None = None, rules: list[dict[str, Any]] | None = None, orient: Literal['dict', 'list', 'series', 'split', 'tight', 'records', 'index'] = 'records', **kwargs: Any) -> dict[str, Any]:
         r"""

@@ -1,5 +1,6 @@
 """Rule-specific evaluators that turn one rule and a DataFrame into violations."""
 
+from collections.abc import Callable
 from numbers import Real
 from typing import cast
 
@@ -41,6 +42,67 @@ __all__ = [
 ]
 
 
+def _resolve_single_column(
+    df: pd.DataFrame, column: ColumnLabel
+) -> tuple[int | None, Violation | None]:
+    """Resolve one column label to a positional index or a resolution violation.
+
+    Args:
+        df: The DataFrame to inspect.
+        column: The target column label.
+
+    Returns:
+        ``(position, None)`` when ``column`` appears exactly once, otherwise
+        ``(None, violation)`` with a ``missing_column`` or
+        ``ambiguous_column`` violation.
+    """
+    position, reason = locate_single_column(df, column)
+    if reason == "missing_column":
+        return None, Violation(
+            "missing_column",
+            (column,),
+            (),
+            describe_missing_column(column),
+        )
+    if reason is not None:
+        return None, Violation(
+            "ambiguous_column",
+            (column,),
+            (),
+            describe_ambiguous_column(column),
+        )
+    assert position is not None
+    return position, None
+
+
+def _resolve_multi_columns(
+    df: pd.DataFrame, columns: tuple[ColumnLabel, ...]
+) -> tuple[tuple[int, ...], tuple[Violation, ...]]:
+    """Resolve a tuple of column labels in configured order.
+
+    Args:
+        df: The DataFrame to inspect.
+        columns: Target column labels in configured order.
+
+    Returns:
+        ``(positions, ())`` when every label resolves uniquely, otherwise
+        ``((), violations)`` containing one ``missing_column`` or
+        ``ambiguous_column`` violation per unresolvable label.
+    """
+    positions: list[int] = []
+    violations: list[Violation] = []
+    for column in columns:
+        position, violation = _resolve_single_column(df, column)
+        if violation is not None:
+            violations.append(violation)
+        else:
+            assert position is not None
+            positions.append(position)
+    if violations:
+        return (), tuple(violations)
+    return tuple(positions), ()
+
+
 def missing_column_violations(
     columns: tuple[ColumnLabel, ...], df: pd.DataFrame
 ) -> tuple[Violation, ...]:
@@ -54,28 +116,8 @@ def missing_column_violations(
         Violations for absent or duplicated labels; present labels produce no
         violation because column presence is independent of values.
     """
-    violations: list[Violation] = []
-    for column in columns:
-        position, reason = locate_single_column(df, column)
-        if reason == "missing_column":
-            violations.append(
-                Violation(
-                    "missing_column",
-                    (column,),
-                    (),
-                    describe_missing_column(column),
-                )
-            )
-        elif reason is not None:
-            violations.append(
-                Violation(
-                    "ambiguous_column",
-                    (column,),
-                    (),
-                    describe_ambiguous_column(column),
-                )
-            )
-    return tuple(violations)
+    _, violations = _resolve_multi_columns(df, columns)
+    return violations
 
 
 def missing_value_violations(
@@ -96,25 +138,9 @@ def missing_value_violations(
     """
     violations: list[Violation] = []
     for column in columns:
-        position, reason = locate_single_column(df, column)
-        if reason == "missing_column":
-            violations.append(
-                Violation(
-                    "missing_column",
-                    (column,),
-                    (),
-                    describe_missing_column(column),
-                )
-            )
-        elif reason is not None:
-            violations.append(
-                Violation(
-                    "ambiguous_column",
-                    (column,),
-                    (),
-                    describe_ambiguous_column(column),
-                )
-            )
+        position, violation = _resolve_single_column(df, column)
+        if violation is not None:
+            violations.append(violation)
         else:
             assert position is not None
             row_positions = missing_value_positions(df.iloc[:, position])
@@ -158,35 +184,12 @@ def unique_violations(
         positions are zero-based positions, never DataFrame index labels, and
         are ascending within each finding.
     """
-    positions: dict[ColumnLabel, int] = {}
-    violations: list[Violation] = []
-    for column in rule.columns:
-        position, reason = locate_single_column(df, column)
-        if reason == "missing_column":
-            violations.append(
-                Violation(
-                    "missing_column",
-                    (column,),
-                    (),
-                    describe_missing_column(column),
-                )
-            )
-        elif reason is not None:
-            violations.append(
-                Violation(
-                    "ambiguous_column",
-                    (column,),
-                    (),
-                    describe_ambiguous_column(column),
-                )
-            )
-        else:
-            assert position is not None
-            positions[column] = position
-    if violations:
-        return tuple(violations)
+    column_positions, resolution_violations = _resolve_multi_columns(df, rule.columns)
+    if resolution_violations:
+        return resolution_violations
 
-    groups = unique_key_groups(df, positions)
+    violations: list[Violation] = []
+    groups = unique_key_groups(df, column_positions)
     missing_rows = groups.missing_rows
     missing_positions = tuple(
         row_position for row_position, missing in enumerate(missing_rows) if missing
@@ -227,7 +230,7 @@ def unique_violations(
                     rule.columns,
                     tuple(duplicates),
                     df,
-                    positions,
+                    dict(zip(rule.columns, column_positions)),
                     unique_examples=options.unique_examples,
                     max_examples=options.max_examples,
                 ),
@@ -262,25 +265,9 @@ def numeric_range_violations(
         both findings occur, ``missing_value`` precedes ``out_of_range``.
     """
     column = rule.column
-    position, reason = locate_single_column(df, column)
-    if reason == "missing_column":
-        return (
-            Violation(
-                "missing_column",
-                (column,),
-                (),
-                describe_missing_column(column),
-            ),
-        )
-    if reason is not None:
-        return (
-            Violation(
-                "ambiguous_column",
-                (column,),
-                (),
-                describe_ambiguous_column(column),
-            ),
-        )
+    position, resolution_violation = _resolve_single_column(df, column)
+    if resolution_violation is not None:
+        return (resolution_violation,)
     assert position is not None
     if len(df) == 0:
         return ()
@@ -358,28 +345,13 @@ def allowed_values_violations(
         candidate produces a valid match. Findings are ordered
         ``missing_value``, ``incompatible_value``, then ``not_allowed``, one
         aggregated finding per category with ascending zero-based positions.
-        Details never contain raw cell values.
+        Incompatible-value details never contain raw cell values;
+        disallowed-value details include example values.
     """
     column = rule.column
-    position, reason = locate_single_column(df, column)
-    if reason == "missing_column":
-        return (
-            Violation(
-                "missing_column",
-                (column,),
-                (),
-                describe_missing_column(column),
-            ),
-        )
-    if reason is not None:
-        return (
-            Violation(
-                "ambiguous_column",
-                (column,),
-                (),
-                describe_ambiguous_column(column),
-            ),
-        )
+    position, resolution_violation = _resolve_single_column(df, column)
+    if resolution_violation is not None:
+        return (resolution_violation,)
     assert position is not None
     if len(df) == 0:
         return ()
@@ -470,28 +442,12 @@ def dtype_violations(rule: DType, df: pd.DataFrame) -> tuple[Violation, ...]:
         target cannot be resolved exactly once, with no positions. Otherwise,
         one ``wrong_dtype`` violation with no positions when the column dtype
         does not match the rule, or an empty tuple when it does. Empty frames
-        are still dtype-checked.
+        Empty frames are still dtype-checked.
     """
     column = rule.column
-    position, reason = locate_single_column(df, column)
-    if reason == "missing_column":
-        return (
-            Violation(
-                "missing_column",
-                (column,),
-                (),
-                describe_missing_column(column),
-            ),
-        )
-    if reason is not None:
-        return (
-            Violation(
-                "ambiguous_column",
-                (column,),
-                (),
-                describe_ambiguous_column(column),
-            ),
-        )
+    position, resolution_violation = _resolve_single_column(df, column)
+    if resolution_violation is not None:
+        return (resolution_violation,)
     assert position is not None
     series = df.iloc[:, position]
     if not matches_dtype_kind(series.dtype, series, rule.kind):
@@ -532,25 +488,9 @@ def matches_violations(
         ``pattern_mismatch``.
     """
     column = rule.column
-    position, reason = locate_single_column(df, column)
-    if reason == "missing_column":
-        return (
-            Violation(
-                "missing_column",
-                (column,),
-                (),
-                describe_missing_column(column),
-            ),
-        )
-    if reason is not None:
-        return (
-            Violation(
-                "ambiguous_column",
-                (column,),
-                (),
-                describe_ambiguous_column(column),
-            ),
-        )
+    position, resolution_violation = _resolve_single_column(df, column)
+    if resolution_violation is not None:
+        return (resolution_violation,)
     assert position is not None
     if len(df) == 0:
         return ()
@@ -646,36 +586,13 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         Row positions are mapped back to the full frame positionally, so a
         duplicate index cannot shift them.
     """
-    positions: dict[ColumnLabel, int] = {}
-    violations: list[Violation] = []
-    for column in rule.columns:
-        position, reason = locate_single_column(df, column)
-        if reason == "missing_column":
-            violations.append(
-                Violation(
-                    "missing_column",
-                    (column,),
-                    (),
-                    describe_missing_column(column),
-                )
-            )
-        elif reason is not None:
-            violations.append(
-                Violation(
-                    "ambiguous_column",
-                    (column,),
-                    (),
-                    describe_ambiguous_column(column),
-                )
-            )
-        else:
-            assert position is not None
-            positions[column] = position
-    if violations:
-        return tuple(violations)
+    column_positions, resolution_violations = _resolve_multi_columns(df, rule.columns)
+    if resolution_violations:
+        return resolution_violations
 
+    violations: list[Violation] = []
     missing_mask = np.zeros(len(df), dtype=bool)
-    for position in positions.values():
+    for position in column_positions:
         missing_mask |= df.iloc[:, position].isna().to_numpy()
     missing_positions = tuple(int(position) for position in missing_mask.nonzero()[0])
     if rule.missing_policy == "fail" and missing_positions:
@@ -692,13 +609,15 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
     if not valid_positions:
         return tuple(violations)
 
-    subset = df.iloc[list(valid_positions), list(positions.values())]
+    subset = df.iloc[list(valid_positions), list(column_positions)]
     function_argument = subset.iloc[:, 0] if len(rule.columns) == 1 else subset
     try:
-        result = rule.func(function_argument)
+        result = cast(
+            Callable[[pd.Series | pd.DataFrame], object], rule.func
+        )(function_argument)
     except Exception as exc:
         violations.append(
-            Violation._trusted(
+            Violation(
                 "custom_error",
                 rule.columns,
                 (),
@@ -715,11 +634,11 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         values = list(result)
     else:
         violations.append(
-            Violation._trusted(
+            Violation(
                 "custom_error",
                 rule.columns,
                 (),
-                "Custom check error: func must return a boolean Series or array",
+                describe_custom_error("func must return a boolean Series or array"),
             )
         )
         return tuple(violations)
@@ -728,35 +647,37 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         length = len(values)
     except TypeError:
         violations.append(
-            Violation._trusted(
+            Violation(
                 "custom_error",
                 rule.columns,
                 (),
-                "Custom check error: func must return a boolean Series or array",
+                describe_custom_error("func must return a boolean Series or array"),
             )
         )
         return tuple(violations)
 
     if length != len(valid_positions):
         violations.append(
-            Violation._trusted(
+            Violation(
                 "custom_error",
                 rule.columns,
                 (),
-                f"Custom check error: func returned {length} values, "
-                f"expected {len(valid_positions)}",
+                describe_custom_error(
+                    f"func returned {length} values, expected {len(valid_positions)}"
+                ),
             )
         )
         return tuple(violations)
 
     if not all(isinstance(value, (bool, np.bool_)) for value in values):
         violations.append(
-            Violation._trusted(
+            Violation(
                 "custom_error",
                 rule.columns,
                 (),
-                "Custom check error: func returned non-boolean values "
-                "(NaN or other types)",
+                describe_custom_error(
+                    "func returned non-boolean values (NaN or other types)"
+                ),
             )
         )
         return tuple(violations)
@@ -825,7 +746,7 @@ def _out_of_range_detail(
 
     Returns:
         A single-line message with the count, the failing bound, and up to
-        three example values.
+        ``max_examples`` example values.
     """
 
     def side(value: object) -> str:

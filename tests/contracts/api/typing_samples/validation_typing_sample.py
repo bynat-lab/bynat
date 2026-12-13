@@ -17,7 +17,6 @@ from bynat import validation
 from bynat.cleaning import BaseData
 from bynat.pandas_typing import DataFrame
 from bynat.validation._schema import compile_schema
-from bynat.validation._suggestions import SuggestionSchema
 from bynat.validation._types import ColumnLabel, ColumnLabelInput, RuleKey, RuleSpec
 
 frame = DataFrame({
@@ -222,7 +221,7 @@ def _schema_contract(frame: DataFrame) -> None:
     assert_type(compile_schema(schema), list[validation.rules.Rule])
 
     suggested = validation.suggest_rules(frame)
-    assert_type(suggested, SuggestionSchema)
+    assert_type(suggested, validation.SuggestionSchema)
     report = validation.validate(frame, suggested)
     assert_type(report, validation.ValidationReport)
 
@@ -250,3 +249,41 @@ def _schema_contract(frame: DataFrame) -> None:
     assert_type(
         validation.validate(frame, accessor_schema), validation.ValidationReport
     )
+
+
+def _check_series(s: pd.Series) -> pd.Series:
+    return s > 0
+
+
+def _check_df(d: pd.DataFrame) -> pd.Series:
+    return d.iloc[:, 0].notna()
+
+
+def _extended_schema_and_custom_contract(frame: pd.DataFrame) -> None:
+    # Never invoked: covers Schema annotations, BaseData facades, and typed Custom callbacks.
+    schema: validation.Schema = {
+        0: ["required", "unique"],
+        "age": ["not_null", {"range": (18, 99)}],
+        "upper_bound": {"range": (None, 99)},
+        "status": {"allowed": {"active", "paused"}},
+    }
+    assert_type(validation.validate(frame, schema), validation.ValidationReport)
+    assert_type(BaseData(frame).validate(schema), validation.ValidationReport)
+    assert_type(
+        BaseData(frame).validate([
+            validation.Matches("status", r"^[a-z]+$"),
+            validation.DType("value", "float"),
+            validation.Custom("value", _positive),
+        ]),
+        validation.ValidationReport,
+    )
+
+    base_suggested = BaseData(frame).suggest_rules()
+    assert_type(base_suggested, validation.SuggestionSchema)
+    assert_type(validation.validate(frame, base_suggested), validation.ValidationReport)
+    assert_type(BaseData(frame).validate(base_suggested), validation.ValidationReport)
+
+    series_custom = validation.Custom("value", _check_series)
+    df_custom = validation.Custom(["id", "value"], _check_df)
+    assert_type(series_custom, validation.Custom)
+    assert_type(df_custom, validation.Custom)

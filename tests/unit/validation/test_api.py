@@ -1,5 +1,6 @@
 import importlib
 import inspect
+import typing
 
 import pandas as pd
 import pytest
@@ -49,6 +50,7 @@ def test_validation_package_exports_exact_public_all():
         "ensure_tuple",
         "has_unrepresentable_values",
         "infer_dtype_rule",
+        "is_hashable_series",
         "is_real_numeric_dtype",
         "is_supported_allowed_value",
         "locate_single_column",
@@ -172,3 +174,22 @@ def test_validate_accepts_rule_generators_for_supported_rules(frame):
     report = validate(frame, (rule for rule in [rule]))
     assert report.passed is True
     assert [check.rule_type for check in report.checks] == ["RequiredColumns"]
+
+
+def test_validate_module_does_not_expose_private_type_aliases():
+    for alias in (
+        "AllowedValue",
+        "RuleArgs",
+        "RuleSpec",
+        "RuleKey",
+        "AllowedScalar",
+        "NumericBound",
+    ):
+        assert not hasattr(validate_module, alias)
+
+
+def test_public_validation_functions_resolve_type_hints():
+    validate_hints = typing.get_type_hints(validate_module.validate)
+    suggest_hints = typing.get_type_hints(validation_package.suggest_rules)
+    assert "return" in validate_hints
+    assert "return" in suggest_hints

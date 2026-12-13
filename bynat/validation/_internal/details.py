@@ -24,7 +24,6 @@ __all__ = [
 ]
 
 
-_MAX_EXAMPLES = DEFAULT_MAX_EXAMPLES
 _EXAMPLE_CHARS = 40
 
 
@@ -48,6 +47,22 @@ def _truncate_example(text: str) -> str:
     return text if len(text) <= _EXAMPLE_CHARS else text[:_EXAMPLE_CHARS]
 
 
+def _clean_example_value(value: object) -> object:
+    """Convert NumPy scalars (including inside tuples) to Python scalars.
+
+    Args:
+        value: A raw cell value or tuple of cell values.
+
+    Returns:
+        The value with any ``np.generic`` scalars converted via ``.item()``.
+    """
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, tuple):
+        return tuple(_clean_example_value(item) for item in value)
+    return value
+
+
 def _example_parts(value: object) -> tuple[str, str]:
     """Return the deduplication key and display text for one value.
 
@@ -58,9 +73,7 @@ def _example_parts(value: object) -> tuple[str, str]:
         A tuple of the original representation (used for distinctness before
         truncation) and the truncated representation used in output.
     """
-    if isinstance(value, np.generic):
-        value = value.item()
-    text = repr(value)
+    text = repr(_clean_example_value(value))
     return text, _truncate_example(text)
 
 
@@ -121,7 +134,7 @@ def sample_cell_values(
     df: pd.DataFrame,
     column_positions: tuple[int, ...] | list[int],
     row_positions: tuple[int, ...] | list[int],
-    limit: int = _MAX_EXAMPLES,
+    limit: int = DEFAULT_MAX_EXAMPLES,
     *,
     unique_examples: bool = True,
 ) -> list[str]:
@@ -156,21 +169,9 @@ def sample_cell_values(
             if len(examples) == limit:
                 break
         return examples
-    positions = list(row_positions)[:limit]
-    if len(column_positions) == 1:
-        column_position = column_positions[0]
-        return [
-            _example(df.iloc[row_position, column_position])
-            for row_position in positions
-        ]
     return [
-        _example(
-            tuple(
-                df.iloc[row_position, column_position]
-                for column_position in column_positions
-            )
-        )
-        for row_position in positions
+        _example(_sample_value(df, column_positions, row_position))
+        for row_position in list(row_positions)[:limit]
     ]
 
 
@@ -179,7 +180,7 @@ def append_examples(message: str, examples: list[str]) -> str:
 
     Args:
         message: The base detail message.
-        examples: Up to three repr'd example values.
+        examples: Repr'd example values.
 
     Returns:
         The message with an examples clause, or the message unchanged.
@@ -219,7 +220,7 @@ def describe_duplicates(
     positions_by_column: dict[ColumnLabel, int],
     *,
     unique_examples: bool = True,
-    max_examples: int = _MAX_EXAMPLES,
+    max_examples: int = DEFAULT_MAX_EXAMPLES,
 ) -> str:
     """Describe a duplicate-value violation with example key values.
 
@@ -272,9 +273,7 @@ def describe_incompatible(
     """
     count = len(row_positions)
     noun = "value" if count == 1 else "values"
-    if isinstance(column, (str, int)) and not isinstance(column, bool):
-        label = repr(column)
-    elif isinstance(column, (tuple, list)):
+    if isinstance(column, (tuple, list)):
         label = _columns_label(tuple(normalize_column_label(item) for item in column))
     else:
         label = repr(normalize_column_label(column))

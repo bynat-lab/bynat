@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from numbers import Real
-from typing import cast, get_args
+from typing import cast, get_args, overload
 
 import pandas as pd
 
@@ -562,14 +562,34 @@ class Custom:
     """
 
     columns: tuple[ColumnLabel, ...]
-    func: Callable[[pd.Series | pd.DataFrame], object]
+    func: Callable[[pd.Series], object] | Callable[[pd.DataFrame], object]
     reason: str
     missing_policy: MissingPolicy
+
+    @overload
+    def __init__(
+        self,
+        columns: ColumnLabelInput,
+        func: Callable[[pd.Series], object],
+        *,
+        reason: str = "custom_failed",
+        missing_policy: MissingPolicy = "ignore",
+    ) -> None: ...
+
+    @overload
+    def __init__(
+        self,
+        columns: Iterable[ColumnLabelInput],
+        func: Callable[[pd.DataFrame], object] | Callable[[pd.Series], object],
+        *,
+        reason: str = "custom_failed",
+        missing_policy: MissingPolicy = "ignore",
+    ) -> None: ...
 
     def __init__(
         self,
         columns: ColumnLabelInput | Iterable[ColumnLabelInput],
-        func: Callable[[pd.Series | pd.DataFrame], object],
+        func: Callable[[pd.Series], object] | Callable[[pd.DataFrame], object],
         *,
         reason: str = "custom_failed",
         missing_policy: MissingPolicy = "ignore",

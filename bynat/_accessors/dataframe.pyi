@@ -1174,9 +1174,12 @@ class BynatAccessor:
         Raises:
             TypeError: If `rules` is a string or bytes, a single rule object, or
                 otherwise not iterable, or if any element is not a rule object.
-                Schema arguments with unsupported types also raise `TypeError`.
+                DataFrame column labels or schema arguments with unsupported
+                types also raise ``TypeError``. ``unique_examples`` must be a bool.
             ValueError: If `rules` or a schema column is empty, or a schema rule
-                key is unknown or its arguments are invalid.
+                key is unknown or its arguments are invalid, or
+                ``max_examples`` is not a non-bool integer greater than or equal
+                to 1.
 
         Notes:
             The wrapped frame is not modified and there is no `inplace`
@@ -1216,7 +1219,8 @@ class BynatAccessor:
             SuggestionSchema: A column-first schema mapping.
 
         Raises:
-            TypeError: If ``max_allowed_values`` is not an integer.
+            TypeError: If ``max_allowed_values`` is not an integer or a column
+                label is not a supported string/integer.
             ValueError: If the frame contains duplicate column labels or
                 ``max_allowed_values`` is negative.
 

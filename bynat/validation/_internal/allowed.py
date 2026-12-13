@@ -25,12 +25,42 @@ _PYTHON_IMMUTABLE_SCALARS: tuple[type[object], ...] = (
 # subclasses are deliberately absent so they cannot retain mutable state.
 
 
+_EXCLUDED_NUMPY_SCALAR_TYPES: frozenset[type[object]] = frozenset(
+    {
+        np.generic,
+        np.void,
+        np.object_,
+        np.number,
+        np.inexact,
+        np.integer,
+        np.signedinteger,
+        np.unsignedinteger,
+        np.floating,
+        np.complexfloating,
+        np.flexible,
+        np.character,
+    }
+)
+
 _NUMPY_SCALAR_TYPES: tuple[type[object], ...] = tuple(
     scalar
     for scalar in vars(np).values()
     if isinstance(scalar, type)
     and issubclass(scalar, np.generic)
-    and scalar is not np.generic
+    and scalar not in _EXCLUDED_NUMPY_SCALAR_TYPES
+)
+
+_EXACT_ALLOWED_SCALAR_TYPES: frozenset[type[object]] = frozenset(
+    {
+        *_PYTHON_IMMUTABLE_SCALARS,
+        date,
+        datetime,
+        time,
+        timedelta,
+        Decimal,
+        Fraction,
+        *_NUMPY_SCALAR_TYPES,
+    }
 )
 
 
@@ -51,13 +81,7 @@ def is_supported_allowed_value(value: object) -> bool:
         ``True`` when the value is an accepted immutable candidate or a
         recursively immutable tuple/frozenset of accepted candidates.
     """
-    if type(value) in _PYTHON_IMMUTABLE_SCALARS:
-        return True
-    if type(value) in (date, datetime, time, timedelta):
-        return True
-    if type(value) in (Decimal, Fraction):
-        return True
-    if type(value) in _NUMPY_SCALAR_TYPES:
+    if type(value) in _EXACT_ALLOWED_SCALAR_TYPES:
         return True
     if isinstance(value, tuple):
         return all(is_supported_allowed_value(item) for item in value)

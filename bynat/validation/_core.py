@@ -22,17 +22,7 @@ from ._evaluators import (
 )
 from ._internal import ExampleOptions, validate_frame_labels
 from ._schema import compile_schema
-from ._types import (
-    DEFAULT_MAX_EXAMPLES,
-    AllowedScalar,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    AllowedValue,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    NumericBound,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    RuleArgs,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    RuleKey,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    RuleSpec,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
-    Schema,
-    SuggestionSchema,
-)
+from ._types import DEFAULT_MAX_EXAMPLES, Schema, SuggestionSchema
 from .results import CheckResult, ValidationReport
 from .rules import (
     AllowedValues,
@@ -115,10 +105,12 @@ def run_validation(
     Raises:
         TypeError: If ``df`` is not a pandas DataFrame, if ``rules`` is a string
             or bytes, a single rule object, or otherwise not iterable, or if any
-            element is not a rule object. DataFrame column labels or schema arguments with unsupported
-            types also raise ``TypeError``.
+            element is not a rule object. DataFrame column labels or schema
+            arguments with unsupported types also raise ``TypeError``.
+            ``unique_examples`` must be a bool.
         ValueError: If ``rules`` or a schema column is empty, or a schema rule
-            key is unknown or its arguments are invalid.
+            key is unknown or its arguments are invalid, or ``max_examples``
+            is not a non-bool integer greater than or equal to 1.
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")

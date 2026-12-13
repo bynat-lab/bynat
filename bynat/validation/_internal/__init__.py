@@ -29,6 +29,7 @@ from .inference import (
     collect_distinct_values,
     has_unrepresentable_values,
     infer_dtype_rule,
+    is_hashable_series,
     sort_distinct_values,
     supports_allowed_rule,
 )
@@ -55,6 +56,7 @@ __all__ = [
     "ensure_tuple",
     "has_unrepresentable_values",
     "infer_dtype_rule",
+    "is_hashable_series",
     "is_real_numeric_dtype",
     "is_supported_allowed_value",
     "locate_single_column",

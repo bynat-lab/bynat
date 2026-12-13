@@ -19,12 +19,12 @@ from ._internal import normalize_column_label
 from ._types import (
     AllowedValue,
     ColumnLabel,
-    ColumnLabelInput,
     DTypeKind,
     NumericBound,
     RuleArgs,
     RuleKey,
     RuleSpec,
+    Schema,
 )
 from .rules import (
     AllowedValues,
@@ -44,7 +44,7 @@ _VALID_KEYS: tuple[RuleKey, ...] = get_args(RuleKey)
 _SequenceTypes = (list, tuple)
 
 
-def compile_schema(schema: Mapping[ColumnLabelInput, RuleSpec]) -> list[Rule]:
+def compile_schema(schema: Schema) -> list[Rule]:
     """Compile a column-first schema into rule objects.
 
     A schema maps each column label to a rule key (``"unique"``), a mapping of
@@ -111,7 +111,7 @@ def _compile_column(column: ColumnLabel, spec: RuleSpec) -> list[Rule]:
             raise ValueError(
                 f"Column {column!r} has no rules; each column needs at least one rule."
             )
-        return [_compile_rule(column, key, args) for key, args in spec.items()]
+        return [_compile_rule(column, key, cast(RuleArgs, args)) for key, args in spec.items()]
     if isinstance(spec, _SequenceTypes):
         if not spec:
             raise ValueError(
@@ -127,7 +127,8 @@ def _compile_column(column: ColumnLabel, spec: RuleSpec) -> list[Rule]:
                         f"Column {column!r} has no rules; each column needs at least one rule."
                     )
                 rules.extend(
-                    _compile_rule(column, key, args) for key, args in item.items()
+                    _compile_rule(column, key, cast(RuleArgs, args))
+                    for key, args in item.items()
                 )
             else:
                 raise TypeError(
@@ -190,131 +191,250 @@ def _compile_rule(column: ColumnLabel, key: str, args: RuleArgs) -> Rule:
             f"expected nothing or True, got {type(args).__name__}."
         )
     if key == "unique":
-        if args is None or args is True:
-            return Unique(column)
-        if isinstance(args, Mapping):
-            options = cast(dict[str, Any], dict(args))
-            return _build(column, key, lambda: Unique(column, **options))
-        if isinstance(args, (list, tuple)):
-            raise ValueError(
-                f"Composite keys are not supported in schema shorthand for column "
-                f"{column!r}; use Unique({list(args)!r}) explicitly."
-            )
-        raise TypeError(
-            f"Invalid arguments for rule 'unique' on column {column!r}: expected "
-            f"nothing, True, or a mapping of Unique arguments, got "
-            f"{type(args).__name__}."
-        )
+        return _compile_unique(column, args)
     if key == "range":
-        if isinstance(args, Mapping):
-            options = cast(dict[str, Any], dict(args))
-            return _build(
-                column,
-                key,
-                lambda: NumericRange(column, **options),
-            )
-        if isinstance(args, tuple) and len(args) == 2:
-            minimum, maximum = cast(tuple[NumericBound, NumericBound], args)
-            return _build(
-                column,
-                key,
-                lambda: NumericRange(column, minimum=minimum, maximum=maximum),
-            )
-        raise TypeError(
-            f"Invalid arguments for rule 'range' on column {column!r}: expected "
-            f"a (min, max) tuple or a mapping of NumericRange arguments, got "
-            f"{type(args).__name__}."
-        )
+        return _compile_range(column, args)
     if key == "allowed":
-        if isinstance(args, Mapping):
-            if "values" not in args:
-                raise ValueError(
-                    f"Invalid arguments for rule 'allowed' on column {column!r}: "
-                    "expected a 'values' entry or a list/tuple/set of values."
-                )
-            values = cast(Collection[AllowedValue], args["values"])
-            options = cast(
-                "dict[str, Any]",
-                {name: value for name, value in args.items() if name != "values"},
-            )
-            return _build(
-                column,
-                key,
-                lambda: AllowedValues(column, values, **options),
-            )
-        if isinstance(args, (list, tuple, set, frozenset)):
-            values = cast(Collection[AllowedValue], args)
-            return _build(column, key, lambda: AllowedValues(column, values))
-        raise TypeError(
-            f"Invalid arguments for rule 'allowed' on column {column!r}: expected "
-            f"a list/tuple/set of values or a mapping with a 'values' entry, got "
-            f"{type(args).__name__}."
-        )
+        return _compile_allowed(column, args)
     if key == "matches":
-        if isinstance(args, str):
-            return _build(column, key, lambda: Matches(column, args))
-        if isinstance(args, Mapping):
-            options = cast(dict[str, Any], dict(args))
-            pattern = cast(str, options.pop("pattern", None))
-            if pattern is None:
-                raise ValueError(
-                    f"Invalid arguments for rule 'matches' on column {column!r}: "
-                    "expected a pattern string or a mapping with a 'pattern' entry."
-                )
-            return _build(
-                column,
-                key,
-                lambda: Matches(column, pattern, **options),
-            )
-        raise TypeError(
-            f"Invalid arguments for rule 'matches' on column {column!r}: expected "
-            f"a pattern string or a mapping with a 'pattern' entry, got "
-            f"{type(args).__name__}."
-        )
+        return _compile_matches(column, args)
     if key == "dtype":
-        if isinstance(args, str):
-            return _build(column, key, lambda: DType(column, cast(DTypeKind, args)))
-        if isinstance(args, Mapping):
-            options = cast(dict[str, Any], dict(args))
-            kind = cast(str | None, options.pop("kind", None))
-            if kind is None:
-                raise ValueError(
-                    f"Invalid arguments for rule 'dtype' on column {column!r}: "
-                    "expected a kind string or a mapping with a 'kind' entry."
-                )
-            return _build(
-                column,
-                key,
-                lambda: DType(column, cast(DTypeKind, kind), **options),
-            )
-        raise TypeError(
-            f"Invalid arguments for rule 'dtype' on column {column!r}: expected "
-            f"a kind string or a mapping with a 'kind' entry, got "
-            f"{type(args).__name__}."
-        )
+        return _compile_dtype(column, args)
     if key == "custom":
-        custom_options: dict[str, Any] = {}
-        if callable(args):
-            func = args
-        elif isinstance(args, Mapping):
-            custom_options = dict(args)
-            func = custom_options.pop("func", None)
-            # The schema column is always the rule's target column.
-            custom_options.pop("columns", None)
-            if func is None:
-                raise ValueError(
-                    f"Invalid arguments for rule 'custom' on column {column!r}: "
-                    "expected a callable or a mapping with a 'func' entry."
-                )
-        else:
-            raise TypeError(
-                f"Invalid arguments for rule 'custom' on column {column!r}: "
-                f"expected a callable or a mapping with a 'func' entry, got "
-                f"{type(args).__name__}."
-            )
-        return _build(column, key, lambda: Custom(column, func, **custom_options))
+        return _compile_custom(column, args)
     # Unreachable: the key check above rejects every other value.
     raise AssertionError(f"unhandled rule key: {key!r}")
+
+
+def _compile_unique(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile a ``"unique"`` shorthand entry into a :class:`Unique` rule.
+
+    Args:
+        column: The target column label.
+        args: ``None``, ``True``, or a mapping of ``Unique`` keyword options.
+
+    Returns:
+        The constructed :class:`Unique` rule.
+
+    Raises:
+        TypeError: If ``args`` is not ``None``, ``True``, or a mapping.
+        ValueError: If ``args`` is a list/tuple (composite keys) or invalid
+            for ``Unique``.
+    """
+    if args is None or args is True:
+        return Unique(column)
+    if isinstance(args, Mapping):
+        options = cast(dict[str, Any], dict(args))
+        return _build(column, "unique", lambda: Unique(column, **options))
+    if isinstance(args, (list, tuple)):
+        raise ValueError(
+            f"Composite keys are not supported in schema shorthand for column "
+            f"{column!r}; use Unique({list(args)!r}) explicitly."
+        )
+    raise TypeError(
+        f"Invalid arguments for rule 'unique' on column {column!r}: expected "
+        f"nothing, True, or a mapping of Unique arguments, got "
+        f"{type(args).__name__}."
+    )
+
+
+def _compile_range(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile a ``"range"`` shorthand entry into a :class:`NumericRange` rule.
+
+    Args:
+        column: The target column label.
+        args: A ``(minimum, maximum)`` 2-tuple or a mapping of
+            ``NumericRange`` keyword options.
+
+    Returns:
+        The constructed :class:`NumericRange` rule.
+
+    Raises:
+        TypeError: If ``args`` is not a 2-tuple or mapping, or ``NumericRange``
+            rejects the argument types.
+        ValueError: If ``NumericRange`` rejects the bound values.
+    """
+    if isinstance(args, Mapping):
+        options = cast(dict[str, Any], dict(args))
+        return _build(
+            column,
+            "range",
+            lambda: NumericRange(column, **options),
+        )
+    if isinstance(args, tuple) and len(args) == 2:
+        minimum, maximum = cast(
+            tuple[NumericBound | None, NumericBound | None], args
+        )
+        return _build(
+            column,
+            "range",
+            lambda: NumericRange(column, minimum=minimum, maximum=maximum),
+        )
+    raise TypeError(
+        f"Invalid arguments for rule 'range' on column {column!r}: expected "
+        f"a (min, max) tuple or a mapping of NumericRange arguments, got "
+        f"{type(args).__name__}."
+    )
+
+
+def _compile_allowed(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile an ``"allowed"`` shorthand entry into an :class:`AllowedValues` rule.
+
+    Args:
+        column: The target column label.
+        args: A collection of allowed values or a mapping with a ``"values"``
+            entry and optional ``AllowedValues`` keyword options.
+
+    Returns:
+        The constructed :class:`AllowedValues` rule.
+
+    Raises:
+        TypeError: If ``args`` has an unsupported type or ``AllowedValues``
+            rejects the argument types.
+        ValueError: If a mapping lacks ``"values"`` or ``AllowedValues`` rejects
+            the values.
+    """
+    if isinstance(args, Mapping):
+        if "values" not in args:
+            raise ValueError(
+                f"Invalid arguments for rule 'allowed' on column {column!r}: "
+                "expected a 'values' entry or a list/tuple/set of values."
+            )
+        values = cast(Collection[AllowedValue], args["values"])
+        options = cast(
+            "dict[str, Any]",
+            {name: value for name, value in args.items() if name != "values"},
+        )
+        return _build(
+            column,
+            "allowed",
+            lambda: AllowedValues(column, values, **options),
+        )
+    if isinstance(args, (list, tuple, set, frozenset)):
+        values = cast(Collection[AllowedValue], args)
+        return _build(column, "allowed", lambda: AllowedValues(column, values))
+    raise TypeError(
+        f"Invalid arguments for rule 'allowed' on column {column!r}: expected "
+        f"a list/tuple/set of values or a mapping with a 'values' entry, got "
+        f"{type(args).__name__}."
+    )
+
+
+def _compile_matches(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile a ``"matches"`` shorthand entry into a :class:`Matches` rule.
+
+    Args:
+        column: The target column label.
+        args: A regex pattern string or a mapping with a ``"pattern"`` entry
+            and optional ``Matches`` keyword options.
+
+    Returns:
+        The constructed :class:`Matches` rule.
+
+    Raises:
+        TypeError: If ``args`` has an unsupported type or ``Matches`` rejects
+            the argument types.
+        ValueError: If a mapping lacks ``"pattern"`` or ``Matches`` rejects
+            the pattern.
+    """
+    if isinstance(args, str):
+        return _build(column, "matches", lambda: Matches(column, args))
+    if isinstance(args, Mapping):
+        options = cast(dict[str, Any], dict(args))
+        pattern = cast(str, options.pop("pattern", None))
+        if pattern is None:
+            raise ValueError(
+                f"Invalid arguments for rule 'matches' on column {column!r}: "
+                "expected a pattern string or a mapping with a 'pattern' entry."
+            )
+        return _build(
+            column,
+            "matches",
+            lambda: Matches(column, pattern, **options),
+        )
+    raise TypeError(
+        f"Invalid arguments for rule 'matches' on column {column!r}: expected "
+        f"a pattern string or a mapping with a 'pattern' entry, got "
+        f"{type(args).__name__}."
+    )
+
+
+def _compile_dtype(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile a ``"dtype"`` shorthand entry into a :class:`DType` rule.
+
+    Args:
+        column: The target column label.
+        args: A dtype kind string or a mapping with a ``"kind"`` entry and
+            optional ``DType`` keyword options.
+
+    Returns:
+        The constructed :class:`DType` rule.
+
+    Raises:
+        TypeError: If ``args`` has an unsupported type or ``DType`` rejects the
+            argument types.
+        ValueError: If a mapping lacks ``"kind"`` or ``DType`` rejects the
+            kind.
+    """
+    if isinstance(args, str):
+        return _build(column, "dtype", lambda: DType(column, cast(DTypeKind, args)))
+    if isinstance(args, Mapping):
+        options = cast(dict[str, Any], dict(args))
+        kind = cast(str | None, options.pop("kind", None))
+        if kind is None:
+            raise ValueError(
+                f"Invalid arguments for rule 'dtype' on column {column!r}: "
+                "expected a kind string or a mapping with a 'kind' entry."
+            )
+        return _build(
+            column,
+            "dtype",
+            lambda: DType(column, cast(DTypeKind, kind), **options),
+        )
+    raise TypeError(
+        f"Invalid arguments for rule 'dtype' on column {column!r}: expected "
+        f"a kind string or a mapping with a 'kind' entry, got "
+        f"{type(args).__name__}."
+    )
+
+
+def _compile_custom(column: ColumnLabel, args: RuleArgs) -> Rule:
+    """Compile a ``"custom"`` shorthand entry into a :class:`Custom` rule.
+
+    Args:
+        column: The target column label.
+        args: A predicate callable or a mapping with a ``"func"`` entry and
+            optional ``Custom`` keyword options.
+
+    Returns:
+        The constructed :class:`Custom` rule.
+
+    Raises:
+        TypeError: If ``args`` has an unsupported type or ``Custom`` rejects the
+            argument types.
+        ValueError: If a mapping lacks ``"func"`` or ``Custom`` rejects the
+            options.
+    """
+    custom_options: dict[str, Any] = {}
+    if callable(args):
+        func = args
+    elif isinstance(args, Mapping):
+        custom_options = dict(args)
+        func = custom_options.pop("func", None)
+        # The schema column is always the rule's target column.
+        custom_options.pop("columns", None)
+        if func is None:
+            raise ValueError(
+                f"Invalid arguments for rule 'custom' on column {column!r}: "
+                "expected a callable or a mapping with a 'func' entry."
+            )
+    else:
+        raise TypeError(
+            f"Invalid arguments for rule 'custom' on column {column!r}: "
+            f"expected a callable or a mapping with a 'func' entry, got "
+            f"{type(args).__name__}."
+        )
+    return _build(column, "custom", lambda: Custom(column, func, **custom_options))
 
 
 def _build(column: ColumnLabel, key: str, factory: Callable[[], Rule]) -> Rule:
@@ -332,22 +452,9 @@ def _build(column: ColumnLabel, key: str, factory: Callable[[], Rule]) -> Rule:
         TypeError: If the factory raises ``TypeError`` after being wrapped.
         ValueError: If the factory raises ``ValueError`` after being wrapped.
     """
-
-    def contextualized() -> Rule:
-        """Build the rule, prefixing construction errors with column context.
-
-        Returns:
-            The constructed rule.
-
-        Raises:
-            TypeError: If the factory raises ``TypeError``.
-            ValueError: If the factory raises ``ValueError``.
-        """
-        try:
-            return factory()
-        except (TypeError, ValueError) as exc:
-            raise type(exc)(
-                f"Invalid arguments for rule {key!r} on column {column!r}: {exc}"
-            ) from exc
-
-    return contextualized()
+    try:
+        return factory()
+    except (TypeError, ValueError) as exc:
+        raise type(exc)(
+            f"Invalid arguments for rule {key!r} on column {column!r}: {exc}"
+        ) from exc

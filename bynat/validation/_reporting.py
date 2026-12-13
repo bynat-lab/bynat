@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING, cast
 
 import pandas as pd
 
-from ._internal import resolve_column_positions, unique_key_groups
-from ._types import ColumnLabel
+from ._internal import locate_single_column, unique_key_groups
 
 if TYPE_CHECKING:
     from .results import CheckResult, ValidationReport
@@ -215,6 +214,8 @@ def select_failed_rows(
         for violation in check.violations
         for position in violation.row_positions
     })
+    if positions and min(positions) < 0:
+        raise ValueError("row_positions must be non-negative integers")
     if positions and max(positions) >= len(df):
         raise ValueError(
             "The DataFrame doesn't match the validated DataFrame: the report "
@@ -255,19 +256,22 @@ def select_failed_rows(
                     and violation.reason not in selected_reasons
                 ):
                     continue
-                key_positions: dict[ColumnLabel, int] = {}
+                key_positions: list[int] = []
                 resolved = True
                 for column in violation.columns:
-                    matches = resolve_column_positions(df, column)
-                    if matches is None or len(matches) != 1:
+                    col_position, col_reason = locate_single_column(df, column)
+                    if col_reason is not None or col_position is None:
                         resolved = False
                         break
-                    key_positions[column] = matches[0]
+                    key_positions.append(col_position)
                 if not resolved:
                     continue
                 groups = unique_key_groups(df, key_positions)
                 for position in violation.row_positions:
-                    original = groups.seen.get(tuple(groups.values[position]))
+                    try:
+                        original = groups.seen.get(tuple(groups.values[position]))
+                    except TypeError:
+                        continue
                     if original is not None:
                         originals.add(original)
         selected = sorted(set(selected) | originals)

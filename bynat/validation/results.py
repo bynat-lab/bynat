@@ -93,10 +93,12 @@ class Violation:
             detail: Optional compact human-readable detail.
 
         Raises:
-            ValueError: If the reason code is not a known ``ViolationReason``.
+            ValueError: If the reason code is not a known ``ViolationReason``
+                or any entry in ``row_positions`` is negative.
             TypeError: If ``columns`` is not a single label or tuple/list, or
                 contains an element that is not a string or integer; if
-                ``row_positions`` is not a tuple/list of integers.
+                ``row_positions`` is not a tuple/list of integers; or if
+                ``detail`` is not a ``str`` or ``None``.
         """
         object.__setattr__(self, "reason", reason)
         object.__setattr__(self, "columns", columns)
@@ -108,20 +110,25 @@ class Violation:
         """Validate the reason code and normalize tuple-valued fields.
 
         Raises:
-            ValueError: If the reason code is not a known ``ViolationReason``.
+            ValueError: If the reason code is not a known ``ViolationReason``
+                or any entry in ``row_positions`` is negative.
             TypeError: If ``columns`` or ``row_positions`` is not a tuple/list
-                or contains an element of the wrong type.
+                or contains an element of the wrong type, or if ``detail`` is
+                not a ``str`` or ``None``.
         """
         if self.reason not in _VIOLATION_REASONS:
             raise ValueError(f"unknown violation reason: {self.reason!r}")
+        if self.detail is not None and not isinstance(self.detail, str):
+            raise TypeError(
+                f"detail must be a str or None, not {type(self.detail).__name__}"
+            )
         object.__setattr__(
             self, "columns", normalize_column_sequence(self.columns, "columns")
         )
-        object.__setattr__(
-            self,
-            "row_positions",
-            ensure_tuple(self.row_positions, "row_positions", int),
-        )
+        normalized_positions = ensure_tuple(self.row_positions, "row_positions", int)
+        if any(pos < 0 for pos in normalized_positions):
+            raise ValueError("row_positions must be non-negative integers")
+        object.__setattr__(self, "row_positions", normalized_positions)
 
     @classmethod
     def _trusted(
@@ -140,23 +147,30 @@ class Violation:
 
         Args:
             reason: The violation reason code.
-            columns: Column labels as a tuple or list.
+            columns: Column labels as a single label or a tuple/list.
             row_positions: Zero-based row positions as a tuple or list.
             detail: Optional compact human-readable detail.
 
         Returns:
             The constructed :class:`Violation`.
+
+        Raises:
+            TypeError: If ``columns`` is not a single label or tuple/list of
+                valid labels, ``row_positions`` is not a tuple/list of ints,
+                or ``detail`` is not a ``str`` or ``None``.
+            ValueError: If any entry in ``row_positions`` is negative.
         """
+        if detail is not None and not isinstance(detail, str):
+            raise TypeError(f"detail must be a str or None, not {type(detail).__name__}")
+        normalized_positions = ensure_tuple(row_positions, "row_positions", int)
+        if any(pos < 0 for pos in normalized_positions):
+            raise ValueError("row_positions must be non-negative integers")
         violation = cls.__new__(cls)
         object.__setattr__(violation, "reason", reason)
         object.__setattr__(
             violation, "columns", normalize_column_sequence(columns, "columns")
         )
-        object.__setattr__(
-            violation,
-            "row_positions",
-            ensure_tuple(row_positions, "row_positions", int),
-        )
+        object.__setattr__(violation, "row_positions", normalized_positions)
         object.__setattr__(violation, "detail", detail)
         return violation
 
@@ -212,14 +226,16 @@ class CheckResult:
         Args:
             rule_index: Zero-based rule position.
             rule_type: Rule class name.
-            columns: Target column labels as a tuple or list.
+            columns: Target column labels as a single label or a tuple/list.
             passed: Whether the rule produced no violations.
             violations: Detected violations as a tuple or list.
 
         Raises:
-            TypeError: If ``passed`` is not a bool or a tuple-valued field is
-                not a tuple/list with valid elements.
-            ValueError: If ``passed`` does not equal ``len(violations) == 0``.
+            TypeError: If ``rule_index`` is not an int, ``rule_type`` is not a
+                str, ``passed`` is not a bool, or a tuple-valued field is not
+                a tuple/list with valid elements.
+            ValueError: If ``rule_index`` is negative or ``passed`` does not
+                equal ``len(violations) == 0``.
         """
         object.__setattr__(self, "rule_index", rule_index)
         object.__setattr__(self, "rule_type", rule_type)
@@ -232,10 +248,18 @@ class CheckResult:
         """Validate pass/violations consistency and normalize tuple fields.
 
         Raises:
-            TypeError: If ``passed`` is not a bool or a tuple-valued field is
-                not a tuple/list with valid elements.
-            ValueError: If ``passed`` does not equal ``len(violations) == 0``.
+            TypeError: If ``rule_index`` is not an int, ``rule_type`` is not a
+                str, ``passed`` is not a bool, or a tuple-valued field is not
+                a tuple/list with valid elements.
+            ValueError: If ``rule_index`` is negative or ``passed`` does not
+                equal ``len(violations) == 0``.
         """
+        if isinstance(self.rule_index, bool) or not isinstance(self.rule_index, int):
+            raise TypeError("rule_index must be an int")
+        if self.rule_index < 0:
+            raise ValueError("rule_index must be non-negative")
+        if not isinstance(self.rule_type, str):
+            raise TypeError("rule_type must be a str")
         if not isinstance(self.passed, bool):
             raise TypeError("passed must be a bool")
         object.__setattr__(
@@ -396,8 +420,7 @@ class ValidationReport:
             for check in self.checks
             for violation in check.violations
         ]
-        frame = pd.DataFrame(rows, columns=_FRAME_COLUMNS)
-        if frame.empty:
+        if not rows:
             return pd.DataFrame(
                 {
                     "rule_index": pd.Series(dtype="int64"),
@@ -410,7 +433,7 @@ class ValidationReport:
                 },
                 columns=_FRAME_COLUMNS,
             )
-        return frame
+        return pd.DataFrame(rows, columns=_FRAME_COLUMNS)
 
     def failed_rows(
         self,

@@ -191,11 +191,8 @@ def _render_forward_ref(name: str, imports: _Imports) -> str:
     if name == "AllowedValue":
         imports.name("bynat.validation._types", "AllowedValue")
         return name
-    if name == "SuggestionSchema":
-        imports.name("bynat.validation._types", "SuggestionSchema")
-        return name
-    if name in ("Schema", "SchemaArgs"):
-        imports.name("bynat.validation._types", name)
+    if name in ("Schema", "SuggestionSchema"):
+        imports.name("bynat.validation", name)
         return name
     if name in ("RuleArgs", "RuleSpec", "RuleKey", "SuggestionColumn"):
         imports.name("bynat.validation._types", name)
@@ -206,17 +203,16 @@ def _render_forward_ref(name: str, imports: _Imports) -> str:
 def _render_alias(annotation: Any) -> tuple[str, str] | None:
     """Return the defining module and public alias name for a runtime alias."""
     from bynat.validation import _types
-    from bynat.validation._types import AllowedValue
     from bynat.validation.rules import Rule
 
     aliases = {
-        _types.Schema: ("bynat.validation._types", "Schema"),
+        _types.Schema: ("bynat.validation", "Schema"),
         _types.RuleKey: ("bynat.validation._types", "RuleKey"),
         _types.RuleArgs: ("bynat.validation._types", "RuleArgs"),
         _types.RuleSpec: ("bynat.validation._types", "RuleSpec"),
         _types.SuggestionColumn: ("bynat.validation._types", "SuggestionColumn"),
-        _types.SuggestionSchema: ("bynat.validation._types", "SuggestionSchema"),
-        AllowedValue: ("bynat.validation._types", "AllowedValue"),
+        _types.SuggestionSchema: ("bynat.validation", "SuggestionSchema"),
+        _types.AllowedValue: ("bynat.validation._types", "AllowedValue"),
         Rule: ("bynat.validation.rules", "Rule"),
     }
     for alias, target in aliases.items():

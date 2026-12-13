@@ -1,5 +1,6 @@
 """Dtype and allowed-value inference helpers for starter-schema suggestions."""
 
+import math
 from typing import Any
 
 import numpy as np
@@ -14,6 +15,7 @@ __all__ = [
     "collect_distinct_values",
     "has_unrepresentable_values",
     "infer_dtype_rule",
+    "is_hashable_series",
     "sort_distinct_values",
     "supports_allowed_rule",
 ]
@@ -54,6 +56,27 @@ def infer_dtype_rule(series: pd.Series) -> DTypeKind | None:
     return None
 
 
+def is_hashable_series(series: pd.Series) -> bool:
+    """Return whether all non-null values in a Series are hashable.
+
+    Args:
+        series: The column to inspect.
+
+    Returns:
+        ``True`` for non-object dtypes, or for object dtypes when every
+        non-null element supports ``hash(value)``; ``False`` if any non-null
+        element raises ``TypeError`` on ``hash(value)``.
+    """
+    if not ptypes.is_object_dtype(series.dtype):
+        return True
+    for value in series.dropna():
+        try:
+            hash(value)
+        except TypeError:
+            return False
+    return True
+
+
 def supports_allowed_rule(dtype: Any) -> bool:
     """Return whether ``allowed`` is a sensible candidate for a dtype.
 
@@ -64,11 +87,6 @@ def supports_allowed_rule(dtype: Any) -> bool:
         ``True`` for object, string, and categorical dtypes; ``False`` for
         floats and all other dtypes.
     """
-    if ptypes.is_float_dtype(dtype):
-        # Floating columns are skipped for uniqueness but can still have a
-        # small, stable category set; the task limits allowed to string,
-        # object, and categorical columns.
-        return False
     return bool(
         ptypes.is_object_dtype(dtype)
         or ptypes.is_string_dtype(dtype)
@@ -109,14 +127,22 @@ def has_unrepresentable_values(series: pd.Series) -> bool:
     not match the original objects during validation, so ``allowed`` is left
     out rather than producing a schema that fails its own round-trip. NumPy
     scalar numbers are accepted because :func:`clean_scalar` turns them into
-    plain Python numbers.
+    plain Python numbers. Non-finite floats are rejected because ``NaN`` and
+    ``inf`` cannot round-trip cleanly as ``allowed`` candidates.
     """
-    for value in series.dropna():
+    if isinstance(series.dtype, pd.StringDtype):
+        return False
+    candidates = (
+        series.cat.categories
+        if isinstance(series.dtype, pd.CategoricalDtype)
+        else series.dropna()
+    )
+    for value in candidates:
+        if isinstance(value, (float, np.floating)) and not math.isfinite(float(value)):
+            return True
         if isinstance(value, (str, int, float, bool)):
             continue
-        if isinstance(value, np.generic) and isinstance(
-            value, (np.bool_, np.integer, np.floating)
-        ):
+        if isinstance(value, (np.bool_, np.integer, np.floating)):
             continue
         return True
     return False

@@ -33,14 +33,20 @@ PUBLIC_NAMES = {
     "bynat.validation": frozenset({
         "validate",
         "suggest_rules",
+        "Schema",
+        "SuggestionSchema",
         "RequiredColumns",
         "NotNull",
         "Unique",
         "NumericRange",
         "AllowedValues",
+        "Matches",
+        "DType",
+        "Custom",
         "Violation",
         "CheckResult",
         "ValidationReport",
+        "ValidationError",
     }),
 }
 

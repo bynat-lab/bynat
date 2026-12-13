@@ -21,11 +21,15 @@ from bynat._accessors import BynatAccessor
 from bynat.cleaning import BaseData
 from bynat.validation import (
     AllowedValues,
+    Custom,
+    DType,
+    Matches,
     NotNull,
     NumericRange,
     RequiredColumns,
     Unique,
     ValidationReport,
+    suggest_rules,
     validate,
 )
 
@@ -203,10 +207,20 @@ def test_facade_signatures_expose_rules_options_and_return_validation_report() -
     _assert_example_options(accessor_signature)
 
     base_hints = get_type_hints(BaseData.validate)
+    public_hints = get_type_hints(validate)
     assert base_hints["return"] is ValidationReport
-    assert base_hints["rules"] == Iterable[
-        RequiredColumns | NotNull | Unique | NumericRange | AllowedValues
+    assert base_hints["rules"] == public_hints["rules"]
+    assert base_hints["rules"].__args__[0] == Iterable[
+        RequiredColumns
+        | NotNull
+        | Unique
+        | NumericRange
+        | AllowedValues
+        | Matches
+        | DType
+        | Custom
     ]
+    assert get_type_hints(BaseData.suggest_rules)["return"] == get_type_hints(suggest_rules)["return"]
 
     from bynat.validation import _core
 

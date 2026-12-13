@@ -6,12 +6,13 @@ Keep the names private unless a user is likely to annotate with them; the public
 schema and suggestion shapes are re-exported from :mod:`bynat.validation`.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from datetime import date, time, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from numbers import Real
-from typing import Literal, TypeAlias
+from typing import TYPE_CHECKING, ForwardRef, Literal, TypeAlias, TypedDict
 
 import numpy as np
 
@@ -20,6 +21,7 @@ __all__: list[str] = [
     "AllowedValue",
     "ColumnLabel",
     "ColumnLabelInput",
+    "ColumnRuleMap",
     "DEFAULT_MAX_EXAMPLES",
     "DTypeKind",
     "MissingPolicy",
@@ -29,6 +31,7 @@ __all__: list[str] = [
     "RuleSpec",
     "Schema",
     "SuggestionColumn",
+    "SuggestionKey",
     "SuggestionSchema",
 ]
 
@@ -64,9 +67,15 @@ AllowedScalar: TypeAlias = (
 )
 """A single immutable scalar accepted by allowed-value rules; mutable containers are excluded."""
 
-AllowedValue: TypeAlias = (
-    AllowedScalar | tuple["AllowedValue", ...] | frozenset["AllowedValue"]
-)
+if TYPE_CHECKING:
+    AllowedValue: TypeAlias = (
+        AllowedScalar | tuple["AllowedValue", ...] | frozenset["AllowedValue"]
+    )
+else:
+    _AllowedValueRef = ForwardRef("AllowedValue", module=__name__)
+    AllowedValue: TypeAlias = (
+        AllowedScalar | tuple[_AllowedValueRef, ...] | frozenset[_AllowedValueRef]
+    )
 """A complete allowed-value candidate: a scalar, or a tuple/frozenset of AllowedValue values."""
 
 DTypeKind: TypeAlias = Literal[
@@ -92,28 +101,58 @@ RuleKey: TypeAlias = Literal[
 ]
 """A rule name accepted by the schema shorthand."""
 
-RuleArgs: TypeAlias = (
-    None
-    | bool
-    | str
-    | NumericBound
-    | tuple[NumericBound, NumericBound]
-    | tuple[AllowedValue, ...]
-    | list[AllowedValue]
-    | set[AllowedValue]
-    | frozenset[AllowedValue]
-    | Mapping[str, "RuleArgs"]
-    | Callable[..., object]
-)
+if TYPE_CHECKING:
+    RuleArgs: TypeAlias = (
+        None
+        | bool
+        | str
+        | NumericBound
+        | tuple[NumericBound | None, NumericBound | None]
+        | Sequence[AllowedValue]
+        | AbstractSet[AllowedValue]
+        | Mapping[str, "RuleArgs"]
+        | Callable[..., object]
+    )
+else:
+    _RuleArgsRef = ForwardRef("RuleArgs", module=__name__)
+    RuleArgs: TypeAlias = (
+        None
+        | bool
+        | str
+        | NumericBound
+        | tuple[NumericBound | None, NumericBound | None]
+        | Sequence[AllowedValue]
+        | AbstractSet[AllowedValue]
+        | Mapping[str, _RuleArgsRef]
+        | Callable[..., object]
+    )
 """The arguments accepted for one rule key; permissive only where the runtime accepts them."""
+
+
+class ColumnRuleMap(TypedDict, total=False):
+    """Typed schema mapping for one column's rule configuration.
+
+    Each key corresponds to a rule name accepted by the column-first schema
+    shorthand.
+    """
+
+    required: Literal[True] | None
+    not_null: Literal[True] | None
+    unique: Literal[True] | None | Mapping[str, RuleArgs]
+    range: tuple[NumericBound | None, NumericBound | None] | Mapping[str, RuleArgs]
+    allowed: Collection[AllowedValue] | Mapping[str, RuleArgs]
+    matches: str | Mapping[str, RuleArgs]
+    dtype: DTypeKind | Mapping[str, RuleArgs]
+    custom: Callable[..., object] | Mapping[str, RuleArgs]
+
 
 RuleSpec: TypeAlias = (
     RuleKey
+    | ColumnRuleMap
     | Mapping[RuleKey, RuleArgs]
-    | list[RuleKey | Mapping[RuleKey, RuleArgs]]
-    | tuple[RuleKey | Mapping[RuleKey, RuleArgs], ...]
+    | Sequence[RuleKey | ColumnRuleMap | Mapping[RuleKey, RuleArgs]]
 )
-"""A column rule specification: a key, a key-to-arguments mapping, or a list/tuple of those."""
+"""A column rule specification: a key, a key-to-arguments mapping, or a sequence of those."""
 
 Schema: TypeAlias = Mapping[ColumnLabelInput, RuleSpec]
 """A column-first schema: a mapping of column labels to RuleSpec values."""

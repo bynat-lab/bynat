@@ -17,9 +17,14 @@ from bynat.caching import CacheManager
 from bynat.profiling import ProfileReport, profile
 from bynat.validation import (
     AllowedValues,
+    Custom,
+    DType,
+    Matches,
     NotNull,
     NumericRange,
     RequiredColumns,
+    Schema,
+    SuggestionSchema,
     Unique,
     ValidationReport,
     suggest_rules,
@@ -2183,7 +2188,10 @@ class BaseData(pd.DataFrame):
             | Unique
             | NumericRange
             | AllowedValues
-        ],
+            | Matches
+            | DType
+            | Custom
+        ] | Schema | SuggestionSchema,
         *,
         unique_examples: bool = True,
         max_examples: int = 3,
@@ -2200,7 +2208,7 @@ class BaseData(pd.DataFrame):
 
         Args:
             rules: A non-empty iterable of rule objects, or a non-empty
-                column-first schema mapping. A schema maps column names to a
+                column-first schema mapping. A schema maps column labels to a
                 rule key, a mapping of rule keys to arguments, or a list mixing
                 those forms; composite ``Unique`` keys are not expressible in
                 the shorthand and must use the class directly.
@@ -2218,8 +2226,9 @@ class BaseData(pd.DataFrame):
         Raises:
             TypeError: If ``rules`` is a string or bytes, a single rule object,
                 or otherwise not iterable, or if any element is not a rule
-                object. Schema arguments with unsupported types also raise
-                ``TypeError``. ``unique_examples`` must be a bool.
+                object. DataFrame column labels or schema arguments with
+                unsupported types also raise ``TypeError``. ``unique_examples``
+                must be a bool.
             ValueError: If ``rules`` or a schema column is empty, or a schema
                 rule key is unknown or its arguments are invalid, or
                 ``max_examples`` is not a non-bool integer greater than or
@@ -2250,7 +2259,7 @@ class BaseData(pd.DataFrame):
 
     def suggest_rules(
         self, *, max_allowed_values: int = 20
-    ) -> dict[str, dict[str, Any]]:
+    ) -> SuggestionSchema:
         """Suggest a starter validation schema from this frame.
 
         The suggestions are heuristics over the current data and should be
@@ -2266,8 +2275,9 @@ class BaseData(pd.DataFrame):
             order follows the frame and rule order is fixed.
 
         Raises:
-            TypeError: If ``max_allowed_values`` is not an integer.
-            ValueError: If the frame contains duplicate column names or
+            TypeError: If ``max_allowed_values`` is not an integer or a column
+                label is not a supported string/integer.
+            ValueError: If the frame contains duplicate column labels or
                 ``max_allowed_values`` is negative.
 
         Example:

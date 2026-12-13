@@ -1,4 +1,4 @@
-"""Numeric-kind predicates used by the DType rule evaluator."""
+"""Dtype-kind predicates used by numeric-range, dtype, and suggestion logic."""
 
 import numpy as np
 import pandas as pd
@@ -47,9 +47,7 @@ def matches_dtype_kind(
         categorical dtypes.
     """
     if kind == "numeric":
-        return not pd.api.types.is_bool_dtype(dtype) and (
-            pd.api.types.is_integer_dtype(dtype) or pd.api.types.is_float_dtype(dtype)
-        )
+        return is_real_numeric_dtype(dtype)
     if kind == "integer":
         return pd.api.types.is_integer_dtype(dtype) and not pd.api.types.is_bool_dtype(
             dtype

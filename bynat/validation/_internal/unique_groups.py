@@ -1,6 +1,6 @@
 """Key grouping helpers for uniqueness validation."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -25,26 +25,32 @@ class UniqueKeyGroups:
 
 def unique_key_groups(
     df: pd.DataFrame,
-    positions: Mapping[ColumnLabel, int],
+    positions: Mapping[ColumnLabel, int] | Sequence[int],
 ) -> UniqueKeyGroups:
     """Build first-occurrence and duplicate positions for one unique key.
 
     Args:
         df: The DataFrame to inspect; it is never modified.
         positions: Mapping from key column label to its zero-based column
-            position, in the configured key order.
+            position, or a sequence of zero-based column positions in the
+            configured key order.
 
     Returns:
         The first-position lookup, the object-array key values, later duplicate
         positions, incompatible (unhashable) positions, and a per-row flag for
         any missing key component.
     """
+    column_positions = (
+        list(positions.values())
+        if isinstance(positions, Mapping)
+        else list(positions)
+    )
     missing_rows = [False] * len(df)
-    for position in positions.values():
+    for position in column_positions:
         for row_position in missing_value_positions(df.iloc[:, position]):
             missing_rows[row_position] = True
 
-    values = df.iloc[:, list(positions.values())].to_numpy(dtype=object)
+    values = df.iloc[:, column_positions].to_numpy(dtype=object)
     seen: dict[tuple[object, ...], int] = {}
     duplicates: list[int] = []
     incompatible: list[int] = []

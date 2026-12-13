@@ -5,7 +5,7 @@ It is internal and is not part of the public API.
 """
 
 from collections.abc import Collection
-from typing import Any, cast
+from typing import cast
 
 import pandas as pd
 from pandas.api import types as ptypes
@@ -16,17 +16,19 @@ from ._internal import (
     collect_distinct_values,
     has_unrepresentable_values,
     infer_dtype_rule,
+    is_hashable_series,
+    is_real_numeric_dtype,
     normalize_column_label,
     sort_distinct_values,
     supports_allowed_rule,
 )
-from ._types import (  # noqa: F401  # RuleArgs is needed by get_type_hints for SuggestionSchema
+from ._types import (
+    AllowedValue,
     ColumnLabel,
-    RuleArgs,
     SuggestionColumn,
     SuggestionSchema,
 )
-from .rules import AllowedValue, AllowedValues
+from .rules import AllowedValues
 
 __all__ = ["build_suggestion"]
 
@@ -59,27 +61,23 @@ def build_suggestion(
         raise TypeError("max_allowed_values must be an integer")
     if max_allowed_values < 0:
         raise ValueError("max_allowed_values must be non-negative")
-    if df.columns.duplicated().any():
+    normalized_columns = tuple(normalize_column_label(column) for column in df.columns)
+    if len(set(normalized_columns)) != len(normalized_columns):
         raise ValueError(
             "DataFrame contains duplicate column names; suggest_rules cannot "
             "resolve columns unambiguously"
         )
 
     schema: SuggestionSchema = {}
-    normalized_columns = tuple(normalize_column_label(column) for column in df.columns)
-    for column in normalized_columns:
-        series = df.loc[:, cast(Any, column)]
+    for position, column in enumerate(normalized_columns):
+        series = df.iloc[:, position]
         rules: SuggestionColumn = {"required": True}
-        if len(df) == 0:
-            dtype_rule = infer_dtype_rule(series)
-            if dtype_rule is not None:
-                rules["dtype"] = dtype_rule
-            schema[column] = rules
-            continue
-
         dtype_rule = infer_dtype_rule(series)
         if dtype_rule is not None:
             rules["dtype"] = dtype_rule
+        if len(df) == 0:
+            schema[column] = rules
+            continue
 
         if not bool(series.isna().any()):
             rules["not_null"] = True
@@ -88,13 +86,12 @@ def build_suggestion(
         if (
             len(non_null) >= 2
             and not ptypes.is_float_dtype(series.dtype)
+            and is_hashable_series(non_null)
             and compute_distinct_count(series) == len(non_null)
         ):
             rules["unique"] = True
 
-        if ptypes.is_numeric_dtype(series.dtype) and not ptypes.is_bool_dtype(
-            series.dtype
-        ):
+        if is_real_numeric_dtype(series.dtype):
             stats = compute_numeric_stats(series)
             minimum = stats["min"]
             maximum = stats["max"]

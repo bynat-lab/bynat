@@ -2180,42 +2180,6 @@ class BaseData(pd.DataFrame):
         )
 
 
-    @overload
-    def validate(
-        self,
-        rules: Schema,
-        *,
-        unique_examples: bool = True,
-        max_examples: int = 3,
-    ) -> ValidationReport: ...
-
-    @overload
-    def validate(
-        self,
-        rules: SuggestionSchema,
-        *,
-        unique_examples: bool = True,
-        max_examples: int = 3,
-    ) -> ValidationReport: ...
-
-    @overload
-    def validate(
-        self,
-        rules: Iterable[
-            RequiredColumns
-            | NotNull
-            | Unique
-            | NumericRange
-            | AllowedValues
-            | Matches
-            | DType
-            | Custom
-        ],
-        *,
-        unique_examples: bool = True,
-        max_examples: int = 3,
-    ) -> ValidationReport: ...
-
     def validate(
         self,
         rules: Iterable[

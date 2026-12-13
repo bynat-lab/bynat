@@ -195,7 +195,7 @@ def _result_constructor_contract() -> None:
 def _negative_contract(frame: pd.DataFrame) -> None:
     # Negative: a scalar is not an Iterable[Rule]. The ignore is required so
     # warn_unused_ignores cannot silently accept an invalid validation contract.
-    validation.validate(frame, 42)  # type: ignore[call-overload]
+    validation.validate(frame, 42)  # type: ignore[arg-type]
 
 
 def _negative_allowed_values_contract() -> None:

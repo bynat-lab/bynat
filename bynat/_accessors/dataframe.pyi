@@ -1144,8 +1144,7 @@ class BynatAccessor:
     def profile(self, *columns: Any, output_type: type | None = None) -> ProfileReport | ProfileReportDict | pd.DataFrame: ...
 
 
-    @overload
-    def validate(self, rules: Schema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
+    def validate(self, rules: Iterable[Rule] | Schema | SuggestionSchema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport:
         r"""
         Validate a DataFrame against a collection of declarative rules.
 
@@ -1201,11 +1200,6 @@ class BynatAccessor:
         ```
         """
         ...
-    @overload
-    def validate(self, rules: SuggestionSchema, *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport: ...
-    @overload
-    def validate(self, rules: Iterable[Rule], *, unique_examples: bool = True, max_examples: int = 3) -> ValidationReport: ...
-
 
     def suggest_rules(self, *, max_allowed_values: int = 20) -> SuggestionSchema:
         r"""

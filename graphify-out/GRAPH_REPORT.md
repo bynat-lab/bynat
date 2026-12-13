@@ -1,17 +1,17 @@
 # Graph Report - bynat  (2026-12-13)
 
 ## Corpus Check
-- 403 files · ~268,249 words
+- 403 files · ~268,083 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .pyi 1, .typed 1)
 
 ## Summary
-- 3429 nodes · 6985 edges · 461 communities (164 shown, 297 thin omitted)
+- 3429 nodes · 6981 edges · 444 communities (153 shown, 291 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 352 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f5105759`
+- Built from commit: `0fd4bc93`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,7 +24,7 @@
 - ColumnLabel
 - Tools Verify Installed Wheel
 - bynat/validation/__init__.py
-- read_json
+- test_columns_structural.py
 - test_new_rules.py
 - .github Workflows
 - NumericRange
@@ -36,14 +36,14 @@
 - _migrate_legacy_cache
 - BaseData
 - .github Workflows
-- bynat/caching/__init__.py
+- base.py
 - test_compile_schema.py
 - manager.py
 - numpy
 - test_hierarchical_stats_output_types.py
 - test_api.py
 - test_save_export_parity.py
-- validation.py
+- test_imputation_properties.py
 - DictTranslator
 - test_currency.py
 - test_caching_migration_sqlite_rollback.py
@@ -64,24 +64,24 @@
 - DataFrame
 - test_caching_concurrency_save.py
 - _binding.py
-- _registry.py
+- test_composite_missing_unhashable.py
 - _seed_cache_entries
 - _MutableDate
 - test_example_entry_points.py
 - handle_outliers
 - test_arguments.py
 - test_accessor_cache_sharing.py
-- _reporting.py
+- test_imputation_fill_missing_hierarchy.py
 - test_example_selection.py
 - types
 - .agents Skills Humanizer .github
-- frames.py
+- _MutableNumpyInt
 - fill_missing
 - normalize_column_sequence
 - test_failed_db_save_keeps_baseline_and_rows_intact_for_retry
 - .agents Skills
 - test_profiling_column_stats.py
-- import_optional
+- cleaning/_internal/__init__.py
 - .agents Skills Humanizer .github
 - AST
 - check_name_collisions.py
@@ -105,6 +105,7 @@
 - .agents Skills Humanizer
 - enrich/_internal/__init__.py
 - test_nlp_cache.py
+- test_legacy_migration_rolls_back_and_can_retry_after_partial_insert_failure
 - .agents Skills Humanizer
 - .agents Skills
 - .agents Skills Humanizer .claude
@@ -123,7 +124,7 @@
 - .agents Skills Humanizer .github
 - .agents Skills Improve Codebase
 - Assets Logo Dark
-- test_inplace_text.py
+- test_profiling_edges_frame.py
 - test_nlp_configuration.py
 - .agents Skills
 - .agents Skills
@@ -136,7 +137,7 @@
 - .agents Skills Python Package
 - .agents Skills
 - .agents Skills
-- test_literal_choice_surfaces.py
+- _MutableHashable
 - integration/conftest.py
 - Testing Standards
 - .agents Skills Humanizer
@@ -157,7 +158,7 @@
 - Testing Standards
 - Testing Standards
 - create_project.py
-- argparse
+- positions.py
 - .agents Skills Api Design
 - .agents Skills Api Design
 - .agents Skills Api Design
@@ -316,12 +317,12 @@
 - Bynat
 - Cleaning method reference
 - Hierarchical statistics
-- mapping.py
+- test_accessor_registration.py
 - _builders.py
 - test_profile_output_types.py
 - DTypeKind
 - test_output.py
-- _setup_currency_env
+- install_fake_module
 - rules.py
 - test_accessor_stub_docstrings.py
 - test_audit_regressions.py
@@ -333,52 +334,37 @@
 - test_columns_pivot.py
 - cached_map
 - test_delete_column_cache_failed_transaction_is_retryable
+- convert_to_usd
 - AllowedValues
 - test_inplace_columns.py
 - numpy
 - test_caching_migration_sqlite_schema.py
 - test_save_function_cache_handles_failing_rollback_during_commit_error
 - test_columns_split.py
-- test_not_null.py
 - test_caching_persistence_core.py
 - test_accessor_class_parity.py
-- extract_entities_nlp
-- ValidationError
 - _translate.py
 - test_hint.py
-- types
-- AST
-- test_profiling_html_repr.py
 - test_accessor_argument_binding.py
 - test_analytics_behavior.py
-- fill_missing_coordinates
-- _reject_inplace
 - test_class_accessor_columns.py
 - golden_validation.py
 - test_accessor_analytics_parity.py
-- test_typing_shapes.py
-- os
+- cleaning/__init__.py
+- _save_to_json
 - test_translation_impute.py
 - validate-package.py
-- HierarchicalStatsDict
 - test_optional_categorization.py
-- profiling/test_profiling_api.py
 - constants.py
-- hierarchical_outlier_masks
 - ColumnProfileDict
 - test_prohibited_helper_names.py
-- lookback_years
 - test_variadic_inplace.py
 - test_missing_column_suggestions.py
-- test_rate_limited_map_returns_exceptions_in_place
 - test_public_exports.py
-- test_extract_entities_nlp_skips_unused_pipes_and_reuses_cache
-- test_extract_entities_nlp_default_disable_reaches_both_pipe_calls
 - test_tracked_defects_pd02.py
 - test_profiling_contract_structure.py
 - json
 - normalize_column_label
-- test_base_inplace_failure_paths.py
 - _allowed_values_are_accepted
 
 ## God Nodes (most connected - your core abstractions)
@@ -422,19 +408,19 @@
 - **Full wordmark color and monochrome variants** — assets_full_logo_logo_brand_mark, assets_full_logo_logo_dark_brand_mark, assets_full_logo_logo_mono_brand_mark [INFERRED 0.95]
 - **Standalone emblem variants** — assets_logo_symbol_brand_mark, assets_logo_symbol_dark_brand_mark, assets_logo_symbol_mono_brand_mark [INFERRED 0.95]
 
-## Communities (461 total, 297 thin omitted)
+## Communities (444 total, 291 thin omitted)
 
 ### Community 0 - "test_accessor_methods_delegate_to_functional_module_apis"
 Cohesion: 0.10
 Nodes (17): align_lat_lng(), drop_by_substring(), drop_CLASS_columns(), melt_transform_pivot(), move_column(), rename_all_DOTS(), rename_by_substring(), reorder_columns() (+9 more)
 
 ### Community 1 - "warnings"
-Cohesion: 0.15
-Nodes (14): test_importing_bynat_registers_the_accessor(), test_supported_classes_construct_without_warning(), _frame(), test_early_exit_with_stats_returns_a_copy(), test_early_exits_return_an_independent_copy(), test_fill_missing_from_basedata_and_contracts(), test_fill_missing_from_inplace_with_stats_returns_stats_and_mutates(), _frame() (+6 more)
+Cohesion: 0.17
+Nodes (17): _frame(), test_early_exit_with_stats_returns_a_copy(), test_early_exits_return_an_independent_copy(), _frame(), test_every_inplace_path_is_silent_and_preserves_behavior(), test_inplace_false_and_default_do_not_warn(), test_inplace_results_are_not_aliases(), test_inplace_true_matches_the_copy_result_and_returns_none() (+9 more)
 
 ### Community 2 - "pandas"
-Cohesion: 0.05
-Nodes (68): test_accessor_inplace_stats_matches_the_class_api_copy_result(), test_align_lat_lng_moves_longitude_after_latitude(), test_drop_CLASS_columns_drops_only_matching_columns(), test_rename_by_substring_renames_every_occurrence_and_keeps_the_rest(), test_rename_by_substring_without_matches_returns_an_independent_copy(), test_reorder_columns_moves_named_columns_to_the_front(), test_reorder_columns_supports_non_string_column_names_and_substring_rejects_them(), test_reorder_columns_with_no_valid_names_returns_an_independent_copy() (+60 more)
+Cohesion: 0.04
+Nodes (70): test_accessor_inplace_stats_matches_the_class_api_copy_result(), test_column_selection_and_errors(), test_output_type_parameter(), test_profiling_does_not_modify_input(), test_public_entry_points(), test_report_structure_and_access_patterns(), test_duplicate_rows_counting_semantics(), test_duplicate_rows_with_unhashable_cells() (+62 more)
 
 ### Community 3 - "dependency_helpers.py"
 Cohesion: 0.24
@@ -445,20 +431,20 @@ Cohesion: 0.05
 Nodes (38): API Evolution, What 'public' means: __all__, underscore, documented contract, API Design Patterns, Core principles: simplicity, consistency, least surprise, discoverability, Python API Design, Accessor inplace contract, Accessor inplace Contract, Ordered docstring audit and standardization recipe (+30 more)
 
 ### Community 5 - "ColumnLabel"
-Cohesion: 0.22
-Nodes (11): _build(), _compile_allowed(), _compile_column(), _compile_custom(), _compile_dtype(), _compile_matches(), _compile_range(), _compile_rule() (+3 more)
+Cohesion: 0.23
+Nodes (10): _build(), _compile_allowed(), _compile_column(), _compile_custom(), _compile_dtype(), _compile_matches(), _compile_range(), _compile_rule() (+2 more)
 
 ### Community 6 - "Tools Verify Installed Wheel"
 Cohesion: 0.15
 Nodes (24): _assert_no_checkout_side_effects(), _base_python(), _build_python(), _build_wheel(), _clean_env(), _copy_source(), _create_venv(), _has_build_backend() (+16 more)
 
 ### Community 7 - "bynat/validation/__init__.py"
-Cohesion: 0.13
-Nodes (14): _custom_error(), CheckResult, ValidationReport, Violation, test_every_reason_has_non_empty_one_line_detail(), test_str_puts_very_long_detail_on_indented_line(), test_check_result_defaults_to_no_violations_and_is_frozen(), test_check_result_rejects_inconsistent_passed_and_violations() (+6 more)
+Cohesion: 0.05
+Nodes (21): locate_single_column(), missing_value_positions(), unique_key_groups(), UniqueKeyGroups, _filter_values(), _format_positions(), render_summary(), _rule_label() (+13 more)
 
-### Community 8 - "read_json"
-Cohesion: 0.12
-Nodes (13): read_json(), load_json_payload(), normalize_records(), test_read_csv_header_only_file_returns_empty_frame(), test_read_csv_rejects_empty_and_malformed_files(), test_read_csv_to_json_round_trip_preserves_unicode(), test_read_helpers_reject_directory_paths(), test_read_json_accepts_dict_payload_without_key() (+5 more)
+### Community 8 - "test_columns_structural.py"
+Cohesion: 0.22
+Nodes (7): test_align_lat_lng_moves_longitude_after_latitude(), test_drop_CLASS_columns_drops_only_matching_columns(), test_rename_by_substring_renames_every_occurrence_and_keeps_the_rest(), test_rename_by_substring_without_matches_returns_an_independent_copy(), test_reorder_columns_moves_named_columns_to_the_front(), test_reorder_columns_supports_non_string_column_names_and_substring_rejects_them(), test_reorder_columns_with_no_valid_names_returns_an_independent_copy()
 
 ### Community 9 - "test_new_rules.py"
 Cohesion: 0.11
@@ -469,12 +455,12 @@ Cohesion: 0.09
 Nodes (31): jobs, lint, test, test-extras, typecheck, runs-on, steps, os (+23 more)
 
 ### Community 11 - "NumericRange"
-Cohesion: 0.22
-Nodes (19): NumericRange, test_detail_examples_are_limited_to_three_in_row_order(), test_str_puts_long_detail_on_indented_line(), _reasoned(), test_numeric_range_accepts_nullable_float_dtype_and_boundaries(), test_numeric_range_bound_semantics(), test_numeric_range_default_missing_policy_skips_missing_values(), test_numeric_range_does_not_mutate_the_input_frame() (+11 more)
+Cohesion: 0.17
+Nodes (22): NumericRange, test_detail_examples_are_limited_to_three_in_row_order(), test_every_reason_has_non_empty_one_line_detail(), test_str_appends_detail_to_row_violation_line(), test_str_puts_long_detail_on_indented_line(), test_to_frame_includes_detail_for_every_violation(), _reasoned(), test_numeric_range_accepts_nullable_float_dtype_and_boundaries() (+14 more)
 
 ### Community 12 - "sqlite3"
-Cohesion: 0.22
-Nodes (7): test_legacy_migration_imports_supported_values_and_maps_filename(), test_legacy_migration_is_idempotent_and_existing_rows_win(), test_missing_legacy_source_does_not_create_database_or_marker(), test_save_detects_nested_mutation_and_writes_only_changed_entries(), test_load_function_cache_migrates_legacy_json_through_public_path(), test_load_function_cache_reads_sqlite_authoritatively(), test_rebuild_function_cache_from_sqlite()
+Cohesion: 0.18
+Nodes (5): test_save_detects_nested_mutation_and_writes_only_changed_entries(), test_load_function_cache_migrates_legacy_json_through_public_path(), test_load_function_cache_reads_sqlite_authoritatively(), test_rebuild_function_cache_from_sqlite(), test_corrupt_cache_is_quarantined_and_replaced_with_empty_dict()
 
 ### Community 13 - "test_analytics_filters_rules.py"
 Cohesion: 0.06
@@ -489,44 +475,48 @@ Cohesion: 0.10
 Nodes (13): frame(), report(), test_failed_rows_mismatched_frame_raises(), test_failed_rows_rejects_bad_filter_types(), test_failed_rows_rejects_non_dataframe(), test_failed_rows_uses_positions_not_labels(), test_raise_if_failed_can_be_chained(), test_raise_if_failed_failed_carries_report() (+5 more)
 
 ### Community 18 - "_migrate_legacy_cache"
-Cohesion: 0.09
-Nodes (10): _run_legacy_migration(), test_legacy_migration_is_safe_for_concurrent_sources(), test_legacy_migration_preserves_unsupported_source_for_retry(), test_legacy_migration_quarantine_and_read_errors(), test_legacy_migration_quarantines_corrupt_source_without_marker(), test_legacy_migration_rolls_back_and_can_retry_after_commit_failure(), test_legacy_migration_rolls_back_and_can_retry_after_marker_insert_failure(), test_legacy_migration_rolls_back_and_can_retry_after_partial_insert_failure() (+2 more)
+Cohesion: 0.12
+Nodes (10): test_legacy_migration_imports_supported_values_and_maps_filename(), test_legacy_migration_is_idempotent_and_existing_rows_win(), test_missing_legacy_source_does_not_create_database_or_marker(), test_legacy_migration_preserves_unsupported_source_for_retry(), test_legacy_migration_quarantine_and_read_errors(), test_legacy_migration_quarantines_corrupt_source_without_marker(), test_legacy_migration_rolls_back_and_can_retry_after_commit_failure(), test_legacy_migration_rolls_back_and_can_retry_after_marker_insert_failure() (+2 more)
 
 ### Community 20 - ".github Workflows"
 Cohesion: 0.09
 Nodes (24): jobs, lint, scheduled-quality, runs-on, steps, name, on, schedule (+16 more)
 
-### Community 21 - "bynat/caching/__init__.py"
-Cohesion: 0.05
-Nodes (12): CsvFile, JsonFile, Geocoder, RateSource, Translator, YFinanceRateSource, read_csv(), read_csv_records() (+4 more)
+### Community 21 - "base.py"
+Cohesion: 0.06
+Nodes (8): fill_missing_coordinates(), start(), Geocoder, NominatimGeocoder, RateSource, YFinanceRateSource, frame(), test_fill_missing_coordinates_defaults_to_nominatim_geocoder()
 
 ### Community 22 - "test_compile_schema.py"
 Cohesion: 0.14
 Nodes (24): compile_schema(), test_accepts_true_and_none_arguments(), test_allowed_container_and_range_kwargs_variants(), test_allowed_mapping_requires_values(), test_bad_range_args_name_column_and_key(), test_column_without_rules_raises(), test_compile_schema_accepts_integer_column_key(), test_compile_schema_rejects_bad_spec_item() (+16 more)
 
 ### Community 23 - "manager.py"
-Cohesion: 0.07
-Nodes (9): legacy_json_path(), normalize_cache_dir(), validate_cache_key(), quarantine_corrupt_cache_file(), migrate_legacy_json_cache(), load_cache(), persist_cache(), connect_sqlite() (+1 more)
+Cohesion: 0.06
+Nodes (10): compute_cache_diff(), legacy_json_path(), normalize_cache_dir(), validate_cache_key(), quarantine_corrupt_cache_file(), migrate_legacy_json_cache(), load_cache(), persist_cache() (+2 more)
 
 ### Community 24 - "numpy"
 Cohesion: 0.06
-Nodes (32): _result_constructor_contract(), test_fill_missing_from_prevents_statistical_leakage(), test_fill_missing_hierarchical_fallthrough_multi_level(), test_fill_missing_min_samples_counts_only_non_null_observations(), test_hierarchy_methods_support_named_multi_and_duplicate_indexes(), test_categorical_pd_categorical(), test_clean_scalar_bool_before_int(), test_timedelta_columns_and_clean_scalar() (+24 more)
+Nodes (29): _result_constructor_contract(), test_fill_missing_from_prevents_statistical_leakage(), test_categorical_pd_categorical(), test_clean_scalar_bool_before_int(), test_timedelta_columns_and_clean_scalar(), test_tz_aware_datetime(), test_composite_unique_integer_columns(), test_composite_unique_mixed_integer_string_labels() (+21 more)
 
 ### Community 25 - "test_hierarchical_stats_output_types.py"
 Cohesion: 0.18
 Nodes (7): test_get_hierarchical_stats_default_fallback_requires_data_signature(), __init__(), test_get_hierarchical_stats_falls_back_to_dataframe_for_incompatible_default_subclass(), __init__(), test_get_hierarchical_stats_propagates_internal_constructor_errors(), __init__(), test_get_hierarchical_stats_supports_explicit_basedata_family_outputs()
 
 ### Community 26 - "test_api.py"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (5): Schema, validate(), test_public_max_examples_default_matches_constant(), test_validate_facade_delegates_to_private_core(), test_validate_public_signature()
 
 ### Community 27 - "test_save_export_parity.py"
 Cohesion: 0.19
 Nodes (14): save_to_sql(), _capture(), _frame(), _json_calls(), _sql_calls(), _sql_calls_fields(), test_invalid_if_exists_raises_the_same_error_before_any_import(), test_invalid_json_orient_raises_the_same_error() (+6 more)
 
+### Community 28 - "test_imputation_properties.py"
+Cohesion: 0.33
+Nodes (3): numeric_hierarchy_frames(), test_fill_missing_from_properties(), test_fill_missing_properties()
+
 ### Community 29 - "DictTranslator"
-Cohesion: 0.09
-Nodes (16): test_perf01_translate_categorical_matches_legacy(), test_perf03_translate_conditional_partitioning_matches_legacy(), BatchTranslator, DictTranslator, install_fake_module(), install_langdetect(), test_translate_conditional_column_accepts_a_generator(), test_translate_conditional_column_sampling_is_reproducible() (+8 more)
+Cohesion: 0.10
+Nodes (17): FakeRateSource, test_perf01_convert_to_usd_matches_legacy(), test_perf01_translate_categorical_matches_legacy(), test_perf03_translate_conditional_partitioning_matches_legacy(), BatchTranslator, DictTranslator, install_langdetect(), test_translate_conditional_column_accepts_a_generator() (+9 more)
 
 ### Community 30 - "test_currency.py"
 Cohesion: 0.14
@@ -549,16 +539,16 @@ Cohesion: 0.18
 Nodes (13): check_naming(), check_rules(), _imports(), walk(), _internal_owner(), _owner(), test_all_production_modules_respect_the_boundaries(), test_naming_fixture_is_rejected() (+5 more)
 
 ### Community 35 - "fill_missing_from"
-Cohesion: 0.13
-Nodes (12): fill_missing_from(), numeric_hierarchy_frames(), test_fill_missing_from_properties(), test_fill_missing_properties(), test_fill_missing_from_duplicate_targets_are_deduplicated(), test_fill_missing_from_mode_strategy_edge_cases(), test_fill_missing_from_non_numeric_all_nan_target_is_exempt(), test_fill_missing_from_non_numeric_target_with_numeric_strategy_raises() (+4 more)
+Cohesion: 0.21
+Nodes (9): fill_missing_from(), test_fill_missing_from_duplicate_targets_are_deduplicated(), test_fill_missing_from_mode_strategy_edge_cases(), test_fill_missing_from_non_numeric_all_nan_target_is_exempt(), test_fill_missing_from_non_numeric_target_with_numeric_strategy_raises(), test_fill_missing_from_rejects_empty_match_cols_strings(), test_fill_missing_from_skips_missing_targets_and_fills_valid_ones(), test_fill_missing_from_target_specification_shapes_and_empty_edge_cases() (+1 more)
 
 ### Community 36 - "Unique"
-Cohesion: 0.17
-Nodes (23): Unique, test_str_appends_detail_to_row_violation_line(), _reasoned(), test_unique_default_policy_ignores_each_pandas_missing_sentinel(), test_unique_does_not_evaluate_partial_keys_when_a_column_is_unresolved(), test_unique_excludes_unhashable_rows_from_duplicate_detection(), test_unique_ignores_rows_with_missing_keys_by_default(), test_unique_missing_policy_fail_composite_uses_one_violation_with_union_positions() (+15 more)
+Cohesion: 0.18
+Nodes (22): Unique, _reasoned(), test_unique_default_policy_ignores_each_pandas_missing_sentinel(), test_unique_does_not_evaluate_partial_keys_when_a_column_is_unresolved(), test_unique_excludes_unhashable_rows_from_duplicate_detection(), test_unique_ignores_rows_with_missing_keys_by_default(), test_unique_missing_policy_fail_composite_uses_one_violation_with_union_positions(), test_unique_missing_policy_fail_excludes_missing_rows_from_duplicate_detection() (+14 more)
 
 ### Community 37 - "_core.py"
 Cohesion: 0.09
-Nodes (18): _evaluate_rule(), run_validation(), _validate_example_options(), allowed_values_violations(), custom_violations(), dtype_violations(), _is_out_of_range(), matches_violations() (+10 more)
+Nodes (20): _evaluate_rule(), run_validation(), _validate_example_options(), allowed_values_violations(), custom_violations(), _custom_error(), dtype_violations(), _is_out_of_range() (+12 more)
 
 ### Community 40 - ".agents Skills Humanizer .github"
 Cohesion: 0.11
@@ -585,28 +575,28 @@ Cohesion: 0.16
 Nodes (5): test_fill_missing_nonexistent_target_with_hierarchical_stats(), test_get_hierarchical_stats_non_numeric_target_raises_typeerror(), test_get_hierarchical_stats_rejects_non_string_strategy_values_before_aggregation(), test_get_hierarchical_stats_rejects_target_hierarchy_overlap_before_aggregation(), unexpected_aggregation()
 
 ### Community 46 - "DataFrame"
-Cohesion: 0.12
-Nodes (13): DataFrame, resolve_column_positions(), RuleKey, _check_df(), _check_series(), _custom(), _extended_schema_and_custom_contract(), _negative_contract() (+5 more)
+Cohesion: 0.11
+Nodes (13): _save_to_sql(), DataFrame, RuleKey, _check_df(), _check_series(), _custom(), _extended_schema_and_custom_contract(), _negative_contract() (+5 more)
 
 ### Community 47 - "test_caching_concurrency_save.py"
-Cohesion: 0.31
-Nodes (5): _concurrent_save_worker(), _first_writer_worker(), _second_writer_worker(), test_save_function_cache_is_safe_for_concurrent_disjoint_saves(), test_save_function_cache_last_committed_writer_wins_same_key_across_processes()
+Cohesion: 0.22
+Nodes (7): _run_legacy_migration(), test_legacy_migration_is_safe_for_concurrent_sources(), _concurrent_save_worker(), _first_writer_worker(), _second_writer_worker(), test_save_function_cache_is_safe_for_concurrent_disjoint_saves(), test_save_function_cache_last_committed_writer_wins_same_key_across_processes()
 
 ### Community 48 - "_binding.py"
-Cohesion: 0.22
-Nodes (6): _analytics_frame_method(), _cached_frame_method(), _frame_method(), method(), _method_signature(), _with_inplace()
+Cohesion: 0.14
+Nodes (10): _analytics_frame_method(), method(), _cached_frame_method(), _frame_method(), method(), _method_signature(), _reject_inplace(), _with_inplace() (+2 more)
 
-### Community 49 - "_registry.py"
-Cohesion: 0.15
-Nodes (4): _manager_class(), register_manager_type(), resolve_cache_manager(), shared_manager_for()
+### Community 49 - "test_composite_missing_unhashable.py"
+Cohesion: 0.29
+Nodes (6): test_composite_incompatible_components_do_not_add_originals(), test_composite_missing_row_is_not_an_original_or_duplicate(), test_composite_original_uses_full_key_not_individual_components(), test_incompatible_value_does_not_add_originals(), test_missing_fail_duplicate_positions_exclude_missing_rows(), test_missing_ignore_skips_missing_row_for_original_lookup()
 
 ### Community 50 - "_seed_cache_entries"
 Cohesion: 0.24
 Nodes (10): _seed_cache_entries(), test_baseline_is_deep_copy_and_survives_nested_mutation(), test_load_function_cache_records_baseline_matching_loaded_state(), test_save_advances_baseline_after_success(), test_save_conflict_update_last_writer_wins_and_disjoint_merge(), test_separate_functions_have_separate_baselines(), test_save_advances_baseline_after_removal(), test_save_handles_deletion_only_transaction() (+2 more)
 
 ### Community 52 - "test_example_entry_points.py"
-Cohesion: 0.23
-Nodes (10): test_fresh_import_order_registers_and_exports_the_root_api(), test_public_callable_annotations_resolve_at_runtime(), test_include_originals_rejects_non_bool(), _entry(), test_max_examples_must_be_non_negative_int(), test_rule_constructors_do_not_accept_example_options(), test_schema_dictionary_matches_explicit_rule_report_across_entry_points(), test_three_entry_points_agree() (+2 more)
+Cohesion: 0.19
+Nodes (11): test_fresh_import_order_registers_and_exports_the_root_api(), test_public_callable_annotations_resolve_at_runtime(), test_accessor_analytics_delegates_to_shared_core_and_forwards_arguments(), test_include_originals_rejects_non_bool(), _entry(), test_max_examples_must_be_non_negative_int(), test_rule_constructors_do_not_accept_example_options(), test_schema_dictionary_matches_explicit_rule_report_across_entry_points() (+3 more)
 
 ### Community 53 - "handle_outliers"
 Cohesion: 0.13
@@ -620,17 +610,17 @@ Nodes (3): failing_report(), test_summary_rejects_invalid_max_rows(), test_summa
 Cohesion: 0.22
 Nodes (5): _frame(), test_accessor_cached_methods_use_the_selected_cache(), test_melt_transform_pivot_result_keeps_the_cache_manager(), test_pandas_operations_share_the_legacy_cache_manager(), _Translator
 
-### Community 56 - "_reporting.py"
-Cohesion: 0.10
-Nodes (9): locate_single_column(), missing_value_positions(), unique_key_groups(), UniqueKeyGroups, _filter_values(), _format_positions(), render_summary(), _rule_label() (+1 more)
+### Community 56 - "test_imputation_fill_missing_hierarchy.py"
+Cohesion: 0.40
+Nodes (3): test_fill_missing_hierarchical_fallthrough_multi_level(), test_fill_missing_min_samples_counts_only_non_null_observations(), test_hierarchy_methods_support_named_multi_and_duplicate_indexes()
 
 ### Community 57 - "test_example_selection.py"
 Cohesion: 0.20
 Nodes (17): _detail(), test_deduplication_uses_original_repr_before_truncation(), test_default_deduplicates_offending_values_in_first_appearance_order(), test_legacy_mode_keeps_duplicates_and_uses_configured_maximum(), test_matches_deduplicates_mismatched_values(), test_matches_legacy_uses_configured_maximum(), test_max_examples_larger_than_distinct_values_does_not_pad(), test_max_examples_limits_distinct_values() (+9 more)
 
 ### Community 58 - "types"
-Cohesion: 0.14
-Nodes (5): _install_fake_spacy(), _install_matching_spacy(), _run_fake_nlp(), test_extract_entities_nlp_noisy_terms_filters_matched_terms(), test_extract_entities_nlp_normalizes_single_string_and_none()
+Cohesion: 0.08
+Nodes (9): fake_langdetect(), test_extract_entities_nlp_default_disable_reaches_both_pipe_calls(), _install_fake_spacy(), _install_matching_spacy(), _run_fake_nlp(), test_extract_entities_nlp_noisy_terms_filters_matched_terms(), test_extract_entities_nlp_normalizes_single_string_and_none(), test_translate_conditional_safe_partition_does_not_import_deep_translator() (+1 more)
 
 ### Community 59 - ".agents Skills Humanizer .github"
 Cohesion: 0.14
@@ -648,17 +638,17 @@ Nodes (13): Strict mypy configuration, Type stubs for untyped libraries, Compreh
 Cohesion: 0.29
 Nodes (6): test_boolean_statistics(), test_categorical_and_text_statistics(), test_datetime_statistics(), test_mixed_and_other_statistics(), test_nullable_dtypes(), test_numeric_statistics()
 
-### Community 66 - "import_optional"
-Cohesion: 0.08
-Nodes (7): apply_removal_patterns(), first_literal_matches(), first_regex_matches(), is_ascii_word_char(), import_optional(), try_import(), test_import_optional_message_names_the_exact_install_command()
+### Community 66 - "cleaning/_internal/__init__.py"
+Cohesion: 0.04
+Nodes (13): like(), hierarchical_outlier_masks(), normalize_hierarchy(), apply_removal_patterns(), first_literal_matches(), first_regex_matches(), is_ascii_word_char(), import_optional() (+5 more)
 
 ### Community 67 - ".agents Skills Humanizer .github"
 Cohesion: 0.17
 Nodes (11): description, label, body, attributes, id, type, validations, description (+3 more)
 
 ### Community 68 - "AST"
-Cohesion: 0.23
-Nodes (11): _absolute_imports(), _runtime_absolute_imports(), test_accessor_boundary_does_not_import_the_root_package(), test_accessor_module_imports_only_allowed_boundaries(), test_accessors_package_exports_the_accessor_class_from_its_owner(), test_binding_module_is_pure_wrapper_mechanics(), test_functional_packages_do_not_depend_on_the_accessor_boundary(), test_import_order_registers_the_accessor_without_circular_imports() (+3 more)
+Cohesion: 0.16
+Nodes (15): _absolute_imports(), _runtime_absolute_imports(), test_accessor_boundary_does_not_import_the_root_package(), test_accessor_module_imports_only_allowed_boundaries(), test_accessors_package_exports_the_accessor_class_from_its_owner(), test_binding_module_is_pure_wrapper_mechanics(), test_functional_packages_do_not_depend_on_the_accessor_boundary(), test_import_order_registers_the_accessor_without_circular_imports() (+7 more)
 
 ### Community 69 - "check_name_collisions.py"
 Cohesion: 0.32
@@ -677,8 +667,8 @@ Cohesion: 0.12
 Nodes (11): append_examples(), collapse_whitespace(), _columns_label(), describe_ambiguous_column(), describe_custom_error(), describe_custom_failed(), describe_duplicates(), describe_incompatible() (+3 more)
 
 ### Community 73 - "BynatAccessor"
-Cohesion: 0.12
-Nodes (7): BynatAccessor, _function_map(), _stub_class(), _stub_parameter_info(), test_generated_stub_is_current(), test_generated_stub_matches_runtime_signatures(), test_typing_alias_is_runtime_dataframe()
+Cohesion: 0.10
+Nodes (13): BynatAccessor, _function_map(), _stub_class(), _stub_parameter_info(), test_generated_stub_is_current(), test_generated_stub_matches_runtime_signatures(), test_typing_alias_is_runtime_dataframe(), _annotation() (+5 more)
 
 ### Community 74 - "test_profiling_core.py"
 Cohesion: 0.30
@@ -709,24 +699,24 @@ Cohesion: 0.07
 Nodes (19): constructor_accepts_data(), convert_default_output(), convert_output(), is_basedata_type(), validate_output_type(), compute_boolean_stats(), compute_categorical_stats(), compute_datetime_stats() (+11 more)
 
 ### Community 81 - "reference_impls.py"
-Cohesion: 0.14
-Nodes (14): main(), make_frame(), main(), make_frame(), best_of(), print_table(), _legacy_convert_to_usd(), _legacy_drop_outliers() (+6 more)
+Cohesion: 0.12
+Nodes (16): main(), protected_parts(), main(), make_frame(), main(), make_frame(), best_of(), print_table() (+8 more)
 
 ### Community 82 - "pytest"
-Cohesion: 0.09
-Nodes (15): test_translate_conditional_column_rejects_non_positive_integer_parameters(), test_translate_conditional_column_rejects_out_of_range_threshold(), test_translate_conditional_missing_langdetect_raises_documented_import_error(), test_file_constructors_raise_for_missing_paths(), test_save_to_sql_rejects_invalid_arguments_before_connecting(), test_empty_targets_are_rejected(), test_missing_policy_is_validated_where_supported(), test_numeric_range_rejects_nan_bounds() (+7 more)
+Cohesion: 0.08
+Nodes (18): test_translate_conditional_column_rejects_non_positive_integer_parameters(), test_translate_conditional_column_rejects_out_of_range_threshold(), test_translate_conditional_missing_langdetect_raises_documented_import_error(), test_file_constructors_raise_for_missing_paths(), test_save_to_sql_rejects_invalid_arguments_before_connecting(), _frame(), test_basedata_boundary_errors_and_inplace_return(), test_inplace_on_missing_optional_dependency_still_raises() (+10 more)
 
 ### Community 83 - "test_accessor_docstring_contract.py"
 Cohesion: 0.33
 Nodes (6): _args_entries(), _returns_text(), test_accessor_and_shared_docstrings_keep_shared_descriptions(), test_accessor_docstrings_match_accessor_signatures(), test_analytics_accessor_docstrings_are_accessor_owned(), _wrapped_methods()
 
 ### Community 84 - "constants.py"
-Cohesion: 0.09
-Nodes (13): _frame(), _require_optional_dependency(), test_text_inplace_result_matches_the_class_api(), test_get_hierarchical_stats_does_not_change_fill_missing_behavior(), test_get_hierarchical_stats_non_numeric_target_mode_is_allowed(), test_get_hierarchical_stats_returns_fixed_empty_schema_for_invalid_inputs(), test_get_hierarchical_stats_skips_missing_targets(), test_get_hierarchical_stats_handles_null_values_and_empty_groups() (+5 more)
+Cohesion: 0.08
+Nodes (15): test_fill_missing_from_basedata_and_contracts(), test_fill_missing_from_inplace_with_stats_returns_stats_and_mutates(), _frame(), _require_optional_dependency(), test_text_inplace_result_matches_the_class_api(), test_get_hierarchical_stats_does_not_change_fill_missing_behavior(), test_get_hierarchical_stats_non_numeric_target_mode_is_allowed(), test_get_hierarchical_stats_returns_fixed_empty_schema_for_invalid_inputs() (+7 more)
 
 ### Community 85 - "RequiredColumns"
-Cohesion: 0.24
-Nodes (13): NotNull, RequiredColumns, test_to_frame_includes_detail_for_every_violation(), test_numeric_range_continues_with_later_rules_after_data_failure(), test_validate_continues_with_later_rules_when_unique_fails(), test_validate_continues_with_later_rules_after_allowed_values_failure(), test_validate_continues_with_later_rules_after_numeric_range_failure(), test_validate_continues_with_later_rules_after_unique_failure() (+5 more)
+Cohesion: 0.30
+Nodes (12): NotNull, RequiredColumns, test_numeric_range_continues_with_later_rules_after_data_failure(), test_validate_continues_with_later_rules_when_unique_fails(), test_validate_continues_with_later_rules_after_allowed_values_failure(), test_validate_continues_with_later_rules_after_numeric_range_failure(), test_validate_continues_with_later_rules_after_unique_failure(), test_validate_does_not_mutate_the_input_frame() (+4 more)
 
 ### Community 86 - "Roadmap"
 Cohesion: 0.20
@@ -737,12 +727,12 @@ Cohesion: 0.22
 Nodes (8): description, keywords, license, name, pi, skills, private, repository
 
 ### Community 88 - "enrich/_internal/__init__.py"
-Cohesion: 0.19
-Nodes (3): lexicon_terms(), nlp_cache_bucket(), normalize_nlp_disable()
+Cohesion: 0.09
+Nodes (7): lexicon_terms(), rate_limited_map(), translate_all(), unique_values(), nlp_cache_bucket(), normalize_nlp_disable(), lookback_years()
 
 ### Community 89 - "test_nlp_cache.py"
-Cohesion: 0.29
-Nodes (5): _install_fake_spacy(), _run_fake_nlp(), test_extract_entities_nlp_different_disable_configs_do_not_reuse_cache(), test_extract_entities_nlp_different_models_do_not_reuse_cache(), test_extract_entities_nlp_equivalent_disable_configs_reuse_cache()
+Cohesion: 0.17
+Nodes (6): _install_fake_spacy(), _run_fake_nlp(), test_extract_entities_nlp_different_disable_configs_do_not_reuse_cache(), test_extract_entities_nlp_different_models_do_not_reuse_cache(), test_extract_entities_nlp_equivalent_disable_configs_reuse_cache(), test_extract_entities_nlp_skips_unused_pipes_and_reuses_cache()
 
 ### Community 91 - ".agents Skills Humanizer"
 Cohesion: 0.25
@@ -765,16 +755,16 @@ Cohesion: 0.17
 Nodes (11): always_run, args, entry, id, language, name, pass_filenames, repos (+3 more)
 
 ### Community 96 - "test_internal_helpers.py"
-Cohesion: 0.12
-Nodes (18): test_profiling_package_exports_exact_public_all(), test_accessor_analytics_delegates_to_shared_core_and_forwards_arguments(), test_accessor_profile_owns_its_interface_and_calls_the_shared_core(), test_analytics_contract_invalid_import(), _absolute_imports(), _function_definitions(), _relative_imports(), test_internal_cache_key_helpers_are_canonical_and_bound_by_consumers() (+10 more)
+Cohesion: 0.15
+Nodes (16): test_profiling_package_exports_exact_public_all(), test_analytics_contract_invalid_import(), _absolute_imports(), _function_definitions(), _relative_imports(), test_internal_cache_key_helpers_are_canonical_and_bound_by_consumers(), test_internal_dedupe_key_has_no_duplicate_definitions(), test_internal_dedupe_key_is_canonical_and_bound_by_consumers() (+8 more)
 
 ### Community 97 - "inspect"
-Cohesion: 0.22
-Nodes (7): test_accessor_analytics_docstring_summaries_match_analyzer(), test_accessor_methods_expose_signatures_without_the_frame_or_cache_manager(), test_documented_caching_exports_and_cleaning_namespace_boundary(), test_package_modules_declare_valid_all_and_remove_legacy_shims(), test_runtime_inspect_signature_and_help_preserved(), test_accessor_validate_delegates_to_the_private_core(), test_get_hierarchical_stats_has_no_nested_functions_or_apply_lambda()
+Cohesion: 0.24
+Nodes (6): test_accessor_analytics_docstring_summaries_match_analyzer(), test_accessor_methods_expose_signatures_without_the_frame_or_cache_manager(), test_documented_caching_exports_and_cleaning_namespace_boundary(), test_package_modules_declare_valid_all_and_remove_legacy_shims(), test_runtime_inspect_signature_and_help_preserved(), test_get_hierarchical_stats_has_no_nested_functions_or_apply_lambda()
 
 ### Community 98 - "test_enrichment_inplace.py"
-Cohesion: 0.13
-Nodes (9): Geocoder, Location, test_fill_missing_coordinates_accepts_a_plain_provider(), test_fill_missing_coordinates_constructs_the_default_nominatim_geocoder(), test_fill_missing_coordinates_rejects_non_positive_integer_save_every(), test_geocode_inplace_fill_missing_coordinates_mutates_the_wrapped_frame(), test_translate_inplace_categorical_column_mutates_the_wrapped_frame(), test_translate_inplace_conditional_column_mutates_the_wrapped_frame() (+1 more)
+Cohesion: 0.18
+Nodes (5): Geocoder, test_fill_missing_coordinates_accepts_a_plain_provider(), test_fill_missing_coordinates_constructs_the_default_nominatim_geocoder(), test_fill_missing_coordinates_rejects_non_positive_integer_save_every(), test_geocode_inplace_fill_missing_coordinates_mutates_the_wrapped_frame()
 
 ### Community 99 - "sample_cell_values"
 Cohesion: 0.18
@@ -816,9 +806,9 @@ Nodes (5): interface, display_name, short_description, policy, allow_implicit_in
 Cohesion: 0.60
 Nodes (6): bynat full logo — standard full-color wordmark (symbol + 'bynat' lettering), bynat full logo — dark-background variant (cream wordmark on transparent/dark), bynat full logo — monochrome variant (single currentColor ink), bynat symbol — standalone brand emblem, full color, bynat symbol — dark-variant emblem asset (same red/cream/navy palette), bynat symbol — standalone monochrome emblem (currentColor)
 
-### Community 109 - "test_inplace_text.py"
-Cohesion: 0.42
-Nodes (7): _frame(), _require_optional_dependency(), test_basedata_truncate_after_substring_inplace_true_mutates_same_object(), test_basedata_truncate_after_substring_positional_inplace(), test_text_inplace_false_returns_a_new_frame_and_leaves_the_source_unchanged(), test_text_inplace_true_mutates_the_wrapped_frame_without_changing_its_identity(), _truncate_frame()
+### Community 109 - "test_profiling_edges_frame.py"
+Cohesion: 0.40
+Nodes (4): test_all_missing_column_edge_cases(), test_duplicate_column_names_handling(), test_empty_dataframe_edge_cases(), test_single_row_statistics()
 
 ### Community 110 - "test_nlp_configuration.py"
 Cohesion: 0.22
@@ -855,10 +845,6 @@ Nodes (4): regro autotick bot, conda-forge staged-recipes workflow, grayskull re
 ### Community 121 - ".agents Skills"
 Cohesion: 0.50
 Nodes (3): pytest count reconciliation, Fixture Scopes, Test Principles
-
-### Community 122 - "test_literal_choice_surfaces.py"
-Cohesion: 0.43
-Nodes (6): _annotation(), test_agg_func_remains_an_open_string_with_documented_examples(), test_analytics_orient_is_literal_on_every_surface(), test_fill_missing_strategy_is_literal_on_every_surface(), test_json_and_sql_choice_parameters_use_existing_aliases(), test_move_column_position_is_literal_on_every_surface()
 
 ### Community 124 - "Testing Standards"
 Cohesion: 0.50
@@ -912,14 +898,6 @@ Nodes (3): bynat Roadmap document, Constitutional precedence over the roadmap, b
 Cohesion: 0.33
 Nodes (4): create_project(), main(), _package_name(), _toml_string()
 
-### Community 144 - "argparse"
-Cohesion: 0.29
-Nodes (6): main(), protected_parts(), main(), parse_collected(), parse_summary(), run()
-
-### Community 365 - "mapping.py"
-Cohesion: 0.22
-Nodes (3): rate_limited_map(), translate_all(), unique_values()
-
 ### Community 366 - "_builders.py"
 Cohesion: 0.05
 Nodes (10): profile(), build_column_profile(), build_dataset_profile(), build_report(), resolve_columns(), profile(), ColumnProfile, DatasetProfile (+2 more)
@@ -932,13 +910,13 @@ Nodes (3): is_real_numeric_dtype(), matches_dtype_kind(), DTypeKind
 Cohesion: 0.14
 Nodes (7): mixed_report(), test_summary_count_omitted_when_no_checks_pass(), test_summary_count_plural(), test_summary_count_singular(), test_summary_passed_report_modes(), test_summary_signature_is_keyword_only_with_defaults(), test_summary_truncates_positions_with_max_rows()
 
-### Community 370 - "_setup_currency_env"
-Cohesion: 0.29
-Nodes (3): FakeRateSource, _setup_currency_env(), test_perf01_convert_to_usd_matches_legacy()
+### Community 370 - "install_fake_module"
+Cohesion: 0.15
+Nodes (5): _setup_currency_env(), install_fake_module(), test_default_google_provider_uses_one_translator_per_thread(), test_translate_categorical_column_constructs_the_default_google_translator(), test_translate_categorical_column_translates_each_unique_value_once()
 
 ### Community 371 - "rules.py"
-Cohesion: 0.09
-Nodes (8): normalize_columns(), require_real(), validate_missing_policy(), AllowedScalar, ColumnLabelInput, MissingPolicy, NumericBound, SuggestionKey
+Cohesion: 0.10
+Nodes (9): normalize_columns(), require_real(), validate_missing_policy(), AllowedScalar, ColumnLabelInput, MissingPolicy, NumericBound, RuleSpec (+1 more)
 
 ### Community 372 - "test_accessor_stub_docstrings.py"
 Cohesion: 0.42
@@ -949,36 +927,36 @@ Cohesion: 0.24
 Nodes (10): _rule_keys(), test_allowed_values_rejects_mutable_np_void_scalar(), test_composite_unique_integer_columns_formats_examples_without_np_int64(), test_failed_rows_include_originals_handles_unhashable_rows(), test_repeated_column_targets_in_unique_and_custom(), test_suggest_rules_bool_and_int_columns_raises_type_error(), test_suggest_rules_complex128_omits_range_without_complex_warning(), test_suggest_rules_object_column_with_infinities_omits_allowed() (+2 more)
 
 ### Community 374 - "sys"
-Cohesion: 0.15
-Nodes (7): _head_text(), _is_docstring(), main(), _modified_files(), _strip(), pytest_collection_modifyitems(), test_missing_sqlite3_fails_at_import_bynat_with_a_clear_message()
+Cohesion: 0.12
+Nodes (11): _head_text(), _is_docstring(), main(), _modified_files(), _strip(), main(), parse_collected(), parse_summary() (+3 more)
 
 ### Community 375 - "test_public_docstring_contract.py"
 Cohesion: 0.39
 Nodes (5): _args(), _method(), test_fixed_inplace_methods_keep_two_mode_returns_contract(), test_fixed_methods_do_not_use_standalone_function_wording(), test_fixed_methods_document_exactly_their_signature_parameters()
 
 ### Community 376 - "CacheManager"
-Cohesion: 0.11
-Nodes (4): CacheManager, resolve_cache_dir(), shared_cache_manager(), convert_to_usd()
+Cohesion: 0.08
+Nodes (7): CacheManager, resolve_cache_dir(), shared_cache_manager(), _manager_class(), register_manager_type(), resolve_cache_manager(), shared_manager_for()
 
 ### Community 377 - "test_inplace_stats.py"
 Cohesion: 0.43
 Nodes (6): _missing_stats_frame(), _outlier_stats_frame(), _stats_call_arguments(), test_accessor_inplace_fill_missing_from_does_not_mutate_the_reference(), test_accessor_inplace_stats_returns_none_when_statistics_are_not_requested(), test_accessor_inplace_stats_returns_statistics_and_still_mutates()
 
 ### Community 379 - "test_geocode_cache.py"
-Cohesion: 0.29
-Nodes (3): _install_geopy(), test_fill_missing_coordinates_shortens_queries_and_caches_misses(), test_geocoding_errors_are_not_cached()
+Cohesion: 0.24
+Nodes (4): Location, _install_geopy(), test_fill_missing_coordinates_shortens_queries_and_caches_misses(), test_geocoding_errors_are_not_cached()
 
 ### Community 380 - "test_columns_pivot.py"
 Cohesion: 0.25
 Nodes (6): test_melt_transform_pivot_custom_layout(), test_melt_transform_pivot_defaults_and_kwargs(), test_melt_transform_pivot_derives_pivot_layout_defaults(), test_melt_transform_pivot_rejects_invalid_arguments(), test_melt_transform_pivot_resets_the_index_and_preserves_the_subclass(), test_melt_transform_pivot_supports_a_non_default_aggfunc()
 
 ### Community 381 - "cached_map"
-Cohesion: 0.14
-Nodes (9): cached_map(), test_cached_map_batch_failure_leaves_the_chunk_uncached(), test_cached_map_checkpoints_skips_and_retries_failures(), test_cached_map_does_not_save_when_nothing_unprocessed(), test_cached_map_multi_bucket_requires_every_bucket(), fetch_many(), test_cached_map_rejects_batches_with_surplus_length(), test_cached_map_rejects_batches_with_the_wrong_length() (+1 more)
+Cohesion: 0.07
+Nodes (14): cached_map(), extract_entities_nlp(), test_cached_map_batch_failure_leaves_the_chunk_uncached(), test_cached_map_checkpoints_skips_and_retries_failures(), test_cached_map_does_not_save_when_nothing_unprocessed(), test_cached_map_multi_bucket_requires_every_bucket(), fetch_many(), test_cached_map_rejects_batches_with_surplus_length() (+6 more)
 
 ### Community 384 - "AllowedValues"
-Cohesion: 0.11
-Nodes (14): AllowedValues, _MutableHashable, _MutableNumpyInt, test_allowed_values_accepts_empty_collection_and_set_input(), test_allowed_values_accepts_supported_immutable_scalars_and_containers(), test_allowed_values_rejects_custom_hashable_mutable_candidate(), test_allowed_values_rejects_hash_changing_date_subclass(), test_allowed_values_rejects_hash_changing_numpy_scalar_subclass() (+6 more)
+Cohesion: 0.22
+Nodes (12): AllowedValues, test_allowed_values_accepts_empty_collection_and_set_input(), test_allowed_values_accepts_supported_immutable_scalars_and_containers(), test_allowed_values_rejects_custom_hashable_mutable_candidate(), test_allowed_values_rejects_hash_changing_date_subclass(), test_allowed_values_rejects_hash_changing_numpy_scalar_subclass(), test_allowed_values_rejects_invalid_collections(), test_allowed_values_rejects_mutable_or_unhashable_candidates() (+4 more)
 
 ### Community 411 - "test_inplace_columns.py"
 Cohesion: 0.70
@@ -992,29 +970,17 @@ Nodes (19): _frame(), test_allowed_values_accepts_matching_scalars(), test_allow
 Cohesion: 0.25
 Nodes (5): test_split_list_objects_all_index_copies_the_source_list(), test_split_list_objects_cartesian_explode_builds_the_cross_product(), test_split_list_objects_joined_extraction_ignores_missing_elements(), test_split_list_objects_parallel_explode_resets_the_index(), test_split_list_objects_remove_source_col_drops_the_original_column()
 
-### Community 416 - "test_not_null.py"
-Cohesion: 0.18
-Nodes (9): test_not_null_catches_each_pandas_missing_sentinel(), test_not_null_passes_for_complete_columns(), test_not_null_passes_vacuously_on_empty_frame_with_targets(), test_not_null_reports_ambiguous_duplicate_label_as_finding(), test_not_null_reports_every_row_of_an_all_missing_column(), test_not_null_reports_exact_zero_based_positions_with_duplicate_index_labels(), test_not_null_reports_missing_column_as_finding_not_exception(), test_not_null_reports_violations_per_target_in_configured_order() (+1 more)
-
 ### Community 418 - "test_accessor_class_parity.py"
 Cohesion: 0.22
 Nodes (6): frame(), test_accessor_and_basedata_produce_equal_results(), test_accessor_matches_basedata_results(), test_accessor_methods_return_new_plain_frames_and_leave_the_source_alone(), test_accessor_profile_matches_basedata_and_profiling_results(), test_accessor_profile_output_type_dispatch_matches_profiling()
 
 ### Community 421 - "_translate.py"
-Cohesion: 0.12
-Nodes (6): GoogleTranslatorProvider, impute_by_language(), _translate_cached(), start(), translate_categorical_column(), translate_conditional_column()
+Cohesion: 0.11
+Nodes (7): GoogleTranslatorProvider, Translator, impute_by_language(), _translate_cached(), start(), translate_categorical_column(), translate_conditional_column()
 
 ### Community 422 - "test_hint.py"
 Cohesion: 0.13
 Nodes (7): _format_count_lines(), mixed_report(), test_count_line_disabled_never_wraps(), test_count_line_wraps_hint_when_too_long(), test_summary_failed_without_passing_checks_has_no_hint(), test_summary_passed_report_has_no_hint(), test_summary_rejects_non_bool_show_hint()
-
-### Community 423 - "types"
-Cohesion: 0.28
-Nodes (3): fake_langdetect(), test_translate_conditional_safe_partition_does_not_import_deep_translator(), fake_langdetect()
-
-### Community 425 - "test_profiling_html_repr.py"
-Cohesion: 0.29
-Nodes (5): test_report_html_contains_key_fields(), test_report_html_escapes_a_script_column_name(), test_report_html_has_no_javascript(), test_report_html_truncates_many_columns(), test_report_models_return_html_strings()
 
 ### Community 426 - "test_accessor_argument_binding.py"
 Cohesion: 0.46
@@ -1024,14 +990,6 @@ Nodes (6): _positional_frame(), _positional_index(), test_accessor_inplace_keywo
 Cohesion: 0.22
 Nodes (5): frame(), test_accessor_analytics_missing_columns_return_documented_empty_payloads(), test_accessor_profile_adapts_basedata_output_type_to_the_requested_subclass(), test_accessor_profile_column_selection_and_missing_column_error(), test_accessor_profile_returns_profiling_report_without_mutating_input()
 
-### Community 428 - "fill_missing_coordinates"
-Cohesion: 0.12
-Nodes (4): fill_missing_coordinates(), start(), NominatimGeocoder, test_fill_missing_coordinates_defaults_to_nominatim_geocoder()
-
-### Community 429 - "_reject_inplace"
-Cohesion: 0.32
-Nodes (4): method(), _reject_inplace(), test_reject_inplace_is_silent_without_the_keyword(), test_reject_inplace_raises_the_pinned_type_error()
-
 ### Community 431 - "golden_validation.py"
 Cohesion: 0.48
 Nodes (5): _capture(), _capture_error(), _capture_suggest(), main(), _violations()
@@ -1040,13 +998,9 @@ Nodes (5): _capture(), _capture_error(), _capture_suggest(), main(), _violations
 Cohesion: 0.29
 Nodes (3): frame(), test_accessor_analytics_matches_canonical_analyzer(), test_accessor_analytics_signatures_match_analyzer()
 
-### Community 434 - "test_typing_shapes.py"
-Cohesion: 0.43
-Nodes (4): _report(), test_profile_reportdict_nested_shapes_are_real(), test_report_getitem_runtime_contract_is_unchanged(), test_typeddict_keys_match_real_to_dict_output()
-
-### Community 435 - "os"
-Cohesion: 0.12
-Nodes (5): _save_to_json(), _save_to_sql(), build_engine_url(), write_json(), write_sql()
+### Community 434 - "cleaning/__init__.py"
+Cohesion: 0.09
+Nodes (9): CsvFile, JsonFile, HierarchicalStatsDict, _public_by_callables(), _report(), test_hierarchical_stats_typeddict_matches_dict_output(), test_profile_reportdict_nested_shapes_are_real(), test_report_getitem_runtime_contract_is_unchanged() (+1 more)
 
 ### Community 436 - "test_translation_impute.py"
 Cohesion: 0.29
@@ -1056,10 +1010,6 @@ Nodes (5): test_impute_by_language_exact_detection_and_generated_fallback(), tes
 Cohesion: 0.36
 Nodes (7): test_categorize_by_reference_combines_multiple_source_columns(), test_categorize_by_reference_ignores_blank_keywords(), test_categorize_by_reference_overwrites_an_existing_target_column(), test_categorize_by_reference_prefers_the_longest_matching_keyword(), test_categorize_by_reference_respects_word_boundaries_and_case(), test_categorize_by_reference_with_real_pyahocorasick(), test_optional_categorization_reports_missing_dependency_at_method_use()
 
-### Community 440 - "profiling/test_profiling_api.py"
-Cohesion: 0.33
-Nodes (5): test_column_selection_and_errors(), test_output_type_parameter(), test_profiling_does_not_modify_input(), test_public_entry_points(), test_report_structure_and_access_patterns()
-
 ### Community 444 - "ColumnProfileDict"
 Cohesion: 0.18
 Nodes (3): ColumnProfileDict, DatasetProfileDict, ColumnRuleMap
@@ -1068,37 +1018,29 @@ Nodes (3): ColumnProfileDict, DatasetProfileDict, ColumnRuleMap
 Cohesion: 0.48
 Nodes (5): _generic_name_matches(), _offenders(), _production_paths(), test_no_prohibited_generic_helper_module_or_package_names(), test_refactor_removes_the_legacy_cleaning_common_helper_module()
 
-### Community 449 - "test_rate_limited_map_returns_exceptions_in_place"
-Cohesion: 0.50
-Nodes (4): test_rate_limited_map_returns_exceptions_in_place(), test_rate_limited_map_runs_calls_concurrently(), call(), run()
-
 ### Community 457 - "json"
-Cohesion: 0.09
-Nodes (22): compute_cache_diff(), save_to_json(), test_accessor_save_to_json(), test_json_and_csv_constructors_read_local_files(), test_save_to_json_append_deduplicates_dict_cells_by_json_content(), test_save_to_json_append_to_missing_or_empty_file_writes_rows(), test_save_to_json_empty_frame_round_trip(), test_save_to_json_force_ascii_controls_non_ascii_escaping() (+14 more)
-
-### Community 459 - "test_base_inplace_failure_paths.py"
-Cohesion: 0.67
-Nodes (3): _frame(), test_basedata_boundary_errors_and_inplace_return(), test_inplace_on_missing_optional_dependency_still_raises()
+Cohesion: 0.05
+Nodes (39): read_csv(), read_json(), save_to_json(), load_json_payload(), normalize_records(), read_csv_records(), write_json(), test_accessor_save_to_json() (+31 more)
 
 ## Knowledge Gaps
 - **274 isolated node(s):** `bynat`, `Given/When/Then framing`, `Spike types standard and comparison`, `gsd-spike integration`, `Spike` (+269 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1463 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **297 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **291 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DataFrame` connect `DataFrame` to `test_accessor_methods_delegate_to_functional_module_apis`, `bynat/validation/__init__.py`, `test_analytics_filters_rules.py`, `typing`, `.fill_missing_from`, `test_report_api.py`, `BaseData`, `bynat/caching/__init__.py`, `test_api.py`, `test_save_export_parity.py`, `numpy`, `fill_missing_from`, `_core.py`, `os`, `handle_outliers`, `HierarchicalStatsDict`, `_reporting.py`, `fill_missing`, `details.py`, `BynatAccessor`, `json`, `test_profiling_core.py`, `test_validation_facades.py`, `bynat/validation/__init__.py`, `bynat/_internal/__init__.py`, `sample_cell_values`, `_builders.py`, `rules.py`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `DataFrame` connect `DataFrame` to `test_accessor_methods_delegate_to_functional_module_apis`, `bynat/validation/__init__.py`, `test_analytics_filters_rules.py`, `typing`, `.fill_missing_from`, `positions.py`, `test_report_api.py`, `BaseData`, `test_api.py`, `test_save_export_parity.py`, `numpy`, `fill_missing_from`, `_core.py`, `cleaning/__init__.py`, `_save_to_json`, `handle_outliers`, `fill_missing`, `details.py`, `json`, `BynatAccessor`, `test_profiling_core.py`, `test_validation_facades.py`, `bynat/validation/__init__.py`, `bynat/_internal/__init__.py`, `sample_cell_values`, `_builders.py`, `rules.py`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `DataFrame` (e.g. with `BynatAccessor` and `test_typing_alias_is_runtime_dataframe()`) actually correct?**
   _`DataFrame` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `bynat`, `Given/When/Then framing`, `Spike types standard and comparison` to the rest of the system?**
   _274 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `test_accessor_methods_delegate_to_functional_module_apis` be split into smaller, more focused modules?**
   _Cohesion score 0.10420168067226891 - nodes in this community are weakly interconnected._
-- **Why does `test_save_function_cache_handles_failing_rollback_during_commit_error()` connect `test_save_function_cache_handles_failing_rollback_during_commit_error` to `_seed_cache_entries`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Why does `ValidationReport` connect `bynat/validation/__init__.py` to `_core.py`, `NumericRange`, `test_validation_facades.py`, `test_api.py`, `normalize_column_sequence`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **Should `pandas` be split into smaller, more focused modules?**
-  _Cohesion score 0.04683544303797468 - nodes in this community are weakly interconnected._
-- **Why does `BaseData` connect `BaseData` to `extract_entities_nlp`, `_translate.py`, `test_analytics_filters_rules.py`, `_builders.py`, `.fill_missing_from`, `bynat/caching/__init__.py`, `HierarchicalStatsDict`, `RequiredColumns`, `test_audit_regressions.py`, `.__init__`, `test_save_export_parity.py`, `convert_to_usd`?**
+  _Cohesion score 0.0449603291213635 - nodes in this community are weakly interconnected._
+- **Why does `BaseData` connect `BaseData` to `_translate.py`, `test_analytics_filters_rules.py`, `_builders.py`, `.fill_missing_from`, `cleaning/__init__.py`, `_save_to_json`, `base.py`, `test_audit_regressions.py`, `test_api.py`, `test_save_export_parity.py`, `convert_to_usd`?**
   _High betweenness centrality (0.017) - this node is a cross-community bridge._

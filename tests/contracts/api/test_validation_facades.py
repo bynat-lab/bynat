@@ -161,7 +161,7 @@ def _expect_error(func: Any, frame: Any, rules: Any) -> Exception:
 
 def test_inplace_is_rejected_on_both_facades() -> None:
     with pytest.raises(TypeError, match="unexpected keyword argument 'inplace'"):
-        BaseData(FRAME).validate(RULES, inplace = True)  # type: ignore[call-overload]
+        BaseData(FRAME).validate(RULES, inplace = True)  # type: ignore[call-arg]
 
     with pytest.raises(TypeError, match="unexpected keyword argument 'inplace'"):
         FRAME.bynat.validate(RULES, inplace = True)

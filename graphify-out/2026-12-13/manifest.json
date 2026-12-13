@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "bynat/cleaning/base.py": {
-    "mtime": 1797176213.017148,
-    "seen": 1797177982.3789244,
-    "ast_hash": "04c274a551e6964d6b6c2f97539c770e",
+    "mtime": 1797178403.0230942,
+    "seen": 1797179460.0600662,
+    "ast_hash": "3b3bf602d2365d0f246b25d07bc75c7a",
     "semantic_hash": ""
   },
   "bynat/cleaning/enrich/__init__.py": {
@@ -1992,9 +1992,9 @@
     "semantic_hash": ""
   },
   "tools/gen_accessor_stub.py": {
-    "mtime": 1797176215.0138988,
-    "seen": 1797177982.3799033,
-    "ast_hash": "2886901672bf1710fefa6c571796adf2",
+    "mtime": 1797178404.0124507,
+    "seen": 1797179460.0600662,
+    "ast_hash": "efcd417ab44e762776dc25051b4b7a4d",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_typing_shapes.py": {
@@ -2136,15 +2136,15 @@
     "semantic_hash": ""
   },
   "bynat/validation/validate.py": {
-    "mtime": 1797175918.0198703,
-    "seen": 1797177982.3789244,
-    "ast_hash": "ecc3bb6e93c675e65cdbb9ea5b1f9062",
+    "mtime": 1797178402.02378,
+    "seen": 1797179460.0600662,
+    "ast_hash": "79c5e1643d4bc7658ac67ab43c5a438c",
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/validation_typing_sample.py": {
-    "mtime": 1797176299.0134847,
-    "seen": 1797177982.3789244,
-    "ast_hash": "b1a62ab9ea43b3851c5fd72b3a195932",
+    "mtime": 1797178534.0179634,
+    "seen": 1797179460.0600662,
+    "ast_hash": "6906002770dd2cba6ac45d210a8240eb",
     "semantic_hash": ""
   },
   "tests/unit/validation/__init__.py": {
@@ -2214,9 +2214,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_validation_facades.py": {
-    "mtime": 1797176400.013655,
-    "seen": 1797177982.3789244,
-    "ast_hash": "fbdc2e5c9776bde9326f215d076af42f",
+    "mtime": 1797178533.0148072,
+    "seen": 1797179460.0600662,
+    "ast_hash": "19d937272878965f80f7421ce41bc41c",
     "semantic_hash": ""
   },
   "tests/unit/validation/test_cross_rule_integration.py": {
@@ -2280,9 +2280,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/_evaluators.py": {
-    "mtime": 1797176081.0177174,
-    "seen": 1797177982.3789244,
-    "ast_hash": "c87975b6770c812ec98a414eaf23c9ff",
+    "mtime": 1797178463.013926,
+    "seen": 1797179460.0600662,
+    "ast_hash": "78d1d377dd88cd0104edbb095192edb4",
     "semantic_hash": ""
   },
   "bynat/validation/_internal/__init__.py": {
@@ -2448,9 +2448,9 @@
     "semantic_hash": ""
   },
   "tests/unit/validation/test_audit_regressions.py": {
-    "mtime": 1797176478.0157912,
-    "seen": 1797177982.3799033,
-    "ast_hash": "c16b0dd33559208cee0559eb4d1c3f1f",
+    "mtime": 1797178406.0170994,
+    "seen": 1797179460.0600662,
+    "ast_hash": "37fb2829b4640e6d0424f9cfc0f9a342",
     "semantic_hash": ""
   }
 }

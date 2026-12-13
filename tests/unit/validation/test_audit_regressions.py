@@ -121,9 +121,9 @@ def test_repeated_column_targets_in_unique_and_custom():
     assert custom_report.passed is False
 
 
-def test_validation_overloads_and_type_hints_resolve():
-    assert len(typing.get_overloads(validate)) == 3
-    assert len(typing.get_overloads(BaseData.validate)) == 3
+def test_validation_single_signature_and_type_hints_resolve():
+    assert typing.get_overloads(validate) == []
+    assert typing.get_overloads(BaseData.validate) == []
 
     for target in (
         validate,

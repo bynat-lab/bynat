@@ -442,7 +442,7 @@ def dtype_violations(rule: DType, df: pd.DataFrame) -> tuple[Violation, ...]:
         target cannot be resolved exactly once, with no positions. Otherwise,
         one ``wrong_dtype`` violation with no positions when the column dtype
         does not match the rule, or an empty tuple when it does. Empty frames
-        Empty frames are still dtype-checked.
+        are still dtype-checked.
     """
     column = rule.column
     position, resolution_violation = _resolve_single_column(df, column)
@@ -591,6 +591,26 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         return resolution_violations
 
     violations: list[Violation] = []
+
+    def _custom_error(message: str) -> tuple[Violation, ...]:
+        """Append one ``custom_error`` violation and return all findings.
+
+        Args:
+            message: The human-readable error message.
+
+        Returns:
+            All accumulated violations including the new ``custom_error``.
+        """
+        violations.append(
+            Violation(
+                "custom_error",
+                rule.columns,
+                (),
+                describe_custom_error(message),
+            )
+        )
+        return tuple(violations)
+
     missing_mask = np.zeros(len(df), dtype=bool)
     for position in column_positions:
         missing_mask |= df.iloc[:, position].isna().to_numpy()
@@ -616,15 +636,7 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
             Callable[[pd.Series | pd.DataFrame], object], rule.func
         )(function_argument)
     except Exception as exc:
-        violations.append(
-            Violation(
-                "custom_error",
-                rule.columns,
-                (),
-                describe_custom_error(f"{type(exc).__name__}: {exc}"),
-            )
-        )
-        return tuple(violations)
+        return _custom_error(f"{type(exc).__name__}: {exc}")
 
     if isinstance(result, pd.Series):
         values: np.ndarray | list[object] = result.to_numpy(dtype=object)
@@ -633,54 +645,20 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
     elif isinstance(result, (list, tuple)):
         values = list(result)
     else:
-        violations.append(
-            Violation(
-                "custom_error",
-                rule.columns,
-                (),
-                describe_custom_error("func must return a boolean Series or array"),
-            )
-        )
-        return tuple(violations)
+        return _custom_error("func must return a boolean Series or array")
 
     try:
         length = len(values)
     except TypeError:
-        violations.append(
-            Violation(
-                "custom_error",
-                rule.columns,
-                (),
-                describe_custom_error("func must return a boolean Series or array"),
-            )
-        )
-        return tuple(violations)
+        return _custom_error("func must return a boolean Series or array")
 
     if length != len(valid_positions):
-        violations.append(
-            Violation(
-                "custom_error",
-                rule.columns,
-                (),
-                describe_custom_error(
-                    f"func returned {length} values, expected {len(valid_positions)}"
-                ),
-            )
+        return _custom_error(
+            f"func returned {length} values, expected {len(valid_positions)}"
         )
-        return tuple(violations)
 
     if not all(isinstance(value, (bool, np.bool_)) for value in values):
-        violations.append(
-            Violation(
-                "custom_error",
-                rule.columns,
-                (),
-                describe_custom_error(
-                    "func returned non-boolean values (NaN or other types)"
-                ),
-            )
-        )
-        return tuple(violations)
+        return _custom_error("func returned non-boolean values (NaN or other types)")
 
     failed_positions = [
         valid_positions[index] for index, value in enumerate(values) if not bool(value)

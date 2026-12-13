@@ -13,6 +13,7 @@ import inspect
 import sys
 import types
 import typing
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,8 @@ import pandas as pd
 from bynat._accessors.dataframe import BynatAccessor
 from bynat.cleaning._stats import HierarchicalStatsDict
 from bynat.profiling.report import ProfileReport, ProfileReportDict
+from bynat.validation import Schema, SuggestionSchema, ValidationReport
+from bynat.validation.rules import Rule
 
 ROOT = Path(__file__).resolve().parent.parent
 STUB_PATH = ROOT / "bynat" / "_accessors" / "dataframe.pyi"
@@ -52,6 +55,11 @@ _OVERLOADS: dict[str, list[tuple[dict[str, tuple[Any, Any]], Any]]] = {
         ({"output_type": (type[pd.DataFrame] | None, None)}, pd.DataFrame),
         ({"output_type": (type[dict], _EMPTY)}, HierarchicalStatsDict),
         ({"output_type": (type | None, None)}, pd.DataFrame | HierarchicalStatsDict),
+    ],
+    "validate": [
+        ({"rules": (Schema, _EMPTY)}, ValidationReport),
+        ({"rules": (SuggestionSchema, _EMPTY)}, ValidationReport),
+        ({"rules": (Iterable[Rule], _EMPTY)}, ValidationReport),
     ],
 }
 for _method in ("handle_outliers", "drop_outliers", "fill_missing", "fill_missing_from"):

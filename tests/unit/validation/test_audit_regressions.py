@@ -1,9 +1,12 @@
+import typing
 import warnings
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from bynat._accessors.dataframe import BynatAccessor
+from bynat.cleaning.base import BaseData
 from bynat.validation import (
     AllowedValues,
     CheckResult,
@@ -13,6 +16,7 @@ from bynat.validation import (
     suggest_rules,
     validate,
 )
+from bynat.validation._types import ColumnRuleMap
 
 pytestmark = pytest.mark.unit
 
@@ -115,3 +119,20 @@ def test_repeated_column_targets_in_unique_and_custom():
     assert custom_rule.columns == ("a", "a")
     custom_report = validate(df, [custom_rule])
     assert custom_report.passed is False
+
+
+def test_validation_overloads_and_type_hints_resolve():
+    assert len(typing.get_overloads(validate)) == 3
+    assert len(typing.get_overloads(BaseData.validate)) == 3
+
+    for target in (
+        validate,
+        suggest_rules,
+        BaseData.validate,
+        BaseData.suggest_rules,
+        BynatAccessor.validate,
+        BynatAccessor.suggest_rules,
+        ColumnRuleMap,
+    ):
+        hints = typing.get_type_hints(target)
+        assert hints

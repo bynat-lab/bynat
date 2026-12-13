@@ -5,6 +5,7 @@ to the private validation core.
 """
 
 from collections.abc import Iterable
+from typing import overload
 
 import pandas as pd
 
@@ -14,6 +15,36 @@ from .results import ValidationReport
 from .rules import Rule
 
 __all__ = ["validate"]
+
+
+@overload
+def validate(
+    df: pd.DataFrame,
+    rules: Schema,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> ValidationReport: ...
+
+
+@overload
+def validate(
+    df: pd.DataFrame,
+    rules: SuggestionSchema,
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> ValidationReport: ...
+
+
+@overload
+def validate(
+    df: pd.DataFrame,
+    rules: Iterable[Rule],
+    *,
+    unique_examples: bool = True,
+    max_examples: int = 3,
+) -> ValidationReport: ...
 
 
 def validate(

@@ -189,7 +189,7 @@ def _render_forward_ref(name: str, imports: _Imports) -> str:
         imports.name("bynat.profiling.report", "ProfileReportDict")
         return name
     if name == "AllowedValue":
-        imports.name("bynat.validation.rules", "AllowedValue")
+        imports.name("bynat.validation._types", "AllowedValue")
         return name
     if name == "SuggestionSchema":
         imports.name("bynat.validation._types", "SuggestionSchema")
@@ -206,7 +206,8 @@ def _render_forward_ref(name: str, imports: _Imports) -> str:
 def _render_alias(annotation: Any) -> tuple[str, str] | None:
     """Return the defining module and public alias name for a runtime alias."""
     from bynat.validation import _types
-    from bynat.validation.rules import AllowedValue, Rule
+    from bynat.validation._types import AllowedValue
+    from bynat.validation.rules import Rule
 
     aliases = {
         _types.Schema: ("bynat.validation._types", "Schema"),
@@ -215,7 +216,7 @@ def _render_alias(annotation: Any) -> tuple[str, str] | None:
         _types.RuleSpec: ("bynat.validation._types", "RuleSpec"),
         _types.SuggestionColumn: ("bynat.validation._types", "SuggestionColumn"),
         _types.SuggestionSchema: ("bynat.validation._types", "SuggestionSchema"),
-        AllowedValue: ("bynat.validation.rules", "AllowedValue"),
+        AllowedValue: ("bynat.validation._types", "AllowedValue"),
         Rule: ("bynat.validation.rules", "Rule"),
     }
     for alias, target in aliases.items():

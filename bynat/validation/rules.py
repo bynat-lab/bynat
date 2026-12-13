@@ -11,12 +11,11 @@ import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from numbers import Real
-from typing import cast
+from typing import cast, get_args
 
 import pandas as pd
 
 from ._internal import (
-    MissingPolicy,
     normalize_columns,
     require_real,
     snapshot_allowed_values,
@@ -27,6 +26,7 @@ from ._types import (
     ColumnLabel,
     ColumnLabelInput,
     DTypeKind,
+    MissingPolicy,
     NumericBound,
 )
 
@@ -36,10 +36,10 @@ __all__ = [
     "Unique",
     "NumericRange",
     "AllowedValues",
-    "AllowedValue",
     "Matches",
     "DType",
     "Custom",
+    "Rule",
 ]
 
 
@@ -372,15 +372,7 @@ class AllowedValues:
         )
 
 
-_DTYPE_KINDS: tuple[DTypeKind, ...] = (
-    "numeric",
-    "integer",
-    "float",
-    "bool",
-    "string",
-    "datetime",
-    "category",
-)
+_DTYPE_KINDS: tuple[DTypeKind, ...] = get_args(DTypeKind)
 
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*\Z")
 
@@ -454,7 +446,7 @@ class Matches:
         Raises:
             TypeError: If ``pattern`` is not a string, ``full``/``case`` are
                 not bools, or ``column`` is not a string/integer or one-element
-            iterable.
+                iterable.
             ValueError: If the pattern is not a valid regular expression or
                 ``missing_policy`` is invalid.
         """

@@ -12,7 +12,7 @@ from bynat.validation import (
     Violation,
     validate,
 )
-from bynat.validation.results import _format_count_lines
+from bynat.validation._reporting import _format_count_lines
 
 pytestmark = pytest.mark.unit
 

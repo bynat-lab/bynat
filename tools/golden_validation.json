@@ -2,7 +2,7 @@
   "validate:clean": {
     "label": "clean",
     "passed": false,
-    "str": "Validation failed: 2 of 13 checks failed\n  \u2713 RequiredColumns(id, score, name)\n  \u2713 NotNull(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(score)\n  \u2717 AllowedValues(status)             missing_column  column 'status' not found\n  \u2717 Matches(code)                     missing_column  column 'code' not found\n  \u2713 DType(id)\n  \u2713 DType(score)\n  \u2713 DType(active)\n  \u2713 DType(name)\n  \u2713 DType(when)\n  \u2713 DType(bucket)\n  \u2713 Custom(id)",
+    "str": "Validation failed: 2 of 13 checks failed\n  \u2717 AllowedValues('status')  missing_column  column 'status' not found\n  \u2717 Matches('code')          missing_column  column 'code' not found\n\u2713 11 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         4,
@@ -219,7 +219,7 @@
   "validate:missing_values": {
     "label": "missing_values",
     "passed": false,
-    "str": "Validation failed: 5 of 6 checks failed\n  \u2717 NotNull(id, score, status)  missing_value     2 rows   [1, 3]  | 2 missing values in 'id'\n                                missing_value     1 row   [1]  | 1 missing value in 'score'\n                                missing_value     1 row   [1]  | 1 missing value in 'status'\n  \u2717 NumericRange(score)         missing_value     1 row   [1]  | 1 missing value in 'score'\n                                out_of_range      2 rows   [2, 3]\n    2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)\n  \u2717 AllowedValues(status)       missing_value     1 row   [1]  | 1 missing value in 'status'\n                                not_allowed       1 row   [2]\n    1 value in 'status' not in allowed values (e.g. 'c')\n  \u2717 Matches(code)               missing_value     1 row   [2]  | 1 missing value in 'code'\n                                pattern_mismatch  1 row   [1]\n    1 value in 'code' does not match the configured pattern (e.g. 'x45')\n  \u2717 Unique(id, status)          missing_value     2 rows   [1, 3]\n    2 rows with missing values in ['id', 'status']\n  \u2713 Custom(status)",
+    "str": "Validation failed: 5 of 6 checks failed\n  \u2717 NotNull('id', 'score', 'status')  missing_value     2 rows   [1, 3]  | 2 missing values in 'id'\n                                      missing_value     1 row   [1]  | 1 missing value in 'score'\n                                      missing_value     1 row   [1]  | 1 missing value in 'status'\n  \u2717 NumericRange('score')             missing_value     1 row   [1]  | 1 missing value in 'score'\n                                      out_of_range      2 rows   [2, 3]\n    2 values in 'score' outside [0, 10] (e.g. 99.0, -5.0)\n  \u2717 AllowedValues('status')           missing_value     1 row   [1]  | 1 missing value in 'status'\n                                      not_allowed       1 row   [2]\n    1 value in 'status' not in allowed values (e.g. 'c')\n  \u2717 Matches('code')                   missing_value     1 row   [2]  | 1 missing value in 'code'\n                                      pattern_mismatch  1 row   [1]\n    1 value in 'code' does not match the configured pattern (e.g. 'x45')\n  \u2717 Unique('id', 'status')            missing_value     2 rows   [1, 3]\n    2 rows with missing values in ['id', 'status']\n\u2713 1 other check passed (list it with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         0,
@@ -553,7 +553,7 @@
   "validate:duplicates": {
     "label": "duplicates",
     "passed": false,
-    "str": "Validation failed: 4 of 4 checks failed\n  \u2717 Unique(id)           duplicate_value     3 rows   [1, 3, 4]\n    3 duplicate values in 'id' (e.g. 1, 2, 2)\n  \u2717 Unique(id, pair)     duplicate_value     2 rows   [1, 3]\n    2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\n  \u2717 Unique(obj)          incompatible_value  5 rows   [0, 1, 2, 3, 4]\n    5 values in 'obj' could not be hashed (unhashable key value)\n  \u2717 AllowedValues(pair)  not_allowed         1 row   [4]\n    1 value in 'pair' not in allowed values (e.g. 'c')",
+    "str": "Validation failed: 4 of 4 checks failed\n  \u2717 Unique('id')           duplicate_value     3 rows   [1, 3, 4]\n    3 duplicate values in 'id' (e.g. 1, 2)\n  \u2717 Unique('id', 'pair')   duplicate_value     2 rows   [1, 3]\n    2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\n  \u2717 Unique('obj')          incompatible_value  5 rows   [0, 1, 2, 3, 4]\n    5 values in 'obj' could not be hashed (unhashable key value)\n  \u2717 AllowedValues('pair')  not_allowed         1 row   [4]\n    1 value in 'pair' not in allowed values (e.g. 'c')",
     "frame": {
       "rule_index": [
         0,
@@ -616,7 +616,7 @@
         1
       ],
       "detail": [
-        "3 duplicate values in 'id' (e.g. 1, 2, 2)",
+        "3 duplicate values in 'id' (e.g. 1, 2)",
         "2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))",
         "5 values in 'obj' could not be hashed (unhashable key value)",
         "1 value in 'pair' not in allowed values (e.g. 'c')"
@@ -668,8 +668,8 @@
           3,
           4
         ],
-        "detail": "3 duplicate values in 'id' (e.g. 1, 2, 2)",
-        "repr": "Violation(reason='duplicate_value', columns=('id',), row_positions=(1, 3, 4), detail=\"3 duplicate values in 'id' (e.g. 1, 2, 2)\")"
+        "detail": "3 duplicate values in 'id' (e.g. 1, 2)",
+        "repr": "Violation(reason='duplicate_value', columns=('id',), row_positions=(1, 3, 4), detail=\"3 duplicate values in 'id' (e.g. 1, 2)\")"
       },
       {
         "reason": "duplicate_value",
@@ -738,7 +738,7 @@
   "validate:mixed": {
     "label": "mixed",
     "passed": false,
-    "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType(a)            wrong_dtype         column 'a' has dtype object, expected integer\n  \u2717 DType(b)            wrong_dtype         column 'b' has dtype object, expected bool\n  \u2717 DType(c)            wrong_dtype         column 'c' has dtype object, expected string\n  \u2717 NumericRange(a)     incompatible_dtype  column 'a' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues(c)    not_allowed         2 rows   [0, 1]\n    2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])\n  \u2717 AllowedValues(arr)  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                        incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                        not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')\n  \u2717 Matches(b)          incompatible_value  3 rows   [0, 1, 3]\n    3 values in 'b' is not a string and cannot be matched",
+    "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType('a')            wrong_dtype         column 'a' has dtype object, expected integer\n  \u2717 DType('b')            wrong_dtype         column 'b' has dtype object, expected bool\n  \u2717 DType('c')            wrong_dtype         column 'c' has dtype object, expected string\n  \u2717 NumericRange('a')     incompatible_dtype  column 'a' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues('c')    not_allowed         2 rows   [0, 1]\n    2 values in 'c' not in allowed values (e.g. {'k': 1}, [1])\n  \u2717 AllowedValues('arr')  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                          incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                          not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')\n  \u2717 Matches('b')          incompatible_value  3 rows   [0, 1, 3]\n    3 values in 'b' is not a string and cannot be matched",
     "frame": {
       "rule_index": [
         0,
@@ -1030,7 +1030,7 @@
   "validate:empty": {
     "label": "empty",
     "passed": true,
-    "str": "Validation passed: 12 checks\n  \u2713 RequiredColumns(id, value, status)\n  \u2713 NotNull(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(value)\n  \u2713 AllowedValues(status)\n  \u2713 Matches(when)\n  \u2713 DType(id)\n  \u2713 DType(value)\n  \u2713 DType(status)\n  \u2713 DType(when)\n  \u2713 DType(flag)\n  \u2713 DType(cat)",
+    "str": "Validation passed: 12 checks",
     "frame": {
       "rule_index": [],
       "rule_type": [],
@@ -1174,7 +1174,7 @@
   "validate:all_null": {
     "label": "all_null",
     "passed": false,
-    "str": "Validation failed: 9 of 12 checks failed\n  \u2717 NotNull(id)            missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NotNull(value)         missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 NotNull(status)        missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 NotNull(when)          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 Unique(id)             missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NumericRange(value)    missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 AllowedValues(status)  missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 Matches(when)          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 DType(id)              wrong_dtype    column 'id' has dtype object, expected integer\n  \u2713 DType(value)\n  \u2713 DType(status)\n  \u2713 DType(when)",
+    "str": "Validation failed: 9 of 12 checks failed\n  \u2717 NotNull('id')            missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NotNull('value')         missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 NotNull('status')        missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 NotNull('when')          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 Unique('id')             missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'id'\n  \u2717 NumericRange('value')    missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'value'\n  \u2717 AllowedValues('status')  missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'status'\n  \u2717 Matches('when')          missing_value  3 rows   [0, 1, 2]  | 3 missing values in 'when'\n  \u2717 DType('id')              wrong_dtype    column 'id' has dtype object, expected integer\n\u2713 3 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         0,
@@ -1542,7 +1542,7 @@
   "validate:long_values": {
     "label": "long_values",
     "passed": false,
-    "str": "Validation failed: 1 of 3 checks failed\n  \u2717 Matches(code)        pattern_mismatch  4 rows   [0, 1, 2, 3]\n    4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)\n  \u2713 Matches(note)\n  \u2713 AllowedValues(note)",
+    "str": "Validation failed: 1 of 3 checks failed\n  \u2717 Matches('code')  pattern_mismatch  4 rows   [0, 1, 2, 3]\n    4 values in 'code' do not match the configured pattern (e.g. 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy, 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz)\n\u2713 2 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         0
@@ -1638,7 +1638,7 @@
   "validate:nullable": {
     "label": "nullable",
     "passed": false,
-    "str": "Validation failed: 4 of 7 checks failed\n  \u2717 NotNull(i)        missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange(i)   missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange(f)   missing_value  1 row   [1]  | 1 missing value in 'f'\n  \u2717 AllowedValues(s)  missing_value  1 row   [1]  | 1 missing value in 's'\n  \u2713 DType(i)\n  \u2713 DType(f)\n  \u2713 DType(s)",
+    "str": "Validation failed: 4 of 7 checks failed\n  \u2717 NotNull('i')        missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange('i')   missing_value  1 row   [1]  | 1 missing value in 'i'\n  \u2717 NumericRange('f')   missing_value  1 row   [1]  | 1 missing value in 'f'\n  \u2717 AllowedValues('s')  missing_value  1 row   [1]  | 1 missing value in 's'\n\u2713 3 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         0,
@@ -1834,7 +1834,7 @@
   "validate:datetime": {
     "label": "datetime",
     "passed": false,
-    "str": "Validation failed: 1 of 3 checks failed\n  \u2713 DType(when)\n  \u2713 DType(ts)\n  \u2717 Matches(when)  incompatible_value  2 rows   [0, 1]\n    2 values in 'when' is not a string and cannot be matched",
+    "str": "Validation failed: 1 of 3 checks failed\n  \u2717 Matches('when')  incompatible_value  2 rows   [0, 1]\n    2 values in 'when' is not a string and cannot be matched\n\u2713 2 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         2
@@ -1922,7 +1922,7 @@
   "validate:bool_dtype": {
     "label": "bool_dtype",
     "passed": false,
-    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 DType(flag)         wrong_dtype         column 'flag' has dtype object, expected bool\n  \u2717 NumericRange(flag)  incompatible_dtype  column 'flag' has dtype object, expected a numeric dtype",
+    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 DType('flag')         wrong_dtype         column 'flag' has dtype object, expected bool\n  \u2717 NumericRange('flag')  incompatible_dtype  column 'flag' has dtype object, expected a numeric dtype",
     "frame": {
       "rule_index": [
         0,
@@ -2008,7 +2008,7 @@
   "validate:complex_dtype": {
     "label": "complex_dtype",
     "passed": false,
-    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 NumericRange(z)  incompatible_dtype  column 'z' has dtype complex128, expected a numeric dtype\n  \u2717 DType(z)         wrong_dtype         column 'z' has dtype complex128, expected numeric",
+    "str": "Validation failed: 2 of 2 checks failed\n  \u2717 NumericRange('z')  incompatible_dtype  column 'z' has dtype complex128, expected a numeric dtype\n  \u2717 DType('z')         wrong_dtype         column 'z' has dtype complex128, expected numeric",
     "frame": {
       "rule_index": [
         0,
@@ -2098,7 +2098,7 @@
   "validate:object_numbers": {
     "label": "object_numbers",
     "passed": false,
-    "str": "Validation failed: 3 of 3 checks failed\n  \u2717 DType(v)          wrong_dtype         column 'v' has dtype object, expected numeric\n  \u2717 NumericRange(v)   incompatible_dtype  column 'v' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues(v)  missing_value       1 row   [3]  | 1 missing value in 'v'",
+    "str": "Validation failed: 3 of 3 checks failed\n  \u2717 DType('v')          wrong_dtype         column 'v' has dtype object, expected numeric\n  \u2717 NumericRange('v')   incompatible_dtype  column 'v' has dtype object, expected a numeric dtype\n  \u2717 AllowedValues('v')  missing_value       1 row   [3]  | 1 missing value in 'v'",
     "frame": {
       "rule_index": [
         0,
@@ -2214,7 +2214,7 @@
   "validate:category": {
     "label": "category",
     "passed": true,
-    "str": "Validation passed: 2 checks\n  \u2713 DType(cat)\n  \u2713 AllowedValues(cat)",
+    "str": "Validation passed: 2 checks",
     "frame": {
       "rule_index": [],
       "rule_type": [],
@@ -2256,7 +2256,7 @@
   "validate:datetime_only": {
     "label": "datetime_only",
     "passed": false,
-    "str": "Validation failed: 1 of 2 checks failed\n  \u2713 DType(when)\n  \u2717 NumericRange(when)  incompatible_dtype  column 'when' has dtype datetime64[us], expected a numeric dtype",
+    "str": "Validation failed: 1 of 2 checks failed\n  \u2717 NumericRange('when')  incompatible_dtype  column 'when' has dtype datetime64[us], expected a numeric dtype\n\u2713 1 other check passed (list it with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         1
@@ -2395,12 +2395,12 @@
   },
   "suggest_non_string_columns": {
     "label": "suggest_non_string_columns",
-    "error": "TypeError: DataFrame columns must be strings for suggest_rules"
+    "result": "{1: {'required': True, 'dtype': 'integer', 'not_null': True, 'range': {'minimum': 1, 'maximum': 1}}, 2: {'required': True, 'dtype': 'integer', 'not_null': True, 'range': {'minimum': 2, 'maximum': 2}}}"
   },
   "suggest_schema_shorthand": {
     "label": "schema_shorthand",
     "passed": false,
-    "str": "Validation failed: 2 of 6 checks failed\n  \u2713 RequiredColumns(id)\n  \u2713 Unique(id)\n  \u2713 NumericRange(score)\n  \u2713 NotNull(score)\n  \u2717 AllowedValues(status)  missing_column  column 'status' not found\n  \u2717 DType(status)          missing_column  column 'status' not found",
+    "str": "Validation failed: 2 of 6 checks failed\n  \u2717 AllowedValues('status')  missing_column  column 'status' not found\n  \u2717 DType('status')          missing_column  column 'status' not found\n\u2713 4 other checks passed (list them with .summary(show_passed=True))",
     "frame": {
       "rule_index": [
         4,
@@ -2509,7 +2509,7 @@
   "suggest_schema_list_mixed": {
     "label": "schema_list_mixed",
     "passed": true,
-    "str": "Validation passed: 5 checks\n  \u2713 RequiredColumns(id)\n  \u2713 Unique(id)\n  \u2713 NotNull(id)\n  \u2713 NumericRange(score)\n  \u2713 DType(score)",
+    "str": "Validation passed: 5 checks",
     "frame": {
       "rule_index": [],
       "rule_type": [],
@@ -2585,7 +2585,7 @@
   },
   "schema_non_string_column": {
     "label": "schema_non_string_column",
-    "error": "TypeError: schema column names must be strings, got int"
+    "result": "ValidationReport(checks=(CheckResult(rule_index=0, rule_type='RequiredColumns', columns=(1,), passed=False, violations=(Violation(reason='missing_column', columns=(1,), row_positions=(), detail='column 1 not found'),)),))"
   },
   "schema_empty_column": {
     "label": "schema_empty_column",
@@ -2619,7 +2619,7 @@
     "missing_column_only": {
       "label": "missing_column_only",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 RequiredColumns(absent)  missing_column  column 'absent' not found",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 RequiredColumns('absent')  missing_column  column 'absent' not found",
       "frame": {
         "rule_index": [
           0
@@ -2670,7 +2670,7 @@
     "ambiguous_column": {
       "label": "ambiguous_column",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NotNull(id)  ambiguous_column  column 'id' appears more than once",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NotNull('id')  ambiguous_column  column 'id' appears more than once",
       "frame": {
         "rule_index": [
           0
@@ -2721,7 +2721,7 @@
     "custom_raises": {
       "label": "custom_raises",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: ZeroDivisionError: division by zero",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  custom_error  Custom check error: ZeroDivisionError: division by zero",
       "frame": {
         "rule_index": [
           0
@@ -2772,7 +2772,7 @@
     "custom_wrong_length": {
       "label": "custom_wrong_length",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned 2 values, expected 3",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  custom_error  Custom check error: func returned 2 values, expected 3",
       "frame": {
         "rule_index": [
           0
@@ -2823,7 +2823,7 @@
     "custom_nan_result": {
       "label": "custom_nan_result",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
       "frame": {
         "rule_index": [
           0
@@ -2874,7 +2874,7 @@
     "custom_non_array": {
       "label": "custom_non_array",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func must return a boolean Series or array",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  custom_error  Custom check error: func must return a boolean Series or array",
       "frame": {
         "rule_index": [
           0
@@ -2925,7 +2925,7 @@
     "custom_non_bool": {
       "label": "custom_non_bool",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  custom_error  Custom check error: func returned non-boolean values (NaN or other types)",
       "frame": {
         "rule_index": [
           0
@@ -2976,7 +2976,7 @@
     "custom_reason_failure": {
       "label": "custom_reason_failure",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id)  id_too_small  1 row   [0]  | 1 row did not satisfy custom rule 'id_too_small'",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id')  id_too_small  1 row   [0]  | 1 row did not satisfy custom rule 'id_too_small'",
       "frame": {
         "rule_index": [
           0
@@ -3031,7 +3031,7 @@
     "custom_multi_column": {
       "label": "custom_multi_column",
       "passed": true,
-      "str": "Validation passed: 1 checks\n  \u2713 Custom(id, score)",
+      "str": "Validation passed: 1 checks",
       "frame": {
         "rule_index": [],
         "rule_type": [],
@@ -3057,7 +3057,7 @@
     "custom_multi_column_error": {
       "label": "custom_multi_column_error",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom(id, score)  custom_error  Custom check error: func must return a boolean Series or array",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Custom('id', 'score')  custom_error  Custom check error: func must return a boolean Series or array",
       "frame": {
         "rule_index": [
           0
@@ -3111,7 +3111,7 @@
     "allowed_uncomparable": {
       "label": "allowed_uncomparable",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 AllowedValues(arr)  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                        incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                        not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 AllowedValues('arr')  missing_value       1 row   [3]  | 1 missing value in 'arr'\n                          incompatible_value  2 rows   [0, 1]\n    2 values in 'arr' could not be compared with any allowed value\n                          not_allowed         1 row   [2]\n    1 value in 'arr' not in allowed values (e.g. 's')",
       "frame": {
         "rule_index": [
           0,
@@ -3216,7 +3216,7 @@
     "matches_non_string": {
       "label": "matches_non_string",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Matches(id)  incompatible_value  3 rows   [0, 1, 2]\n    3 values in 'id' is not a string and cannot be matched",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Matches('id')  incompatible_value  3 rows   [0, 1, 2]\n    3 values in 'id' is not a string and cannot be matched",
       "frame": {
         "rule_index": [
           0
@@ -3275,7 +3275,7 @@
     "unique_unhashable": {
       "label": "unique_unhashable",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Unique(meta)  incompatible_value  2 rows   [0, 1]\n    2 values in 'meta' could not be hashed (unhashable key value)",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 Unique('meta')  incompatible_value  2 rows   [0, 1]\n    2 values in 'meta' could not be hashed (unhashable key value)",
       "frame": {
         "rule_index": [
           0
@@ -3332,7 +3332,7 @@
     "range_inclusive_exclusive": {
       "label": "range_inclusive_exclusive",
       "passed": true,
-      "str": "Validation passed: 2 checks\n  \u2713 NumericRange(score)\n  \u2713 NumericRange(score)",
+      "str": "Validation passed: 2 checks",
       "frame": {
         "rule_index": [],
         "rule_type": [],
@@ -3365,7 +3365,7 @@
     "range_both_sides": {
       "label": "range_both_sides",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange(v)  out_of_range  2 rows   [0, 1]\n    2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange('v')  out_of_range  2 rows   [0, 1]\n    2 values in 'v' outside [0, 10] (e.g. -1.0, 11.0)",
       "frame": {
         "rule_index": [
           0
@@ -3422,7 +3422,7 @@
     "range_empty": {
       "label": "range_empty",
       "passed": true,
-      "str": "Validation passed: 1 checks\n  \u2713 NumericRange(v)",
+      "str": "Validation passed: 1 checks",
       "frame": {
         "rule_index": [],
         "rule_type": [],
@@ -3447,7 +3447,7 @@
     "range_object_dtype": {
       "label": "range_object_dtype",
       "passed": false,
-      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange(v)  incompatible_dtype  column 'v' has dtype str, expected a numeric dtype",
+      "str": "Validation failed: 1 of 1 checks failed\n  \u2717 NumericRange('v')  incompatible_dtype  column 'v' has dtype str, expected a numeric dtype",
       "frame": {
         "rule_index": [
           0
@@ -3498,7 +3498,7 @@
     "dtype_all_kinds_wrong": {
       "label": "dtype_all_kinds_wrong",
       "passed": false,
-      "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType(id)      wrong_dtype  column 'id' has dtype int64, expected float\n  \u2717 DType(score)   wrong_dtype  column 'score' has dtype float64, expected integer\n  \u2717 DType(active)  wrong_dtype  column 'active' has dtype bool, expected string\n  \u2717 DType(name)    wrong_dtype  column 'name' has dtype str, expected datetime\n  \u2717 DType(when)    wrong_dtype  column 'when' has dtype datetime64[us], expected category\n  \u2717 DType(bucket)  wrong_dtype  column 'bucket' has dtype category, expected numeric\n  \u2717 DType(id)      wrong_dtype  column 'id' has dtype int64, expected bool",
+      "str": "Validation failed: 7 of 7 checks failed\n  \u2717 DType('id')      wrong_dtype  column 'id' has dtype int64, expected float\n  \u2717 DType('score')   wrong_dtype  column 'score' has dtype float64, expected integer\n  \u2717 DType('active')  wrong_dtype  column 'active' has dtype bool, expected string\n  \u2717 DType('name')    wrong_dtype  column 'name' has dtype str, expected datetime\n  \u2717 DType('when')    wrong_dtype  column 'when' has dtype datetime64[us], expected category\n  \u2717 DType('bucket')  wrong_dtype  column 'bucket' has dtype category, expected numeric\n  \u2717 DType('id')      wrong_dtype  column 'id' has dtype int64, expected bool",
       "frame": {
         "rule_index": [
           0,
@@ -3705,7 +3705,7 @@
     "pattern_full_and_search": {
       "label": "pattern_full_and_search",
       "passed": false,
-      "str": "Validation failed: 3 of 3 checks failed\n  \u2717 Matches(name)  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')\n  \u2717 Matches(name)  pattern_mismatch  2 rows   [1, 2]\n    2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')\n  \u2717 Matches(name)  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
+      "str": "Validation failed: 3 of 3 checks failed\n  \u2717 Matches('name')  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')\n  \u2717 Matches('name')  pattern_mismatch  2 rows   [1, 2]\n    2 values in 'name' do not match the configured pattern (e.g. 'beta', 'gamma')\n  \u2717 Matches('name')  pattern_mismatch  3 rows   [0, 1, 2]\n    3 values in 'name' do not match the configured pattern (e.g. 'alpha', 'beta', 'gamma')",
       "frame": {
         "rule_index": [
           0,

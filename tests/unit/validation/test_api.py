@@ -26,15 +26,15 @@ def test_validation_package_exports_exact_public_all():
         "Unique",
         "NumericRange",
         "AllowedValues",
-        "AllowedValue",
         "Matches",
         "DType",
         "Custom",
+        "Rule",
     ]
     assert validate_module.__all__ == ["validate"]
     assert core_module.__all__ == ["run_validation"]
     assert internal_module.__all__ == [
-        "MissingPolicy",
+        "ExampleOptions",
         "append_examples",
         "collapse_whitespace",
         "collect_distinct_values",
@@ -51,8 +51,11 @@ def test_validation_package_exports_exact_public_all():
         "infer_dtype_rule",
         "is_real_numeric_dtype",
         "is_supported_allowed_value",
+        "locate_single_column",
         "matches_dtype_kind",
         "missing_value_positions",
+        "normalize_column_label",
+        "normalize_column_sequence",
         "normalize_columns",
         "require_real",
         "resolve_column_positions",
@@ -61,6 +64,7 @@ def test_validation_package_exports_exact_public_all():
         "sort_distinct_values",
         "supports_allowed_rule",
         "unique_key_groups",
+        "validate_frame_labels",
         "validate_missing_policy",
     ]
     helper_names = set(internal_module.__all__)
@@ -72,11 +76,26 @@ def test_validation_package_exports_exact_public_all():
         "Violation",
         "CheckResult",
         "ValidationReport",
+        "ValidationError",
     ]
 
 
-def test_rules_module_exports_allowed_value_alias():
-    assert "AllowedValue" in rules.__all__
+def test_rules_module_does_not_export_allowed_value_alias():
+    # AllowedValue is defined in _types and imported by rules for annotations;
+    # it must not appear in rules.__all__ (only locally defined names).
+    assert "AllowedValue" not in rules.__all__
+    from bynat.validation._types import AllowedValue
+
+    assert rules.AllowedValue is AllowedValue
+
+
+def test_public_max_examples_default_matches_constant():
+    from bynat.validation._types import DEFAULT_MAX_EXAMPLES
+
+    assert (
+        inspect.signature(validate).parameters["max_examples"].default
+        == DEFAULT_MAX_EXAMPLES
+    )
 
 
 def test_validate_public_signature():

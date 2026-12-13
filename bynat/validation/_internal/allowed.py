@@ -1,6 +1,5 @@
 """Allowed-value validation helpers."""
 
-
 from collections.abc import Collection, Mapping
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -8,6 +7,10 @@ from fractions import Fraction
 
 import numpy as np
 
+__all__ = [
+    "is_supported_allowed_value",
+    "snapshot_allowed_values",
+]
 _PYTHON_IMMUTABLE_SCALARS: tuple[type[object], ...] = (
     type(None),
     bool,
@@ -101,9 +104,3 @@ def snapshot_allowed_values(values: object) -> tuple[object, ...]:
                 "recursively immutable tuples/frozensets"
             )
     return snapshot
-
-
-__all__ = [
-    "is_supported_allowed_value",
-    "snapshot_allowed_values",
-]

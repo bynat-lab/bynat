@@ -1,8 +1,16 @@
 """Column-label and series position helpers."""
 
+from typing import Literal
+
 import pandas as pd
 
 from .._types import ColumnLabel
+
+__all__ = [
+    "locate_single_column",
+    "missing_value_positions",
+    "resolve_column_positions",
+]
 
 
 def resolve_column_positions(
@@ -25,6 +33,29 @@ def resolve_column_positions(
     return positions or None
 
 
+def locate_single_column(
+    df: pd.DataFrame, column: ColumnLabel
+) -> tuple[int | None, Literal["missing_column", "ambiguous_column"] | None]:
+    """Return the single position of a column label, or why it cannot be used.
+
+    Args:
+        df: The DataFrame whose columns are inspected.
+        column: Exact column label to locate.
+
+    Returns:
+        The zero-based position of the unique column labeled ``column`` with
+        ``None`` as the reason, or ``None`` with ``"missing_column"`` when
+        the label does not occur and ``"ambiguous_column"`` when it occurs
+        more than once.
+    """
+    positions = resolve_column_positions(df, column)
+    if positions is None:
+        return None, "missing_column"
+    if len(positions) > 1:
+        return None, "ambiguous_column"
+    return positions[0], None
+
+
 def missing_value_positions(series: pd.Series) -> tuple[int, ...]:
     """Return zero-based positions of missing values in a column.
 
@@ -38,9 +69,3 @@ def missing_value_positions(series: pd.Series) -> tuple[int, ...]:
     """
     mask = series.isna().to_numpy()
     return tuple(int(position) for position in mask.nonzero()[0])
-
-
-__all__ = [
-    "missing_value_positions",
-    "resolve_column_positions",
-]

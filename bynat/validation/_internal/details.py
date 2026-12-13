@@ -1,12 +1,15 @@
 """Internal detail-building helpers shared by the validation evaluators."""
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 
-from .._types import ColumnLabel, ColumnLabelInput
+from .._types import DEFAULT_MAX_EXAMPLES, ColumnLabel, ColumnLabelInput
 from .arguments import normalize_column_label
 
 __all__ = [
+    "ExampleOptions",
     "append_examples",
     "collapse_whitespace",
     "describe_ambiguous_column",
@@ -21,8 +24,16 @@ __all__ = [
 ]
 
 
-_MAX_EXAMPLES = 3
+_MAX_EXAMPLES = DEFAULT_MAX_EXAMPLES
 _EXAMPLE_CHARS = 40
+
+
+@dataclass(frozen=True, slots=True)
+class ExampleOptions:
+    """Bundled options controlling how many examples a violation shows."""
+
+    unique_examples: bool = True
+    max_examples: int = DEFAULT_MAX_EXAMPLES
 
 
 def _truncate_example(text: str) -> str:
@@ -281,7 +292,6 @@ def describe_wrong_dtype(column: ColumnLabel, actual_dtype: str, expected: str) 
     Returns:
         A single-line message naming both dtypes.
     """
-    column = normalize_column_label(column)
     return collapse_whitespace(
         f"column {column!r} has dtype {actual_dtype}, expected {expected}"
     )
@@ -296,7 +306,6 @@ def describe_missing_column(column: ColumnLabel) -> str:
     Returns:
         The one-line detail ``column 'name' not found``.
     """
-    column = normalize_column_label(column)
     return collapse_whitespace(f"column {column!r} not found")
 
 
@@ -309,7 +318,6 @@ def describe_ambiguous_column(column: ColumnLabel) -> str:
     Returns:
         The one-line detail naming the duplicated column.
     """
-    column = normalize_column_label(column)
     return collapse_whitespace(f"column {column!r} appears more than once")
 
 

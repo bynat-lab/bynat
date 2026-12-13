@@ -1,7 +1,7 @@
 # Graph Report - bynat  (2026-12-13)
 
 ## Corpus Check
-- 401 files · ~266,179 words
+- 401 files · ~266,201 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .pyi 1, .typed 1)
 
@@ -1093,16 +1093,16 @@ Nodes (3): outlier_frames(), test_drop_outliers_properties(), test_handle_outlie
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DataFrame` connect `DataFrame` to `AllowedValues`, `validation_typing_sample.py`, `bynat/validation/__init__.py`, `test_analytics_filters_rules.py`, `suggest_closest`, `.fill_missing_from`, `test_report_api.py`, `BaseData`, `json`, `test_api.py`, `handle_outliers`, `write_json`, `fill_missing_from`, `io.py`, `ProfileReport`, `test_accessor_stub.py`, `fill_missing`, `get_hierarchical_stats`, `test_profiling_core.py`, `test_validation_facades.py`, `_core.py`, `bynat/_internal/__init__.py`, `validation/_internal/__init__.py`, `_builders.py`, `profile.py`, `ColumnLabelInput`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Why does `BaseData` connect `BaseData` to `cleaning/__init__.py`, `_translate.py`, `get_hierarchical_stats`, `.fill_missing_from`, `RequiredColumns`, `ProfileReport`, `base.py`, `.__init__`, `test_typing_shapes.py`, `write_json`, `.cache_manager`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `DataFrame` (e.g. with `BynatAccessor` and `test_typing_alias_is_runtime_dataframe()`) actually correct?**
   _`DataFrame` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `bynat`, `Given/When/Then framing`, `Spike types standard and comparison` to the rest of the system?**
   _274 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pandas` be split into smaller, more focused modules?**
   _Cohesion score 0.0414481897627965 - nodes in this community are weakly interconnected._
-- **Why does `_install_matching_spacy()` connect `extract_entities_nlp` to `types`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Why does `DataFrame` connect `DataFrame` to `AllowedValues`, `validation_typing_sample.py`, `bynat/validation/__init__.py`, `test_analytics_filters_rules.py`, `suggest_closest`, `.fill_missing_from`, `test_report_api.py`, `BaseData`, `json`, `test_api.py`, `handle_outliers`, `write_json`, `fill_missing_from`, `io.py`, `ProfileReport`, `test_accessor_stub.py`, `fill_missing`, `get_hierarchical_stats`, `test_profiling_core.py`, `test_validation_facades.py`, `_core.py`, `bynat/_internal/__init__.py`, `validation/_internal/__init__.py`, `_builders.py`, `profile.py`, `ColumnLabelInput`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Are the 6 inferred relationships involving `AllowedValues` (e.g. with `_evaluate_rule()` and `allowed_values_violations()`) actually correct?**
   _`AllowedValues` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **Should `.agents Skills` be split into smaller, more focused modules?**

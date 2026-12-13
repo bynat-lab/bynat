@@ -2,15 +2,16 @@
 
 from .allowed import is_supported_allowed_value, snapshot_allowed_values
 from .arguments import (
-    MissingPolicy,
     ensure_tuple,
     normalize_column_label,
     normalize_column_sequence,
     normalize_columns,
     require_real,
+    validate_frame_labels,
     validate_missing_policy,
 )
 from .details import (
+    ExampleOptions,
     append_examples,
     collapse_whitespace,
     describe_ambiguous_column,
@@ -31,11 +32,15 @@ from .inference import (
     sort_distinct_values,
     supports_allowed_rule,
 )
-from .keys import unique_key_groups
-from .positions import missing_value_positions, resolve_column_positions
+from .positions import (
+    locate_single_column,
+    missing_value_positions,
+    resolve_column_positions,
+)
+from .unique_groups import unique_key_groups
 
 __all__ = [
-    "MissingPolicy",
+    "ExampleOptions",
     "append_examples",
     "collapse_whitespace",
     "collect_distinct_values",
@@ -52,8 +57,11 @@ __all__ = [
     "infer_dtype_rule",
     "is_real_numeric_dtype",
     "is_supported_allowed_value",
+    "locate_single_column",
     "matches_dtype_kind",
     "missing_value_positions",
+    "normalize_column_label",
+    "normalize_column_sequence",
     "normalize_columns",
     "require_real",
     "resolve_column_positions",
@@ -62,5 +70,6 @@ __all__ = [
     "sort_distinct_values",
     "supports_allowed_rule",
     "unique_key_groups",
+    "validate_frame_labels",
     "validate_missing_policy",
 ]

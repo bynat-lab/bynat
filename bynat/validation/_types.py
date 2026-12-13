@@ -6,8 +6,6 @@ Keep the names private unless a user is likely to annotate with them; the public
 schema and suggestion shapes are re-exported from :mod:`bynat.validation`.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Mapping
 from datetime import date, time, timedelta
 from decimal import Decimal
@@ -17,7 +15,25 @@ from typing import Literal, TypeAlias
 
 import numpy as np
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "AllowedScalar",
+    "AllowedValue",
+    "ColumnLabel",
+    "ColumnLabelInput",
+    "DEFAULT_MAX_EXAMPLES",
+    "DTypeKind",
+    "MissingPolicy",
+    "NumericBound",
+    "RuleArgs",
+    "RuleKey",
+    "RuleSpec",
+    "Schema",
+    "SuggestionColumn",
+    "SuggestionSchema",
+]
+
+DEFAULT_MAX_EXAMPLES: int = 3
+"""Default number of example values shown in a violation detail."""
 
 NumericBound: TypeAlias = int | float | Real
 """A numeric bound accepted by range rules: an int, float, or numbers.Real."""
@@ -27,6 +43,9 @@ ColumnLabel: TypeAlias = str | int
 
 ColumnLabelInput: TypeAlias = str | int | np.integer
 """A column label accepted by public constructors; NumPy integers are normalized to plain int."""
+
+MissingPolicy: TypeAlias = Literal["ignore", "fail"]
+"""The missing-value policy: skip incomplete rows (``"ignore"``) or report them (``"fail"``)."""
 
 AllowedScalar: TypeAlias = (
     None

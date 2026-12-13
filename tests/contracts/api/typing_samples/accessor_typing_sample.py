@@ -12,8 +12,7 @@ from typing import Any, assert_type, reveal_type
 import pandas as pd
 
 from bynat.pandas_typing import DataFrame
-from bynat.validation._schema import SchemaRuleKey
-from bynat.validation._types import Schema
+from bynat.validation._types import RuleKey, Schema
 
 frame = DataFrame({
     "keep": [1, 2, 3],
@@ -103,7 +102,7 @@ assert_type(frame.bynat.validate(validation_rules), ValidationReport)
 assert_type(base.validate(validation_rules), ValidationReport)
 
 
-id_rules: tuple[SchemaRuleKey, ...] = ("required", "unique")
+id_rules: tuple[RuleKey, ...] = ("required", "unique")
 schema: Schema = {
     "id": id_rules,
     "salary": {"range": (100.0, 500.0)},

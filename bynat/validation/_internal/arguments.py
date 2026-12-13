@@ -2,14 +2,22 @@
 
 from collections.abc import Iterable, Mapping
 from numbers import Real
-from typing import Literal, TypeVar, cast
+from typing import TypeVar, cast
 
 import numpy as np
+import pandas as pd
 
-from .._types import ColumnLabel, ColumnLabelInput
+from .._types import ColumnLabel, ColumnLabelInput, MissingPolicy
 
-MissingPolicy = Literal["ignore", "fail"]
-
+__all__ = [
+    "ensure_tuple",
+    "normalize_column_label",
+    "normalize_column_sequence",
+    "normalize_columns",
+    "require_real",
+    "validate_frame_labels",
+    "validate_missing_policy",
+]
 
 T = TypeVar("T")
 
@@ -87,6 +95,23 @@ def normalize_columns(
     if not allow_multiple and len(columns) != 1:
         raise ValueError("this rule accepts exactly one column")
     return columns
+
+
+def validate_frame_labels(df: pd.DataFrame) -> None:
+    """Check that a DataFrame's column labels are all supported.
+
+    This is a label check only: labels are not rewritten and the frame is
+    not modified.
+
+    Args:
+        df: The DataFrame whose column labels are inspected.
+
+    Raises:
+        TypeError: If a column label is a bool, float, tuple, NaN, or other
+            type that is not a string or integer.
+    """
+    if len(df.columns):
+        normalize_columns(df.columns, allow_multiple=True)
 
 
 def normalize_column_sequence(
@@ -181,14 +206,3 @@ def ensure_tuple(value: object, name: str, item_type: type[T]) -> tuple[T, ...]:
         if not isinstance(item, item_type):
             raise TypeError(f"{name} must contain only {item_type.__name__} values")
     return cast(tuple[T, ...], items)
-
-
-__all__ = [
-    "MissingPolicy",
-    "ensure_tuple",
-    "normalize_column_label",
-    "normalize_column_sequence",
-    "normalize_columns",
-    "require_real",
-    "validate_missing_policy",
-]

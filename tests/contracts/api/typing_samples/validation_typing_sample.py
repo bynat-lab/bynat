@@ -16,9 +16,9 @@ import pandas as pd
 from bynat import validation
 from bynat.cleaning import BaseData
 from bynat.pandas_typing import DataFrame
-from bynat.validation._schema import SchemaRuleKey, SchemaSpec, compile_schema
+from bynat.validation._schema import compile_schema
 from bynat.validation._suggestions import SuggestionSchema
-from bynat.validation._types import ColumnLabel, ColumnLabelInput
+from bynat.validation._types import ColumnLabel, ColumnLabelInput, RuleKey, RuleSpec
 
 frame = DataFrame({
     "id": [1, 2],
@@ -53,7 +53,7 @@ assert_type(allowed, validation.AllowedValues)
 assert_type(allowed.column, ColumnLabel)
 assert_type(
     allowed.allowed_values,
-    tuple[validation.rules.AllowedValue, ...],
+    tuple[validation._types.AllowedValue, ...],
 )
 assert_type(allowed.missing_policy, Literal["ignore", "fail"])
 
@@ -209,8 +209,8 @@ def _negative_allowed_values_contract() -> None:
 
 def _schema_contract(frame: DataFrame) -> None:
     # Never invoked: keeps the column-first schema and report methods static.
-    id_rules: tuple[SchemaRuleKey, ...] = ("required", "unique")
-    schema: dict[ColumnLabelInput, SchemaSpec] = {
+    id_rules: tuple[RuleKey, ...] = ("required", "unique")
+    schema: dict[ColumnLabelInput, RuleSpec] = {
         0: "required",
         "id": id_rules,
         "age": {"range": (18, 99)},

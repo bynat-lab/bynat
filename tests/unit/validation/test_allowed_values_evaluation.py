@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from bynat.validation import AllowedValues, NotNull, RequiredColumns, validate
-from bynat.validation.rules import AllowedValue
+from bynat.validation._types import AllowedValue
 
 pytestmark = pytest.mark.unit
 

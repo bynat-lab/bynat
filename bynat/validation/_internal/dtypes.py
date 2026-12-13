@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from pandas.api.extensions import ExtensionDtype
 
+from .._types import DTypeKind
+
 __all__ = ["is_real_numeric_dtype", "matches_dtype_kind"]
 
 
@@ -28,7 +30,7 @@ def is_real_numeric_dtype(
 def matches_dtype_kind(
     dtype: ExtensionDtype | np.dtype,
     series: pd.Series,
-    kind: str,
+    kind: DTypeKind,
 ) -> bool:
     """Return whether a column dtype satisfies a ``DType`` kind.
 

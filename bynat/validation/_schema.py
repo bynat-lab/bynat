@@ -13,42 +13,33 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 from ._internal import normalize_column_label
-from ._types import ColumnLabel, ColumnLabelInput, RuleArgs, RuleKey, RuleSpec
-from .rules import (
+from ._types import (
     AllowedValue,
+    ColumnLabel,
+    ColumnLabelInput,
+    DTypeKind,
+    NumericBound,
+    RuleArgs,
+    RuleKey,
+    RuleSpec,
+)
+from .rules import (
     AllowedValues,
     Custom,
     DType,
-    DTypeKind,
     Matches,
     NotNull,
-    NumericBound,
     NumericRange,
     RequiredColumns,
     Rule,
     Unique,
 )
 
-__all__ = ["SchemaRuleKey", "compile_schema"]
-
-SchemaRuleKey = RuleKey
-"""A schema rule key, re-exported from the shared rule-key alias."""
-
-SchemaSpec = RuleSpec
-"""A column schema specification, re-exported from the shared rule-spec alias."""
-_VALID_KEYS: tuple[str, ...] = (
-    "required",
-    "not_null",
-    "unique",
-    "range",
-    "allowed",
-    "matches",
-    "dtype",
-    "custom",
-)
+__all__ = ["compile_schema"]
+_VALID_KEYS: tuple[RuleKey, ...] = get_args(RuleKey)
 
 _SequenceTypes = (list, tuple)
 

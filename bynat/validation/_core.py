@@ -20,9 +20,10 @@ from ._evaluators import (
     numeric_range_violations,
     unique_violations,
 )
-from ._internal import normalize_columns
+from ._internal import ExampleOptions, validate_frame_labels
 from ._schema import compile_schema
 from ._types import (
+    DEFAULT_MAX_EXAMPLES,
     AllowedScalar,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
     AllowedValue,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
     NumericBound,  # noqa: F401  # resolved by get_type_hints/annotationlib for Schema
@@ -88,7 +89,7 @@ def run_validation(
     rules: Iterable[Rule] | Schema | SuggestionSchema,
     *,
     unique_examples: bool = True,
-    max_examples: int = 3,
+    max_examples: int = DEFAULT_MAX_EXAMPLES,
 ) -> ValidationReport:
     """Validate a DataFrame against a collection of declarative rules.
 
@@ -121,8 +122,7 @@ def run_validation(
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"df must be a pandas.DataFrame, got {type(df).__name__}")
-    if len(df.columns):
-        normalize_columns(df.columns, allow_multiple=True)
+    validate_frame_labels(df)
     if isinstance(rules, Mapping):
         rule_tuple = tuple(compile_schema(cast(Schema, rules)))
     else:
@@ -148,15 +148,13 @@ def run_validation(
                 )
 
     _validate_example_options(unique_examples, max_examples)
+    options = ExampleOptions(
+        unique_examples=unique_examples,
+        max_examples=max_examples,
+    )
 
     checks = tuple(
-        _evaluate_rule(
-            rule_index,
-            rule,
-            df,
-            unique_examples=unique_examples,
-            max_examples=max_examples,
-        )
+        _evaluate_rule(rule_index, rule, df, options=options)
         for rule_index, rule in enumerate(rule_tuple)
     )
     return ValidationReport(checks)
@@ -167,8 +165,7 @@ def _evaluate_rule(
     rule: Rule,
     df: pd.DataFrame,
     *,
-    unique_examples: bool = True,
-    max_examples: int = 3,
+    options: ExampleOptions,
 ) -> CheckResult:
     """Evaluate one rule and build its check result.
 
@@ -176,9 +173,7 @@ def _evaluate_rule(
         rule_index: Zero-based position of the rule in the validated collection.
         rule: The configured rule to evaluate.
         df: The DataFrame to check against; it is never modified.
-        unique_examples: Whether to select distinct examples by repr before
-            applying ``max_examples``.
-        max_examples: Maximum number of examples per violation.
+        options: Bundled example-selection options.
 
     Returns:
         A :class:`~bynat.validation.CheckResult` with violations ordered by
@@ -206,32 +201,28 @@ def _evaluate_rule(
         violations = unique_violations(
             rule,
             df,
-            unique_examples=unique_examples,
-            max_examples=max_examples,
+            options=options,
         )
         result_columns = rule.columns
     elif isinstance(rule, NumericRange):
         violations = numeric_range_violations(
             rule,
             df,
-            unique_examples=unique_examples,
-            max_examples=max_examples,
+            options=options,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, AllowedValues):
         violations = allowed_values_violations(
             rule,
             df,
-            unique_examples=unique_examples,
-            max_examples=max_examples,
+            options=options,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, Matches):
         violations = matches_violations(
             rule,
             df,
-            unique_examples=unique_examples,
-            max_examples=max_examples,
+            options=options,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, DType):

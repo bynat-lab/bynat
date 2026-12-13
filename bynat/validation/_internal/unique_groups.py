@@ -9,11 +9,11 @@ import pandas as pd
 from .._types import ColumnLabel
 from .positions import missing_value_positions
 
-__all__ = ["unique_key_groups"]
+__all__ = ["UniqueKeyGroups", "unique_key_groups"]
 
 
 @dataclass(slots=True)
-class _UniqueKeyGroups:
+class UniqueKeyGroups:
     """Intermediate key groups shared by evaluation and row lookup."""
 
     seen: dict[tuple[object, ...], int]
@@ -26,7 +26,7 @@ class _UniqueKeyGroups:
 def unique_key_groups(
     df: pd.DataFrame,
     positions: Mapping[ColumnLabel, int],
-) -> _UniqueKeyGroups:
+) -> UniqueKeyGroups:
     """Build first-occurrence and duplicate positions for one unique key.
 
     Args:
@@ -62,7 +62,7 @@ def unique_key_groups(
         else:
             seen[key] = row_position
 
-    return _UniqueKeyGroups(
+    return UniqueKeyGroups(
         seen=seen,
         values=values,
         duplicates=duplicates,

@@ -8,6 +8,8 @@ from pandas.api import types as ptypes
 
 from bynat._internal import clean_scalar
 
+from .._types import DTypeKind
+
 __all__ = [
     "collect_distinct_values",
     "has_unrepresentable_values",
@@ -17,7 +19,7 @@ __all__ = [
 ]
 
 
-def infer_dtype_rule(series: pd.Series) -> str | None:
+def infer_dtype_rule(series: pd.Series) -> DTypeKind | None:
     """Return a dtype rule that matches the column's dtype, if one applies.
 
     Args:

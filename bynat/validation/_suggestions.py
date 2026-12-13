@@ -28,7 +28,7 @@ from ._types import (  # noqa: F401  # RuleArgs is needed by get_type_hints for 
 )
 from .rules import AllowedValue, AllowedValues
 
-__all__ = ["build_suggestion", "can_build_allowed_values"]
+__all__ = ["build_suggestion"]
 
 
 def build_suggestion(
@@ -111,16 +111,16 @@ def build_suggestion(
                 and len(distinct) < len(non_null) / 2
             ):
                 values = sort_distinct_values(distinct)
-                if not has_unrepresentable_values(series) and can_build_allowed_values(
-                    column, values
-                ):
+                if not has_unrepresentable_values(
+                    series
+                ) and _allowed_values_are_accepted(column, values):
                     rules["allowed"] = cast(list[AllowedValue], values)
 
         schema[column] = rules
     return schema
 
 
-def can_build_allowed_values(
+def _allowed_values_are_accepted(
     column: ColumnLabel,
     values: Collection[object],
 ) -> bool:

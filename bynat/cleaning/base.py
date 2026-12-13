@@ -16,16 +16,9 @@ import pandas as pd
 from bynat.caching import CacheManager
 from bynat.profiling import ProfileReport, profile
 from bynat.validation import (
-    AllowedValues,
-    Custom,
-    DType,
-    Matches,
-    NotNull,
-    NumericRange,
-    RequiredColumns,
+    Rule,
     Schema,
     SuggestionSchema,
-    Unique,
     ValidationReport,
     suggest_rules,
     validate,
@@ -2182,16 +2175,7 @@ class BaseData(pd.DataFrame):
 
     def validate(
         self,
-        rules: Iterable[
-            RequiredColumns
-            | NotNull
-            | Unique
-            | NumericRange
-            | AllowedValues
-            | Matches
-            | DType
-            | Custom
-        ] | Schema | SuggestionSchema,
+        rules: Iterable[Rule] | Schema | SuggestionSchema,
         *,
         unique_examples: bool = True,
         max_examples: int = 3,

@@ -47,6 +47,7 @@ PUBLIC_NAMES = {
         "CheckResult",
         "ValidationReport",
         "ValidationError",
+        "Rule",
     }),
 }
 

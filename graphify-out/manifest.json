@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "bynat/cleaning/base.py": {
-    "mtime": 1797179760.2959597,
-    "seen": 1797183733.4342852,
-    "ast_hash": "04c274a551e6964d6b6c2f97539c770e",
+    "mtime": 1797184110.2886608,
+    "seen": 1797184306.2999523,
+    "ast_hash": "90591e92c78f0c0d6beb8f818e5029a1",
     "semantic_hash": ""
   },
   "bynat/cleaning/enrich/__init__.py": {
@@ -1170,9 +1170,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/api/test_root_api.py": {
-    "mtime": 1797048595.7029262,
-    "seen": 1797049552.4157412,
-    "ast_hash": "0e725905c55ebaf7bcded96c17076504",
+    "mtime": 1797184113.290128,
+    "seen": 1797184306.2999523,
+    "ast_hash": "39044fe9ff8c6114fee8d54495e24f66",
     "semantic_hash": ""
   },
   "tests/contracts/api/typing_samples/accessor_typing_sample.py": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "tests/contracts/architecture/test_import_boundaries.py": {
-    "mtime": 1797176296.015664,
-    "seen": 1797177982.3789244,
-    "ast_hash": "00eacfaa7d7d181975416b2ac85752f5",
+    "mtime": 1797184112.2886236,
+    "seen": 1797184306.2999523,
+    "ast_hash": "4a27a57d800f51f30b41e6331f1638cc",
     "semantic_hash": ""
   },
   "tests/contracts/architecture/test_internal_helpers.py": {
@@ -1992,9 +1992,9 @@
     "semantic_hash": ""
   },
   "tools/gen_accessor_stub.py": {
-    "mtime": 1797179761.2935357,
-    "seen": 1797183733.4348009,
-    "ast_hash": "2886901672bf1710fefa6c571796adf2",
+    "mtime": 1797184109.2947092,
+    "seen": 1797184306.2999523,
+    "ast_hash": "5f2fb9df49979e6a85fd02386765ac4e",
     "semantic_hash": ""
   },
   "tests/contracts/api/test_typing_shapes.py": {
@@ -2112,9 +2112,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/__init__.py": {
-    "mtime": 1797114556.5876038,
-    "seen": 1797115127.9216475,
-    "ast_hash": "0db05f0f6b9d89bdaa660573eff12a52",
+    "mtime": 1797184111.297299,
+    "seen": 1797184306.2999523,
+    "ast_hash": "34caaed6fcc0e424bd87b2d95dea752e",
     "semantic_hash": ""
   },
   "bynat/validation/_core.py": {

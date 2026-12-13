@@ -47,6 +47,7 @@ from .rules import (
     NotNull,
     NumericRange,
     RequiredColumns,
+    Rule,
     Unique,
 )
 from .suggest import suggest_rules
@@ -69,4 +70,5 @@ __all__ = [
     "CheckResult",
     "ValidationReport",
     "ValidationError",
+    "Rule",
 ]

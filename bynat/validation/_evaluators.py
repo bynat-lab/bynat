@@ -627,6 +627,45 @@ def matches_violations(
     return tuple(violations)
 
 
+def _align_custom_series(
+    result: pd.Series, expected_index: pd.Index
+) -> tuple[pd.Series | None, str | None]:
+    """Align a custom predicate's Series return to the expected input index.
+
+    Args:
+        result: The Series returned by the custom predicate.
+        expected_index: The index of the DataFrame or Series passed to ``func``.
+
+    Returns:
+        A tuple ``(aligned_series, error_message)``. When alignment succeeds,
+        ``aligned_series`` is ordered to match ``expected_index`` and
+        ``error_message`` is ``None``. Otherwise, ``aligned_series`` is
+        ``None`` and ``error_message`` describes why alignment failed.
+    """
+    if len(result) != len(expected_index):
+        return (None, f"func returned {len(result)} values, expected {len(expected_index)}")
+    if result.index.equals(expected_index):
+        return (result, None)
+    if not expected_index.is_unique or not result.index.is_unique:
+        return (
+            None,
+            "func returned a Series with duplicate index labels that cannot be unambiguously aligned",
+        )
+    try:
+        indexer = result.index.get_indexer(expected_index)
+    except (TypeError, ValueError):
+        return (None, "func returned a Series whose index does not match the input index")
+    if (indexer < 0).any():
+        return (None, "func returned a Series whose index does not match the input index")
+    try:
+        aligned = result.reindex(expected_index)
+    except (TypeError, ValueError):
+        return (None, "func returned a Series whose index does not match the input index")
+    if aligned.isna().any() and not result.isna().any():
+        return (None, "func returned a Series whose index does not match the input index")
+    return (aligned, None)
+
+
 def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
     """Build custom-predicate violations for one configured rule.
 
@@ -638,13 +677,17 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         Missing/ambiguous column violations when any target cannot be resolved
         exactly once. Otherwise, under ``missing_policy="fail"``, one
         ``missing_value`` violation for rows missing any listed column (those
-        rows are excluded from the predicate). If the predicate raises, returns
-        a non-Series/non-array result, returns the wrong length, or returns any
-        non-boolean value including NaN/NA, one ``custom_error`` violation with
-        no positions is returned. Otherwise, rows the predicate marks false
-        produce one violation using ``rule.reason`` with ascending positions.
-        Row positions are mapped back to the full frame positionally, so a
-        duplicate index cannot shift them.
+        rows are excluded from the predicate). When ``func`` returns a
+        ``pandas.Series``, it is aligned by index to ``function_argument.index``
+        (never falling back to positional matching); a mismatched, subset, or
+        ambiguously reordered duplicate index produces one ``custom_error``
+        violation with no positions. Plain NumPy array, list, or tuple returns
+        have no index and are matched positionally. If the predicate raises,
+        returns a non-Series/non-array result, returns the wrong length, or
+        returns any non-boolean value including NaN/NA, one ``custom_error``
+        violation with no positions is returned. Otherwise, rows the predicate
+        marks false produce one violation using ``rule.reason`` with ascending
+        positions mapped back to the full frame positionally.
     """
     column_positions, resolution_violations = _resolve_multi_columns(df, rule.columns)
     if resolution_violations:
@@ -697,7 +740,15 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         return _custom_error(f"{type(exc).__name__}: {exc}")
 
     if isinstance(result, pd.Series):
-        values: np.ndarray | list[object] = result.to_numpy(dtype=object)
+        aligned, alignment_error = _align_custom_series(
+            result, function_argument.index
+        )
+        if alignment_error is not None or aligned is None:
+            return _custom_error(
+                alignment_error
+                or "func returned a Series whose index does not match the input index"
+            )
+        values: np.ndarray | list[object] = aligned.to_numpy(dtype=object)
     elif isinstance(result, np.ndarray):
         values = result
     elif isinstance(result, (list, tuple)):

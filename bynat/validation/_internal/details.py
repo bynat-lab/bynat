@@ -154,12 +154,46 @@ def sample_cell_values(
         Repr'd, truncated values. Single-column targets yield scalar
         representations; multi-column targets yield tuple representations.
     """
-    if limit <= 0:
+    if limit <= 0 or not row_positions:
         return []
-    if unique_examples:
-        seen: set[str] = set()
-        examples: list[str] = []
-        for row_position in row_positions:
+    if not unique_examples:
+        return [
+            _example(_sample_value(df, column_positions, row_position))
+            for row_position in list(row_positions)[:limit]
+        ]
+
+    seen: set[str] = set()
+    examples: list[str] = []
+    for row_position in row_positions[:64]:
+        value = _sample_value(df, column_positions, row_position)
+        key, text = _example_parts(value)
+        if key in seen:
+            continue
+        seen.add(key)
+        examples.append(text)
+        if len(examples) == limit:
+            return examples
+
+    if len(row_positions) > 64:
+        if len(column_positions) == 1:
+            series = df.iloc[:, column_positions[0]]
+            tail = series.iloc[list(row_positions[64:])]
+            candidates: list[object] | None
+            try:
+                candidates = tail.drop_duplicates().tolist()
+            except TypeError:
+                candidates = None
+            if candidates is not None:
+                for value in candidates:
+                    key, text = _example_parts(value)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    examples.append(text)
+                    if len(examples) == limit:
+                        break
+                return examples
+        for row_position in row_positions[64:]:
             value = _sample_value(df, column_positions, row_position)
             key, text = _example_parts(value)
             if key in seen:
@@ -168,11 +202,7 @@ def sample_cell_values(
             examples.append(text)
             if len(examples) == limit:
                 break
-        return examples
-    return [
-        _example(_sample_value(df, column_positions, row_position))
-        for row_position in list(row_positions)[:limit]
-    ]
+    return examples
 
 
 def append_examples(message: str, examples: list[str]) -> str:

@@ -67,5 +67,5 @@ def missing_value_positions(series: pd.Series) -> tuple[int, ...]:
         (``None``, NaN, ``pd.NA``, or ``NaT``); empty when the column is
         complete or has no rows.
     """
-    mask = series.isna().to_numpy()
-    return tuple(int(position) for position in mask.nonzero()[0])
+    mask = series.isna().to_numpy(dtype=bool, na_value=True)
+    return tuple(mask.nonzero()[0].tolist())

@@ -174,6 +174,33 @@ class Violation:
         object.__setattr__(violation, "detail", detail)
         return violation
 
+    @classmethod
+    def _from_trusted_positions(
+        cls,
+        reason: ViolationReason,
+        columns: tuple[ColumnLabel, ...],
+        row_positions: tuple[int, ...],
+        detail: str | None = None,
+    ) -> "Violation":
+        """Create a violation from already-validated evaluator fields.
+
+        Args:
+            reason: Stable violation reason code.
+            columns: Normalized tuple of column labels involved in the
+                violation.
+            row_positions: Tuple of non-negative zero-based row positions.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            The constructed :class:`Violation`.
+        """
+        violation = cls.__new__(cls)
+        object.__setattr__(violation, "reason", reason)
+        object.__setattr__(violation, "columns", columns)
+        object.__setattr__(violation, "row_positions", row_positions)
+        object.__setattr__(violation, "detail", detail)
+        return violation
+
 
 _ViolationsInput = tuple[Violation, ...] | list[Violation]
 

@@ -211,8 +211,7 @@
         "not_null": true
       },
       "meta": {
-        "required": true,
-        "unique": true
+        "required": true
       }
     }
   },
@@ -553,7 +552,7 @@
   "validate:duplicates": {
     "label": "duplicates",
     "passed": false,
-    "str": "Validation failed: 4 of 4 checks failed\n  \u2717 Unique('id')           duplicate_value     3 rows   [1, 3, 4]\n    3 duplicate values in 'id' (e.g. 1, 2)\n  \u2717 Unique('id', 'pair')   duplicate_value     2 rows   [1, 3]\n    2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\n  \u2717 Unique('obj')          incompatible_value  5 rows   [0, 1, 2, 3, 4]\n    5 values in 'obj' could not be hashed (unhashable key value)\n  \u2717 AllowedValues('pair')  not_allowed         1 row   [4]\n    1 value in 'pair' not in allowed values (e.g. 'c')",
+    "str": "Validation failed: 4 of 4 checks failed\n  \u2717 Unique('id')           duplicate_value     3 rows   [1, 3, 4]\n    3 duplicate values in 'id' (e.g. 1, 2)\n  \u2717 Unique('id', 'pair')   duplicate_value     2 rows   [1, 3]\n    2 duplicate values in ['id', 'pair'] (e.g. (1, 'a'), (2, 'b'))\n  \u2717 Unique('obj')          incompatible_value  5 rows   [0, 1, 2, 3, 4]\n    5 values in 'obj' could not be hashed (unhashable key value)\n  \u2717 AllowedValues('pair')  not_allowed         1 row   [4]\n    1 value in 'pair' not in allowed values (e.g. 'c')",
     "frame": {
       "rule_index": [
         0,
@@ -617,7 +616,7 @@
       ],
       "detail": [
         "3 duplicate values in 'id' (e.g. 1, 2)",
-        "2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))",
+        "2 duplicate values in ['id', 'pair'] (e.g. (1, 'a'), (2, 'b'))",
         "5 values in 'obj' could not be hashed (unhashable key value)",
         "1 value in 'pair' not in allowed values (e.g. 'c')"
       ]
@@ -681,8 +680,8 @@
           1,
           3
         ],
-        "detail": "2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))",
-        "repr": "Violation(reason='duplicate_value', columns=('id', 'pair'), row_positions=(1, 3), detail=\"2 duplicate values in ['id', 'pair'] (e.g. (np.int64(1), 'a'), (np.int64(2), 'b'))\")"
+        "detail": "2 duplicate values in ['id', 'pair'] (e.g. (1, 'a'), (2, 'b'))",
+        "repr": "Violation(reason='duplicate_value', columns=('id', 'pair'), row_positions=(1, 3), detail=\"2 duplicate values in ['id', 'pair'] (e.g. (1, 'a'), (2, 'b'))\")"
       },
       {
         "reason": "incompatible_value",
@@ -1018,12 +1017,10 @@
       },
       "c": {
         "required": true,
-        "not_null": true,
-        "unique": true
+        "not_null": true
       },
       "arr": {
-        "required": true,
-        "unique": true
+        "required": true
       }
     }
   },
@@ -2087,11 +2084,7 @@
     "result": {
       "z": {
         "required": true,
-        "unique": true,
-        "range": {
-          "minimum": "(1+2j)",
-          "maximum": "(3+4j)"
-        }
+        "unique": true
       }
     }
   },
@@ -2372,8 +2365,7 @@
         "not_null": true
       },
       "meta": {
-        "required": true,
-        "unique": true
+        "required": true
       }
     }
   },

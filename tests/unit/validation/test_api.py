@@ -66,6 +66,7 @@ def test_validation_package_exports_exact_public_all():
         "sort_distinct_values",
         "supports_allowed_rule",
         "unique_key_groups",
+        "unique_violation_positions",
         "validate_frame_labels",
         "validate_missing_policy",
     ]

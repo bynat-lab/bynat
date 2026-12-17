@@ -38,7 +38,7 @@ from .positions import (
     missing_value_positions,
     resolve_column_positions,
 )
-from .unique_groups import unique_key_groups
+from .unique_groups import unique_key_groups, unique_violation_positions
 
 __all__ = [
     "ExampleOptions",
@@ -72,6 +72,7 @@ __all__ = [
     "sort_distinct_values",
     "supports_allowed_rule",
     "unique_key_groups",
+    "unique_violation_positions",
     "validate_frame_labels",
     "validate_missing_policy",
 ]

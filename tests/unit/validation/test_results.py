@@ -112,9 +112,10 @@ def test_violation_trusted_normalizes_and_validates():
 
 
 def test_evaluators_do_not_duplicate_violation_allocation():
-    evaluators_path = (
-        Path(__file__).resolve().parents[3] / "bynat" / "validation" / "_evaluators.py"
-    )
+    from bynat.validation import _evaluators
+
+    assert _evaluators.__file__ is not None
+    evaluators_path = Path(_evaluators.__file__).resolve()
     tree = ast.parse(evaluators_path.read_text(encoding="utf-8"))
     func_names = {
         node.name

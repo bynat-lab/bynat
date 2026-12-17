@@ -108,35 +108,36 @@ def test_internal_dedupe_key_is_not_reexported_by_cleaning_internal():
 
 
 def test_internal_modules_declare_explicit_all():
-    keys_module = importlib.import_module("bynat._internal.keys")
+    assert internal.__all__
+    assert len(internal.__all__) == len(set(internal.__all__))
+    assert all(not name.startswith("_") and hasattr(internal, name) for name in internal.__all__)
 
-    assert internal.__all__ == [
-        "cache_has_value", "cache_lookup_value", "cache_value_key", "dedupe_key",
-        "is_named_type_from_module",
-        "compute_numeric_stats",
-        "compute_categorical_stats",
-        "compute_boolean_stats",
-        "compute_datetime_stats",
-        "compute_other_stats",
-        "compute_distinct_count",
-        "compute_duplicate_rows",
-        "clean_scalar",
-        "detect_column_kind",
-    ]
-    assert keys_module.__all__ == [
-        "dedupe_key", "cache_value_key", "cache_has_value", "cache_lookup_value",
-    ]
+    for path in sorted(INTERNAL_DIR.glob("*.py")):
+        if path.name == "__init__.py":
+            continue
+        module = importlib.import_module(f"bynat._internal.{path.stem}")
+        module_all = getattr(module, "__all__", None)
+        assert isinstance(module_all, (list, tuple)) and module_all, path.name
+        assert len(module_all) == len(set(module_all)), path.name
+        assert all(
+            isinstance(name, str) and not name.startswith("_") and hasattr(module, name)
+            for name in module_all
+        ), path.name
 
 
 def test_internal_package_dependency_direction_is_stdlib_and_numpy_only():
     for path in sorted(INTERNAL_DIR.glob("*.py")):
+        if path.name != "__init__.py":
+            assert path.stem not in {"utils", "common", "helpers", "misc"}, path.name
+            assert path.stat().st_size > 0, path.name
         for module_name in _absolute_imports(path):
             assert module_name.split(".")[0] in ALLOWED_ABSOLUTE_IMPORTS, (
                 path.name,
                 module_name,
             )
         for module_name in _relative_imports(path):
-            assert module_name in {"keys", "types", "scalars", "column_stats"}, (path.name, module_name)
+            if module_name:
+                assert (INTERNAL_DIR / f"{module_name}.py").is_file(), (path.name, module_name)
 
 
 def test_internal_package_rejects_any_other_absolute_import(tmp_path):

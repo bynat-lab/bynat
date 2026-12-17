@@ -5,7 +5,7 @@ import pytest
 
 from bynat.caching import CacheManager
 from bynat.cleaning.enrich._engine import SKIP, cached_map
-from bynat.cleaning.enrich._internal import mapping, rate_limited_map
+from bynat.cleaning.enrich._internal import mapping
 
 
 def test_rate_limited_map_runs_calls_concurrently():
@@ -25,7 +25,7 @@ def test_rate_limited_map_runs_calls_concurrently():
     results = {}
 
     def run():
-        results["value"] = rate_limited_map(call, [1, 2, 3], max_workers=3)
+        results["value"] = mapping._rate_limited_map(call, [1, 2, 3], max_workers=3)
 
     worker = threading.Thread(target=run)
     worker.start()
@@ -50,7 +50,7 @@ def test_rate_limited_map_spaces_call_starts(monkeypatch):
     monkeypatch.setattr(mapping.time, "monotonic", lambda: clock["now"])
     monkeypatch.setattr(mapping.time, "sleep", sleep)
 
-    results = rate_limited_map(lambda item: item, ["a", "b", "c"], max_workers=1, min_interval=0.2)
+    results = mapping._rate_limited_map(lambda item: item, ["a", "b", "c"], max_workers=1, min_interval=0.2)
 
     assert results == ["a", "b", "c"]
     assert sleeps == [0.2, 0.2]
@@ -62,7 +62,7 @@ def test_rate_limited_map_returns_exceptions_in_place():
             raise RuntimeError("boom")
         return item
 
-    results = rate_limited_map(call, [1, 2, 3], max_workers=2)
+    results = mapping._rate_limited_map(call, [1, 2, 3], max_workers=2)
 
     assert results[0] == 1 and results[2] == 3
     assert isinstance(results[1], RuntimeError)

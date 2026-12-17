@@ -13,7 +13,7 @@ import ast
 import tempfile
 import textwrap
 import tomllib
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -1377,7 +1377,56 @@ def check_paths(
         if helper_rec.is_package:
             continue
         helper_owner = _internal_owner(helper_rec.module)
-        if helper_owner is None or helper_owner == pkg_root:
+        if helper_owner is None:
+            continue
+        if helper_owner == pkg_root:
+            shared_root = f"{pkg_root}._internal"
+            visited: set[str] = {helper_rec.module}
+            queue: deque[str] = deque([helper_rec.module])
+            external_consumers: set[str] = set()
+            while queue:
+                curr = queue.popleft()
+                for c in helper_consumers.get(curr, ()):
+                    if (
+                        _internal_owner(c) == pkg_root
+                        or c == shared_root
+                        or c.startswith(shared_root + ".")
+                        or _is_in_roots(c, config.shared_internal_roots)
+                    ):
+                        if c not in visited:
+                            visited.add(c)
+                            queue.append(c)
+                    else:
+                        external_consumers.add(c)
+            if external_consumers:
+                top_level_scopes: set[str] = set()
+                for c in external_consumers:
+                    acc_match = next(
+                        (
+                            acc
+                            for acc in sorted(
+                                config.accessor_packages, key=len, reverse=True
+                            )
+                            if c == acc or c.startswith(acc + ".")
+                        ),
+                        None,
+                    )
+                    if acc_match is not None:
+                        top_level_scopes.add(acc_match)
+                    else:
+                        scope = _subpackage_scope(c, config, subpackages, nested_owners)
+                        while scope in nested_owners:
+                            scope = nested_owners[scope]
+                        top_level_scopes.add(scope)
+                if len(top_level_scopes) == 1:
+                    only_scope = next(iter(top_level_scopes))
+                    if only_scope != pkg_root:
+                        findings.append(
+                            f"[R3-MISPLACED] {helper_rec.rel_path}:1: "
+                            f"helper {helper_rec.module} is at shared root {pkg_root}._internal "
+                            f"but only used inside {only_scope}. "
+                            f"Fix: move this helper to {only_scope}._internal and update its imports."
+                        )
             continue
         internal_pkg = f"{helper_owner}._internal"
         consumers = {
@@ -2041,6 +2090,220 @@ def run_self_tests() -> int:
             return 1
     print(
         "SELF-TEST PASS: parent _internal helper shared across parent core and nested subpackage -> 0 finding(s)"
+    )
+
+    # 8. Shared-root helper used by only 1 subpackage -> [R3-MISPLACED]; expansion to 2nd subpackage -> 0 findings.
+    with tempfile.TemporaryDirectory() as tmp:
+        base_dir = Path(tmp) / "shared_root_single"
+        shared_single_tree = {
+            **clean_tree,
+            "bynat/_internal/tokens.py": """
+                __all__ = ["make_token"]
+                def make_token(x):
+                    return str(x)
+            """,
+            "bynat/analytics/_insights.py": """
+                import logging
+                from bynat._internal.tokens import make_token
+                from ._internal import helper_op
+                __all__ = ["compute_metric"]
+                logger = logging.getLogger(__name__)
+                def compute_metric(x):
+                    logger.info("computing")
+                    return helper_op(make_token(x))
+            """,
+        }
+        root = _write_tree(base_dir, shared_single_tree)
+        single_findings = check_paths([root])
+        if not (
+            len(single_findings) == 1
+            and single_findings[0].startswith("[R3-MISPLACED]")
+        ):
+            print(
+                f"SELF-TEST FAILED: shared-root helper with 1 subpackage expected 1 [R3-MISPLACED], got {single_findings}"
+            )
+            return 1
+
+        (base_dir / "bynat" / "caching" / "_registry.py").write_text(
+            textwrap.dedent("""\
+                from bynat._internal.tokens import make_token
+                __all__ = ["resolve"]
+                def resolve():
+                    return make_token("ok")
+            """),
+            encoding="utf-8",
+        )
+        expanded_findings = check_paths([root])
+        if expanded_findings:
+            print(
+                f"SELF-TEST FAILED: shared-root helper expanded to 2 subpackages expected 0 findings, got {expanded_findings}"
+            )
+            return 1
+    print(
+        "SELF-TEST PASS: shared-root helper 1 subpackage -> [R3-MISPLACED], expansion to 2 -> 0 finding(s)"
+    )
+
+    # 9. Transitive shared-root propagation: leaf_h -> mid_h -> 2 subpackages (0 findings) vs 1 subpackage ([R3-MISPLACED]).
+    with tempfile.TemporaryDirectory() as tmp:
+        base_dir = Path(tmp) / "shared_root_transitive"
+        transitive_tree = {
+            **clean_tree,
+            "bynat/_internal/leaf_h.py": """
+                __all__ = ["leaf_fn"]
+                def leaf_fn(x):
+                    return x
+            """,
+            "bynat/_internal/mid_h.py": """
+                from .leaf_h import leaf_fn
+                __all__ = ["mid_fn"]
+                def mid_fn(x):
+                    return leaf_fn(x)
+            """,
+            "bynat/analytics/_insights.py": """
+                import logging
+                from bynat._internal.mid_h import mid_fn
+                from ._internal import helper_op
+                __all__ = ["compute_metric"]
+                logger = logging.getLogger(__name__)
+                def compute_metric(x):
+                    logger.info("computing")
+                    return helper_op(mid_fn(x))
+            """,
+            "bynat/caching/_registry.py": """
+                from bynat._internal.mid_h import mid_fn
+                __all__ = ["resolve"]
+                def resolve():
+                    return mid_fn(None)
+            """,
+        }
+        root = _write_tree(base_dir, transitive_tree)
+        two_sub_findings = check_paths([root])
+        if two_sub_findings:
+            print(
+                f"SELF-TEST FAILED: transitive shared-root with 2 subpackages expected 0 findings, got {two_sub_findings}"
+            )
+            return 1
+
+        (base_dir / "bynat" / "caching" / "_registry.py").write_text(
+            textwrap.dedent("""\
+                __all__ = ["resolve"]
+                def resolve():
+                    return None
+            """),
+            encoding="utf-8",
+        )
+        one_sub_findings = check_paths([root])
+        if not (
+            any(f.startswith("[R3-MISPLACED]") and "leaf_h" in f for f in one_sub_findings)
+            and any(
+                f.startswith("[R3-MISPLACED]") and "mid_h" in f
+                for f in one_sub_findings
+            )
+        ):
+            print(
+                f"SELF-TEST FAILED: transitive shared-root with 1 subpackage expected [R3-MISPLACED] for leaf_h and mid_h, got {one_sub_findings}"
+            )
+            return 1
+    print(
+        "SELF-TEST PASS: transitive shared-root propagation (2 subpackages -> 0, 1 subpackage -> [R3-MISPLACED])"
+    )
+
+    # 10. Nested sibling subpackages sharing parent _internal -> 0 finding(s).
+    with tempfile.TemporaryDirectory() as tmp:
+        nested_siblings_tree = {
+            **clean_tree,
+            "bynat/cleaning/__init__.py": "__all__ = []\n",
+            "bynat/cleaning/_internal/__init__.py": """
+                from .frames import copy_frame
+                __all__ = ["copy_frame"]
+            """,
+            "bynat/cleaning/_internal/frames.py": """
+                __all__ = ["copy_frame"]
+                def copy_frame(df):
+                    return df
+            """,
+            "bynat/cleaning/enrich/__init__.py": "__all__ = []\n",
+            "bynat/cleaning/enrich/_core.py": """
+                from .._internal.frames import copy_frame
+                __all__ = ["run_enrich"]
+                def run_enrich(df):
+                    return copy_frame(df)
+            """,
+            "bynat/cleaning/repair/__init__.py": "__all__ = []\n",
+            "bynat/cleaning/repair/_core.py": """
+                from .._internal.frames import copy_frame
+                __all__ = ["run_repair"]
+                def run_repair(df):
+                    return copy_frame(df)
+            """,
+        }
+        root = _write_tree(Path(tmp) / "nested_siblings", nested_siblings_tree)
+        sibling_findings = check_paths([root])
+        if sibling_findings:
+            print(
+                f"SELF-TEST FAILED: nested sibling subpackages sharing parent _internal expected 0 findings, got {sibling_findings}"
+            )
+            return 1
+    print(
+        "SELF-TEST PASS: nested sibling subpackages sharing parent _internal -> 0 finding(s)"
+    )
+
+    # 11. Consumer contraction: parent core + nested subpackage -> 0 findings; nested only -> [R3-MISPLACED].
+    with tempfile.TemporaryDirectory() as tmp:
+        base_dir = Path(tmp) / "consumer_contraction"
+        contraction_tree = {
+            **clean_tree,
+            "bynat/cleaning/__init__.py": "__all__ = []\n",
+            "bynat/cleaning/_internal/__init__.py": """
+                from .frames import copy_frame
+                __all__ = ["copy_frame"]
+            """,
+            "bynat/cleaning/_internal/frames.py": """
+                __all__ = ["copy_frame"]
+                def copy_frame(df):
+                    return df
+            """,
+            "bynat/cleaning/_core.py": """
+                from ._internal.frames import copy_frame
+                __all__ = ["clean_cols"]
+                def clean_cols(df):
+                    return copy_frame(df)
+            """,
+            "bynat/cleaning/enrich/__init__.py": "__all__ = []\n",
+            "bynat/cleaning/enrich/_core.py": """
+                from .._internal.frames import copy_frame
+                __all__ = ["run_enrich"]
+                def run_enrich(df):
+                    return copy_frame(df)
+            """,
+        }
+        root = _write_tree(base_dir, contraction_tree)
+        both_findings = check_paths([root])
+        if both_findings:
+            print(
+                f"SELF-TEST FAILED: consumer contraction baseline expected 0 findings, got {both_findings}"
+            )
+            return 1
+
+        (base_dir / "bynat" / "cleaning" / "_core.py").write_text(
+            textwrap.dedent("""\
+                __all__ = ["clean_cols"]
+                def clean_cols(df):
+                    return df
+            """),
+            encoding="utf-8",
+        )
+        contracted_findings = check_paths([root])
+        if not (
+            len(contracted_findings) == 1
+            and contracted_findings[0].startswith("[R3-MISPLACED]")
+        ):
+            print(
+                f"SELF-TEST FAILED: consumer contraction to nested subpackage expected 1 [R3-MISPLACED], got {contracted_findings}"
+            )
+            return 1
+    print(
+        "SELF-TEST PASS: consumer contraction (parent+nested -> 0, nested only -> [R3-MISPLACED])"
     )
 
     print("All architecture self-tests passed.")

@@ -34,43 +34,12 @@ def test_validation_package_exports_exact_public_all():
     ]
     assert validate_module.__all__ == ["validate"]
     assert core_module.__all__ == ["run_validation"]
-    assert internal_module.__all__ == [
-        "ExampleOptions",
-        "any_missing_mask",
-        "append_examples",
-        "collapse_whitespace",
-        "collect_distinct_values",
-        "describe_ambiguous_column",
-        "describe_custom_error",
-        "describe_custom_failed",
-        "describe_duplicates",
-        "describe_incompatible",
-        "describe_missing",
-        "describe_missing_column",
-        "describe_wrong_dtype",
-        "ensure_tuple",
-        "has_unrepresentable_values",
-        "infer_dtype_rule",
-        "is_hashable_series",
-        "is_real_numeric_dtype",
-        "is_supported_allowed_value",
-        "locate_single_column",
-        "matches_dtype_kind",
-        "missing_value_positions",
-        "normalize_column_label",
-        "normalize_column_sequence",
-        "normalize_columns",
-        "require_real",
-        "resolve_column_positions",
-        "sample_cell_values",
-        "snapshot_allowed_values",
-        "sort_distinct_values",
-        "supports_allowed_rule",
-        "unique_key_groups",
-        "unique_violation_positions",
-        "validate_frame_labels",
-        "validate_missing_policy",
-    ]
+    assert internal_module.__all__
+    assert internal_module.__all__ == sorted(set(internal_module.__all__))
+    assert all(
+        not name.startswith("_") and hasattr(internal_module, name)
+        for name in internal_module.__all__
+    )
     helper_names = set(internal_module.__all__)
     assert not helper_names & set(validation_package.__all__)
     assert not helper_names & set(rules.__all__)

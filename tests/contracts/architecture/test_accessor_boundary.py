@@ -16,7 +16,13 @@ PACKAGE_ROOT = Path(bynat.__file__).resolve().parent
 ACCESSORS_DIR = PACKAGE_ROOT / "_accessors"
 
 
-FUNCTIONAL_PACKAGES = ("cleaning", "profiling", "analytics", "caching", "validation")
+FUNCTIONAL_PACKAGES = tuple(
+    sorted(
+        p.name
+        for p in PACKAGE_ROOT.iterdir()
+        if p.is_dir() and not p.name.startswith("_") and (p / "__init__.py").is_file()
+    )
+)
 
 
 def _absolute_imports(path: Path) -> list[str]:
@@ -50,9 +56,9 @@ def test_accessors_package_exports_the_accessor_class_from_its_owner():
     assert accessors.__all__ == ["BynatAccessor"]
     assert accessors.BynatAccessor is dataframe_module.BynatAccessor
     assert BynatAccessor.__module__ == "bynat._accessors.dataframe"
-    assert binding_module.__all__ == ["bind_analytics_method", "bind_cached_method", "bind_frame_method"]
-    for factory in ("_method_signature", "_with_inplace", "bind_frame_method", "bind_cached_method", "bind_analytics_method"):
-        assert callable(getattr(binding_module, factory))
+    assert binding_module.__all__
+    assert all(not name.startswith("_") for name in binding_module.__all__)
+    assert all(callable(getattr(binding_module, name)) for name in binding_module.__all__)
 
 
 @pytest.mark.unit

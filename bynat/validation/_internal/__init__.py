@@ -37,7 +37,6 @@ from .positions import (
     any_missing_mask,
     locate_single_column,
     missing_value_positions,
-    resolve_column_positions,
 )
 from .unique_groups import unique_key_groups, unique_violation_positions
 
@@ -68,7 +67,6 @@ __all__ = [
     "normalize_column_sequence",
     "normalize_columns",
     "require_real",
-    "resolve_column_positions",
     "sample_cell_values",
     "snapshot_allowed_values",
     "sort_distinct_values",

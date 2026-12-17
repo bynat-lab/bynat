@@ -73,7 +73,7 @@ def test_internal_dedupe_key_is_canonical_and_bound_by_consumers():
     profiling_computations = importlib.import_module("bynat._internal.column_stats")
 
     assert internal.dedupe_key is keys_module.dedupe_key
-    assert cleaning_writers._dedupe_key is internal.dedupe_key
+    assert cleaning_writers.dedupe_key is internal.dedupe_key
     assert profiling_computations.dedupe_key is internal.dedupe_key
     assert internal.dedupe_key.__module__ == "bynat._internal.keys"
 

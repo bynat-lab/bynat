@@ -1,4 +1,6 @@
+import ast
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -78,3 +80,56 @@ def test_result_models_normalize_list_fields_to_tuples():
 def test_violation_rejects_unknown_reason_code():
     with pytest.raises(ValueError, match="unknown violation reason"):
         Violation(cast(ViolationReason, "not_a_reason"), ("value",), (0,))
+
+
+def test_violation_from_trusted_positions_fields_and_immutability():
+    violation = Violation._from_trusted_positions(
+        "missing_value", ("id",), (0, 2), "detail"
+    )
+    assert violation.reason == "missing_value"
+    assert violation.columns == ("id",)
+    assert violation.row_positions == (0, 2)
+    assert violation.detail == "detail"
+    with pytest.raises(FrozenInstanceError):
+        violation.reason = "other"
+
+
+def test_violation_trusted_normalizes_and_validates():
+    violation = Violation._trusted("custom_reason", ["id"], [0, 1], "detail")
+    assert violation.reason == "custom_reason"
+    assert violation.columns == ("id",)
+    assert violation.row_positions == (0, 1)
+    assert violation.detail == "detail"
+    with pytest.raises(FrozenInstanceError):
+        violation.detail = "changed"
+
+    with pytest.raises(ValueError):
+        Violation._trusted("custom_reason", ["id"], [-1], "detail")
+    with pytest.raises(TypeError):
+        Violation._trusted("custom_reason", ["id"], [0], cast(str, 123))
+    with pytest.raises(TypeError):
+        Violation._trusted("custom_reason", cast(list[str], [None]), [0], "detail")
+
+
+def test_evaluators_do_not_duplicate_violation_allocation():
+    evaluators_path = (
+        Path(__file__).resolve().parents[3] / "bynat" / "validation" / "_evaluators.py"
+    )
+    tree = ast.parse(evaluators_path.read_text(encoding="utf-8"))
+    func_names = {
+        node.name
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    assert "_build_violation" not in func_names
+
+    raw_new_calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "__new__"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "Violation"
+    ]
+    assert raw_new_calls == []

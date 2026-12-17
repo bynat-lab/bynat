@@ -4,7 +4,6 @@ This module owns the per-column logic behind :func:`bynat.validation.suggest_rul
 It is internal and is not part of the public API.
 """
 
-from collections.abc import Collection
 from typing import cast
 
 import pandas as pd
@@ -18,23 +17,23 @@ from ._internal import (
     infer_dtype_rule,
     is_hashable_series,
     is_real_numeric_dtype,
+    is_supported_allowed_value,
     normalize_column_label,
     sort_distinct_values,
     supports_allowed_rule,
 )
 from ._types import (
+    DEFAULT_MAX_ALLOWED_VALUES,
     AllowedValue,
-    ColumnLabel,
     SuggestionColumn,
     SuggestionSchema,
 )
-from .rules import AllowedValues
 
 __all__ = ["build_suggestion"]
 
 
 def build_suggestion(
-    df: pd.DataFrame, *, max_allowed_values: int = 20
+    df: pd.DataFrame, *, max_allowed_values: int = DEFAULT_MAX_ALLOWED_VALUES
 ) -> SuggestionSchema:
     """Build a readable, copy-pasteable starter schema for a DataFrame.
 
@@ -108,22 +107,10 @@ def build_suggestion(
                 and len(distinct) < len(non_null) / 2
             ):
                 values = sort_distinct_values(distinct)
-                if not has_unrepresentable_values(
-                    series
-                ) and _allowed_values_are_accepted(column, values):
+                if not has_unrepresentable_values(series) and all(
+                    is_supported_allowed_value(value) for value in values
+                ):
                     rules["allowed"] = cast(list[AllowedValue], values)
 
         schema[column] = rules
     return schema
-
-
-def _allowed_values_are_accepted(
-    column: ColumnLabel,
-    values: Collection[object],
-) -> bool:
-    """Return True if ``AllowedValues`` accepts these sampled values."""
-    try:
-        AllowedValues(column, cast(Collection[AllowedValue], values))
-    except (TypeError, ValueError):
-        return False
-    return True

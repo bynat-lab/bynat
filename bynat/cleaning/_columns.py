@@ -1,7 +1,7 @@
 """Column renaming, dropping, reordering, moving, and reshaping helpers."""
 
 from collections.abc import Callable
-from typing import Any, Literal, cast
+from typing import Any, Literal, cast, get_args
 
 import pandas as pd
 
@@ -23,6 +23,7 @@ __all__ = [
 ]
 
 ColumnPosition = Literal['before', 'after']
+_COLUMN_POSITIONS: frozenset[str] = frozenset(get_args(ColumnPosition))
 
 
 def drop_by_substring(df: FrameT, substring: str) -> FrameT:
@@ -513,7 +514,7 @@ def move_column(df: FrameT, col_to_move: str, col_target: str, position: ColumnP
     if col_to_move not in df.columns or col_target not in df.columns:
         return df.copy()
 
-    if position not in ["after", "before"]:
+    if position not in _COLUMN_POSITIONS:
         raise ValueError("position parameter must be 'after' or 'before'")
 
     cols = df.columns.to_list()

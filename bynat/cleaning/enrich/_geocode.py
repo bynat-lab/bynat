@@ -5,8 +5,9 @@ from typing import Any
 
 from bynat.caching import CacheManager
 
-from .._internal import FrameT, require_positive_int
+from .._internal import FrameT
 from ._engine import cached_map
+from ._internal import require_positive_int
 from .providers import Geocoder, NominatimGeocoder
 
 __all__ = [

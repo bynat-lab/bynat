@@ -1,6 +1,5 @@
 """JSON and SQL export helpers, and the JSON/CSV loaders."""
 
-import logging
 import os
 from typing import TYPE_CHECKING, Any, cast
 
@@ -13,15 +12,11 @@ if TYPE_CHECKING:
     from bynat.pandas_typing import DataFrame as TypedDataFrame
 
 __all__ = [
-    "IfExists",
-    "JsonOrient",
     "read_csv",
     "read_json",
     "save_to_json",
     "save_to_sql",
 ]
-
-logger = logging.getLogger(__name__)
 
 
 def read_json(
@@ -146,11 +141,6 @@ def save_to_json(
             existing file cannot be read with the given `orient`.
 
     """
-    file_path = os.fspath(file_path).strip() if file_path is not None else ""
-
-    if not file_path:
-        raise ValueError("file_path cannot be empty.")
-
     write_json(
         df,
         file_path,
@@ -239,34 +229,16 @@ def save_to_sql(
     ```
 
     """
-    db_type = str(database_type or '').strip().lower()
-    db_user = str(database_user or '').strip()
-    db_pass = str(database_password or '').strip()
-    db_host = str(database_host or '').strip()
-    db_port = str(database_port or '').strip()
-    db_name = str(database_name or '').strip()
-    db_driver = str(database_driver or '').strip() or None
-    table_name = str(table_name or '').strip()
-
-    if not table_name:
-        raise ValueError("table_name cannot be empty.")
-
-    if if_exists not in ['fail', 'replace', 'append']:
-        raise ValueError(f"Invalid if_exists value '{if_exists}'. Use 'fail', 'replace', or 'append'.")
-
-    if not db_type:
-        raise ValueError("database_type cannot be empty.")
-
     write_sql(
         df,
         table_name,
-        db_type,
-        db_user,
-        db_pass,
-        db_host,
-        db_port,
-        db_name,
-        db_driver,
+        database_type,
+        database_user,
+        database_password,
+        database_host,
+        database_port,
+        database_name,
+        database_driver,
         columns_types,
         chunk_size,
         fast_executemany,

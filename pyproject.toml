@@ -218,3 +218,98 @@ exclude_also = [
     "pragma: no cover",
 ]
 
+[tool.bynat_architecture]
+package_root = "bynat"
+accessor_packages = ["bynat._accessors"]
+shared_internal_roots = ["bynat._internal"]
+leaf_modules = [
+    "bynat.validation._types",
+    "bynat._internal.types",
+]
+model_modules = [
+    "bynat.validation.results",
+    "bynat.validation.rules",
+    "bynat.profiling.report",
+    "bynat.cleaning.enrich.providers",
+]
+path_pinned_modules = [
+    "bynat.cleaning.io",
+    "bynat.cleaning.base",
+]
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat._accessors.dataframe"
+to = "bynat._accessors._binding"
+reason = "Accessor facade binds shared method factories from its helper adapter."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat._accessors.dataframe"
+to = "bynat._accessors._export_glue"
+reason = "Accessor facade binds JSON/SQL export validation glue."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat._accessors.dataframe"
+to = "bynat._accessors._profile_dispatch"
+reason = "Accessor facade delegates BaseData-aware profile dispatch."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.validation._core"
+to = "bynat.validation._evaluators"
+reason = "Validation core orchestrator dispatches rule evaluation to evaluators."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.validation._core"
+to = "bynat.validation._schema"
+reason = "Validation core orchestrator compiles schemas via the schema compiler."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.validation.results"
+to = "bynat.validation._reporting"
+reason = "Public result models delegate heavy formatting and failed_rows lookup to _reporting (TYPE_CHECKING back-reference only)."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.caching._persistence"
+to = "bynat.caching._migration"
+reason = "Cache persistence load orchestrates one-time legacy JSON migration."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.caching._persistence"
+to = "bynat.caching._storage"
+reason = "Cache persistence reads and writes entries via the SQLite storage backend."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.caching._migration"
+to = "bynat.caching._storage"
+reason = "Legacy cache migration persists migrated entries into the SQLite storage backend."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.cleaning.base"
+to = "bynat.cleaning.io"
+reason = "BaseData/CsvFile/JsonFile delegate file I/O to the documented bynat.cleaning.io facade."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.cleaning.enrich._currency"
+to = "bynat.cleaning.enrich._engine"
+reason = "Currency enrichment uses the shared cached mapping engine."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.cleaning.enrich._geocode"
+to = "bynat.cleaning.enrich._engine"
+reason = "Geocoding enrichment uses the shared cached mapping engine."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.cleaning.enrich._nlp"
+to = "bynat.cleaning.enrich._engine"
+reason = "NLP enrichment uses the shared cached mapping engine."
+
+[[tool.bynat_architecture.allowed_edges]]
+from = "bynat.cleaning.enrich._translate"
+to = "bynat.cleaning.enrich._engine"
+reason = "Translation enrichment uses the shared cached mapping engine."
+
+[[tool.bynat_architecture.allowed_private_attrs]]
+from = "bynat.validation._evaluators"
+target = "bynat.validation.results.Violation"
+attrs = ["_from_trusted_positions", "_trusted"]
+reason = "Evaluators use Violation's class-owned trusted constructors so Violation retains sole ownership of its slotted allocation and invariants."
+

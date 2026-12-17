@@ -36,6 +36,7 @@ def test_validation_package_exports_exact_public_all():
     assert core_module.__all__ == ["run_validation"]
     assert internal_module.__all__ == [
         "ExampleOptions",
+        "any_missing_mask",
         "append_examples",
         "collapse_whitespace",
         "collect_distinct_values",
@@ -93,11 +94,27 @@ def test_rules_module_does_not_export_allowed_value_alias():
 
 
 def test_public_max_examples_default_matches_constant():
-    from bynat.validation._types import DEFAULT_MAX_EXAMPLES
+    from bynat.validation._types import (
+        DEFAULT_MAX_ALLOWED_VALUES,
+        DEFAULT_MAX_EXAMPLES,
+        DEFAULT_MAX_ROWS,
+    )
 
     assert (
         inspect.signature(validate).parameters["max_examples"].default
         == DEFAULT_MAX_EXAMPLES
+    )
+    assert (
+        inspect.signature(validation_package.ValidationReport.summary)
+        .parameters["max_rows"]
+        .default
+        == DEFAULT_MAX_ROWS
+    )
+    assert (
+        inspect.signature(validation_package.suggest_rules)
+        .parameters["max_allowed_values"]
+        .default
+        == DEFAULT_MAX_ALLOWED_VALUES
     )
 
 

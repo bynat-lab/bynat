@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from numbers import Real
 from typing import cast, get_args, overload
 
@@ -423,7 +423,6 @@ class Matches:
     full: bool
     case: bool
     missing_policy: MissingPolicy
-    _compiled: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __init__(
         self,
@@ -458,7 +457,7 @@ class Matches:
         if not isinstance(case, bool):
             raise TypeError("case must be a bool")
         try:
-            compiled = re.compile(pattern, 0 if case else re.IGNORECASE)
+            _ = re.compile(pattern, 0 if case else re.IGNORECASE)
         except re.error as exc:
             raise ValueError(f"Invalid regex pattern {pattern!r}: {exc}") from exc
 
@@ -469,7 +468,6 @@ class Matches:
         object.__setattr__(
             self, "missing_policy", validate_missing_policy(missing_policy)
         )
-        object.__setattr__(self, "_compiled", compiled)
 
 
 @dataclass(frozen=True, slots=True)

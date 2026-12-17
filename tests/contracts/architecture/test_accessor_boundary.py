@@ -50,8 +50,8 @@ def test_accessors_package_exports_the_accessor_class_from_its_owner():
     assert accessors.__all__ == ["BynatAccessor"]
     assert accessors.BynatAccessor is dataframe_module.BynatAccessor
     assert BynatAccessor.__module__ == "bynat._accessors.dataframe"
-    assert binding_module.__all__ == []
-    for factory in ("_method_signature", "_with_inplace", "_frame_method", "_cached_frame_method"):
+    assert binding_module.__all__ == ["bind_analytics_method", "bind_cached_method", "bind_frame_method"]
+    for factory in ("_method_signature", "_with_inplace", "bind_frame_method", "bind_cached_method", "bind_analytics_method"):
         assert callable(getattr(binding_module, factory))
 
 
@@ -66,7 +66,7 @@ def test_binding_module_is_pure_wrapper_mechanics():
         module_name.startswith("bynat")
         for module_name in _runtime_absolute_imports(ACCESSORS_DIR / "_binding.py")
     )
-    assert binding_module._frame_method.__module__ == "bynat._accessors._binding"
+    assert binding_module.bind_frame_method.__module__ == "bynat._accessors._binding"
 
 
 @pytest.mark.unit

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from bynat._accessors import BynatAccessor
-from bynat._accessors._export_glue import _save_to_json, _save_to_sql
+from bynat._accessors._export_glue import export_frame_json, export_frame_sql
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp
 
@@ -156,8 +156,8 @@ def test_accessor_methods_delegate_to_functional_module_apis():
         "fill_missing_coordinates": _geocode.fill_missing_coordinates,
         "convert_to_usd": _currency.convert_to_usd,
         "extract_entities_nlp": _nlp.extract_entities_nlp,
-        "save_to_json": _save_to_json,
-        "save_to_sql": _save_to_sql,
+        "save_to_json": export_frame_json,
+        "save_to_sql": export_frame_sql,
     }
 
     for name, implementation in expected.items():

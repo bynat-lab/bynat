@@ -117,14 +117,10 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
     ("bynat.validation._internal.inference", "bynat._internal"): frozenset({
         "clean_scalar"
     }),
-    ("bynat._accessors.dataframe", "bynat.profiling._builders"): frozenset({
-        "ProfileReport"
-    }),
     ("bynat._accessors._profile_dispatch", "bynat._internal"): frozenset({
         "is_named_type_from_module",
     }),
     ("bynat._accessors._profile_dispatch", "bynat.profiling._builders"): frozenset({
-        "ProfileReport",
         "build_report",
     }),
     ("bynat.cleaning._internal.outputs", "bynat._internal"): frozenset({
@@ -138,7 +134,7 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
         "cache_has_value",
         "cache_lookup_value",
     }),
-    ("bynat.profiling._internal", "bynat._internal"): frozenset({
+    ("bynat.profiling._builders", "bynat._internal"): frozenset({
         "compute_numeric_stats",
         "compute_categorical_stats",
         "compute_boolean_stats",
@@ -146,7 +142,6 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
         "compute_other_stats",
         "compute_distinct_count",
         "compute_duplicate_rows",
-        "clean_scalar",
         "detect_column_kind",
     }),
     ("bynat.cleaning._columns", "bynat._internal.suggestions"): frozenset({

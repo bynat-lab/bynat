@@ -66,7 +66,6 @@ ACCESSOR_FORBIDDEN = frozenset({
     "bynat.profiling.profile",
     "bynat.profiling.report",
     "bynat.validation",
-    "bynat.validation._core",
     "bynat.validation._internal",
     "bynat.validation.results",
     "bynat.validation.rules",
@@ -77,7 +76,6 @@ ACCESSOR_FORBIDDEN = frozenset({
 # rejected by the broad prohibition below.
 ALLOWED_ACCESSOR_PUBLIC_IMPORTS: dict[tuple[str, str], frozenset[str]] = {
     ("bynat._accessors.dataframe", "bynat.validation"): frozenset({
-        "validate",
         "_core",
         "_suggestions",
     }),
@@ -269,10 +267,11 @@ def test_rule_2_fixture_is_rejected():
 
 
 def test_rule_2_validation_allowlist_is_exact():
-    allowed = "from bynat.validation import validate\n"
+    allowed = "from bynat.validation import _core, _suggestions\n"
     assert check_rules(allowed, "bynat._accessors.dataframe") == []
 
     rejected = (
+        "from bynat.validation import validate\n",
         "from bynat.validation import ValidationReport\n",
         "from bynat.validation import RequiredColumns\n",
         "import bynat.validation\n",

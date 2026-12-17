@@ -47,6 +47,10 @@
   - Pass `unique_examples=False` if you want repeated values to show up.
   - `max_examples` sets how many examples each violation shows. The default is 3.
 
+### Internal
+
+- Added the `bynat-architecture` living skill and data-driven AST architecture checker (`tools/check_architecture.py` configured via `[tool.bynat_architecture]` in `pyproject.toml`), alongside internal accessor binding and logging cleanups.
+
 ## [0.7.0]
 
 ### Breaking changes

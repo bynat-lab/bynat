@@ -1,5 +1,6 @@
 """Rule-specific evaluators that turn one rule and a DataFrame into violations."""
 
+import re
 import warnings
 from collections.abc import Callable
 from numbers import Real
@@ -10,6 +11,7 @@ import pandas as pd
 
 from ._internal import (
     ExampleOptions,
+    any_missing_mask,
     append_examples,
     collapse_whitespace,
     describe_ambiguous_column,
@@ -531,10 +533,11 @@ def matches_violations(
             in ("string", "empty")
         )
     )
+    compiled = re.compile(rule.pattern, 0 if rule.case else re.IGNORECASE)
     if is_vectorized_string:
         incompatible = ()
         if rule.full:
-            matched_mask = series.str.fullmatch(rule._compiled, na=False).to_numpy(
+            matched_mask = series.str.fullmatch(compiled, na=False).to_numpy(
                 dtype=bool, na_value=False
             )
         else:
@@ -545,7 +548,7 @@ def matches_violations(
                     category=UserWarning,
                 )
                 matched_mask = series.str.contains(
-                    rule._compiled, regex=True, na=False
+                    compiled, regex=True, na=False
                 ).to_numpy(dtype=bool, na_value=False)
         mismatched = tuple((~missing_mask & ~matched_mask).nonzero()[0].tolist())
     elif series.dtype != object and not isinstance(
@@ -564,9 +567,9 @@ def matches_violations(
                 incompatible_list.append(row_position)
                 continue
             if rule.full:
-                matched = rule._compiled.fullmatch(value) is not None
+                matched = compiled.fullmatch(value) is not None
             else:
-                matched = rule._compiled.search(value) is not None
+                matched = compiled.search(value) is not None
             if not matched:
                 mismatched_list.append(row_position)
         incompatible = tuple(incompatible_list)
@@ -668,9 +671,7 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         )
         return tuple(violations)
 
-    missing_mask = np.zeros(len(df), dtype=bool)
-    for position in column_positions:
-        missing_mask |= df.iloc[:, position].isna().to_numpy()
+    missing_mask = any_missing_mask(df, column_positions)
     missing_positions = tuple(int(position) for position in missing_mask.nonzero()[0])
     if rule.missing_policy == "fail" and missing_positions:
         violations.append(

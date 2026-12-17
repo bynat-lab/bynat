@@ -7,7 +7,7 @@ no domain algorithm lives here.
 """
 
 import os
-from typing import TYPE_CHECKING, get_type_hints
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
@@ -21,25 +21,17 @@ from bynat.analytics._insights import (
 from bynat.caching._registry import resolve_cache_manager
 from bynat.cleaning import _columns, _stats, _text
 from bynat.cleaning.enrich import _currency, _geocode, _nlp, _translate
-from bynat.profiling._builders import ProfileReport
 from bynat.validation import _core, _suggestions
 
 from . import _profile_dispatch
-from ._binding import _analytics_frame_method, _cached_frame_method, _frame_method
-from ._export_glue import _save_to_json, _save_to_sql
+from ._binding import bind_analytics_method, bind_cached_method, bind_frame_method
+from ._export_glue import export_frame_json, export_frame_sql
 
 if TYPE_CHECKING:
     # The registry declares CacheManager as Any; the public module owns the class.
     from bynat.caching import CacheManager
-    from bynat.profiling.report import ProfileReportDict
 else:
     from bynat.caching._registry import CacheManager
-
-    # R2 forbids importing the public bynat.profiling.report module here.
-    # Bind the same TypedDict from the already-imported ProfileReport model so
-    # string annotations resolve under get_type_hints(); static checkers use
-    # the TYPE_CHECKING import above and keep the precise type.
-    ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 __all__ = ["BynatAccessor"]
 
@@ -137,7 +129,7 @@ class BynatAccessor:
         """
         self.cache_manager.delete_column_cache(func_name, target_col)
 
-    drop_by_substring = _frame_method(
+    drop_by_substring = bind_frame_method(
         _columns.drop_by_substring,
         inplace=True,
         doc="""Drop all columns that contain a specific substring within their names.
@@ -167,7 +159,7 @@ class BynatAccessor:
                 df.bynat.drop_by_substring("user")
         ```""",
     )
-    drop_CLASS_columns = _frame_method(
+    drop_CLASS_columns = bind_frame_method(
         _columns.drop_CLASS_columns,
         inplace=True,
         doc="""Drop all columns that contain the substring "__CLASS__" from the data.
@@ -193,7 +185,7 @@ class BynatAccessor:
                 df.bynat.drop_CLASS_columns()
         ```""",
     )
-    rename_by_substring = _frame_method(
+    rename_by_substring = bind_frame_method(
         _columns.rename_by_substring,
         inplace=True,
         doc="""Rename columns by replacing a specific substring with a new one.
@@ -220,7 +212,7 @@ class BynatAccessor:
                 df.bynat.rename_by_substring("display_name", "name")
         ```""",
     )
-    rename_all_DOTS = _frame_method(
+    rename_all_DOTS = bind_frame_method(
         _columns.rename_all_DOTS,
         inplace=True,
         doc="""Replace dots in column names with a unified separator.
@@ -246,7 +238,7 @@ class BynatAccessor:
                 df.bynat.rename_all_DOTS(unified_separator = "_")
         ```""",
     )
-    reorder_columns = _frame_method(
+    reorder_columns = bind_frame_method(
         _columns.reorder_columns,
         inplace=True,
         doc="""Reorder the dataframe by moving a specified list of columns to the front.
@@ -275,7 +267,7 @@ class BynatAccessor:
                 df.bynat.reorder_columns("id", "timestamp")
         ```""",
     )
-    melt_transform_pivot = _frame_method(
+    melt_transform_pivot = bind_frame_method(
         _columns.melt_transform_pivot,
         inplace=True,
         doc="""Reshape, transform, and pivot selected columns back to wide form.
@@ -339,7 +331,7 @@ class BynatAccessor:
             )
         ```""",
     )
-    move_column = _frame_method(
+    move_column = bind_frame_method(
         _columns.move_column,
         inplace=True,
         doc="""Move a specific column to a new position relative to a target column.
@@ -372,7 +364,7 @@ class BynatAccessor:
                 df.bynat.move_column("user_id", "user_name", position="before")
         ```""",
     )
-    align_lat_lng = _frame_method(
+    align_lat_lng = bind_frame_method(
         _columns.align_lat_lng,
         inplace=True,
         doc="""Place the longitude column immediately after the latitude column.
@@ -398,7 +390,7 @@ class BynatAccessor:
                 df.bynat.align_lat_lng()
         ```""",
     )
-    split_list_objects = _frame_method(
+    split_list_objects = bind_frame_method(
         _columns.split_list_objects,
         inplace=True,
         doc="""Extract specific elements from lists stored within a column into new columns.
@@ -466,7 +458,7 @@ class BynatAccessor:
         ```""",
     )
 
-    extract_keywords = _frame_method(
+    extract_keywords = bind_frame_method(
         _text.extract_keywords,
         inplace=True,
         doc="""Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.
@@ -527,7 +519,7 @@ class BynatAccessor:
                 df.bynat.extract_keywords("comments", "tags", categories=["urgent", "review"])
         ```""",
     )
-    truncate_after_substring = _frame_method(
+    truncate_after_substring = bind_frame_method(
         _text.truncate_after_substring,
         inplace=True,
         doc="""Remove specific substrings and everything following them from target columns.
@@ -567,7 +559,7 @@ class BynatAccessor:
                 'company': ['Tech Corp', 'Data Inc']
         ```""",
     )
-    categorize_by_reference = _frame_method(
+    categorize_by_reference = bind_frame_method(
         _text.categorize_by_reference,
         inplace=True,
         doc="""Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).
@@ -630,7 +622,7 @@ class BynatAccessor:
         ```""",
     )
 
-    handle_outliers = _frame_method(
+    handle_outliers = bind_frame_method(
         _stats.handle_outliers,
         inplace=True,
         stats=True,
@@ -669,7 +661,7 @@ class BynatAccessor:
             With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
             With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.""",
     )
-    drop_outliers = _frame_method(
+    drop_outliers = bind_frame_method(
         _stats.drop_outliers,
         inplace=True,
         stats=True,
@@ -707,7 +699,7 @@ class BynatAccessor:
             With `inplace=True`, the wrapped DataFrame is mutated in place and `None` is returned.
             With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.""",
     )
-    fill_missing = _frame_method(
+    fill_missing = bind_frame_method(
         _stats.fill_missing,
         inplace=True,
         stats=True,
@@ -774,7 +766,7 @@ class BynatAccessor:
             )
         ```""",
     )
-    fill_missing_from = _frame_method(
+    fill_missing_from = bind_frame_method(
         _stats.fill_missing_from,
         inplace=True,
         stats=True,
@@ -878,7 +870,7 @@ class BynatAccessor:
             )
         ```""",
     )
-    get_hierarchical_stats = _frame_method(
+    get_hierarchical_stats = bind_frame_method(
         _stats.get_hierarchical_stats,
         doc="""Extract statistics for each progressively relaxed hierarchy level.
 
@@ -964,7 +956,7 @@ class BynatAccessor:
             )
         ```""",
     )
-    profile = _frame_method(
+    profile = bind_frame_method(
         _profile_dispatch.profile,
         doc="""Generate a structured data quality profile for a DataFrame.
 
@@ -1034,7 +1026,7 @@ class BynatAccessor:
         ```""",
     )
 
-    validate = _frame_method(
+    validate = bind_frame_method(
         _core.run_validation,
         doc="""Validate a DataFrame against a collection of declarative rules.
 
@@ -1091,7 +1083,7 @@ class BynatAccessor:
         """,
     )
 
-    suggest_rules = _frame_method(
+    suggest_rules = bind_frame_method(
         _suggestions.build_suggestion,
         doc="""Build a readable, copy-pasteable starter schema for a DataFrame.
 
@@ -1125,7 +1117,7 @@ class BynatAccessor:
         """,
     )
 
-    get_categorical_distribution = _analytics_frame_method(
+    get_categorical_distribution = bind_analytics_method(
         build_categorical_distribution,
         name="get_categorical_distribution",
         frame_type=pd.DataFrame,
@@ -1176,7 +1168,7 @@ class BynatAccessor:
             )
         ```""",
     )
-    get_numerical_aggregation = _analytics_frame_method(
+    get_numerical_aggregation = bind_analytics_method(
         build_numerical_aggregation,
         name="get_numerical_aggregation",
         frame_type=pd.DataFrame,
@@ -1224,7 +1216,7 @@ class BynatAccessor:
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.""",
     )
-    get_time_series = _analytics_frame_method(
+    get_time_series = bind_analytics_method(
         build_time_series,
         name="get_time_series",
         frame_type=pd.DataFrame,
@@ -1272,7 +1264,7 @@ class BynatAccessor:
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.""",
     )
-    get_kpi_value = _analytics_frame_method(
+    get_kpi_value = bind_analytics_method(
         build_kpi_value,
         name="get_kpi_value",
         frame_type=pd.DataFrame,
@@ -1307,7 +1299,7 @@ class BynatAccessor:
         Raises:
             TypeError: If `df` is not a `pandas.DataFrame`.""",
     )
-    get_bins = _analytics_frame_method(
+    get_bins = bind_analytics_method(
         build_bins,
         name="get_bins",
         frame_type=pd.DataFrame,
@@ -1343,7 +1335,7 @@ class BynatAccessor:
             TypeError: If `df` is not a `pandas.DataFrame`.""",
     )
 
-    impute_by_language = _frame_method(
+    impute_by_language = bind_frame_method(
         _translate.impute_by_language,
         inplace=True,
         doc="""Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).
@@ -1392,7 +1384,7 @@ class BynatAccessor:
                 df.bynat.impute_by_language("city_id", "city_name", target_lang="ar")
         ```""",
     )
-    translate_conditional_column = _cached_frame_method(
+    translate_conditional_column = bind_cached_method(
         _translate.translate_conditional_column,
         inplace=True,
         inplace_before="random_state",
@@ -1458,7 +1450,7 @@ class BynatAccessor:
                 )
         ```""",
     )
-    translate_categorical_column = _cached_frame_method(
+    translate_categorical_column = bind_cached_method(
         _translate.translate_categorical_column,
         inplace=True,
         doc="""Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).
@@ -1508,7 +1500,7 @@ class BynatAccessor:
                 df.bynat.translate_categorical_column("product_category", target_lang="fr")
         ```""",
     )
-    fill_missing_coordinates = _cached_frame_method(
+    fill_missing_coordinates = bind_cached_method(
         _geocode.fill_missing_coordinates,
         inplace=True,
         doc="""Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.
@@ -1559,7 +1551,7 @@ class BynatAccessor:
             ImportError: If the default provider's optional `geopy` dependency
                 is not installed and no `provider` is given.""",
     )
-    convert_to_usd = _cached_frame_method(
+    convert_to_usd = bind_cached_method(
         _currency.convert_to_usd,
         inplace=True,
         doc="""Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).
@@ -1607,7 +1599,7 @@ class BynatAccessor:
                 installed, or if the default provider's optional `yfinance`
                 dependency is not installed and no `provider` is given.""",
     )
-    extract_entities_nlp = _cached_frame_method(
+    extract_entities_nlp = bind_cached_method(
         _nlp.extract_entities_nlp,
         inplace=True,
         doc="""Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).
@@ -1696,8 +1688,8 @@ class BynatAccessor:
         ```""",
     )
 
-    save_to_json = _frame_method(
-        _save_to_json,
+    save_to_json = bind_frame_method(
+        export_frame_json,
         doc="""Save the dataframe to a JSON file only when content has changed.
 
         Notes:
@@ -1732,8 +1724,8 @@ class BynatAccessor:
             ValueError: If `file_path` is empty, or if `append=True` and the
                 existing file cannot be read with the given `orient`.""",
     )
-    save_to_sql = _frame_method(
-        _save_to_sql,
+    save_to_sql = bind_frame_method(
+        export_frame_sql,
         doc="""Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.
 
         Notes:

@@ -16,9 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from bynat._internal.suggestions import suggest_closest
-
-from ._internal import (
+from bynat._internal import (
     compute_boolean_stats,
     compute_categorical_stats,
     compute_datetime_stats,
@@ -28,6 +26,8 @@ from ._internal import (
     compute_other_stats,
     detect_column_kind,
 )
+from bynat._internal.suggestions import suggest_closest
+
 from .report import ColumnProfile, DatasetProfile, ProfileReport
 
 __all__ = [

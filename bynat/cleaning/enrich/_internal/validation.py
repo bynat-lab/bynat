@@ -1,4 +1,4 @@
-"""Argument validation helpers shared by the cleaning modules."""
+"""Argument validation helpers shared by the enrichment modules."""
 
 from typing import Any
 

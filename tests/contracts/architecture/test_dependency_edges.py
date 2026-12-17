@@ -40,7 +40,7 @@ def test_dependency_edges_stay_within_permitted_boundaries():
     assert ("bynat.validation._internal.inference", "bynat._internal") in edges
     assert ("bynat._internal.column_stats", "bynat._internal.scalars") in edges
     assert ("bynat._internal.column_stats", "bynat._internal.keys") in edges
-    assert ("bynat.profiling._internal", "bynat._internal") in edges
+    assert ("bynat.profiling._builders", "bynat._internal") in edges
     assert all(
         ("bynat._accessors.dataframe", f"bynat.cleaning.enrich.{name}") in edges
         for name in ("_currency", "_geocode", "_nlp", "_translate")

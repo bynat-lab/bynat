@@ -1333,9 +1333,12 @@ python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
 python tools/gen_accessor_stub.py --check
+python tools/check_architecture.py
 ```
 
 To also run the tests that use the real `pyahocorasick` and SQLAlchemy/SQLite, install `".[categorization,sql]"`. Those tests are skipped otherwise.
+
+Contributors extending the package architecture should follow `.agents/skills/bynat-architecture/` and declare any new allowed edges or module classifications under `[tool.bynat_architecture]` in `pyproject.toml`.
 
 CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.13, plus Ruff, mypy, and an extras job.
 

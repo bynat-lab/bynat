@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from numbers import Real
-from typing import TypeVar, cast
+from typing import TypeVar, cast, get_args
 
 import numpy as np
 import pandas as pd
@@ -20,6 +20,7 @@ __all__ = [
 ]
 
 T = TypeVar("T")
+_MISSING_POLICIES: frozenset[str] = frozenset(get_args(MissingPolicy))
 
 
 def normalize_column_label(value: object) -> ColumnLabel:
@@ -177,7 +178,7 @@ def validate_missing_policy(policy: object) -> MissingPolicy:
     """
     if not isinstance(policy, str):
         raise TypeError("missing_policy must be a string: 'ignore' or 'fail'")
-    if policy not in {"ignore", "fail"}:
+    if policy not in _MISSING_POLICIES:
         raise ValueError("missing_policy must be 'ignore' or 'fail'")
     return cast(MissingPolicy, policy)
 

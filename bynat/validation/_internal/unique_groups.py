@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from .._types import ColumnLabel
+from .positions import any_missing_mask
 
 __all__ = ["UniqueKeyGroups", "unique_key_groups", "unique_violation_positions"]
 
@@ -44,9 +45,7 @@ def unique_key_groups(
         if isinstance(positions, Mapping)
         else list(positions)
     )
-    missing_mask = np.zeros(len(df), dtype=bool)
-    for position in column_positions:
-        missing_mask |= df.iloc[:, position].isna().to_numpy(dtype=bool, na_value=True)
+    missing_mask = any_missing_mask(df, column_positions)
     missing_rows = missing_mask.tolist()
 
     values = df.iloc[:, column_positions].to_numpy(dtype=object)
@@ -108,9 +107,7 @@ def unique_violation_positions(
         ``(missing_positions, incompatible_positions, duplicate_positions)``
         in ascending zero-based row order.
     """
-    missing_mask = np.zeros(len(df), dtype=bool)
-    for pos in column_positions:
-        missing_mask |= df.iloc[:, pos].isna().to_numpy(dtype=bool, na_value=True)
+    missing_mask = any_missing_mask(df, column_positions)
     missing_positions = tuple(missing_mask.nonzero()[0].tolist())
 
     if all(_is_vectorized_hashable_column(df.iloc[:, pos]) for pos in column_positions):

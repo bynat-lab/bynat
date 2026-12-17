@@ -1,8 +1,8 @@
 """Immutable rule configurations for declarative DataFrame validation.
 
-Each rule is a frozen value object describing one check. Constructors normalize
-column targets and reject invalid configurations early; evaluation is handled by
-the private validation core.
+Each rule is a frozen value object describing one check for
+:func:`~bynat.validation.validate`. Constructors normalize column targets
+and validate rule configurations on construction.
 """
 
 from __future__ import annotations
@@ -530,11 +530,11 @@ class Custom:
     :class:`pandas.DataFrame` for several, with the original index preserved,
     and returns a boolean Series/array of the same length where ``True`` means
     the row is valid. A :class:`pandas.Series` return is matched by index
-    (aligned via ``reindex`` for unique reordered indexes; exact order required
-    when duplicate index labels are present), and a mismatched, subset, or
-    ambiguous duplicate index produces a ``custom_error`` violation rather than
-    falling back to positional matching. A plain NumPy array, list, or tuple
-    return has no index and is matched by position. Under
+    (when duplicate index labels are present, the returned index must match
+    the input index order); a mismatched, subset, or ambiguous duplicate
+    index produces a ``custom_error`` violation rather than falling back to
+    positional matching. A plain NumPy array, list, or tuple return has no
+    index and is matched by position. Under
     ``missing_policy="ignore"`` (default), rows missing a value in any listed
     column are excluded before ``func`` is called. ``"fail"`` reports one
     ``missing_value`` violation for those rows and still excludes them from the

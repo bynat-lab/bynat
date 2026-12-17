@@ -259,8 +259,6 @@ def categorize_by_reference(
         - Matching is case-insensitive and restricted to whole words, so
           'React' does not trigger on 'Reactor' and 'score' does not trigger
           on 'under_score'.
-        - The implementation builds an Aho-Corasick automaton and evaluates
-          each unique combined text once, then maps results back to all rows.
         - Longer keywords take precedence over shorter ones (e.g., "Data Analyst"
           matches before "Data"). On an equal-length tie the category listed
           later in `reference` wins.

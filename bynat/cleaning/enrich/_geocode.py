@@ -47,8 +47,7 @@ def fill_missing_coordinates(
         retried until it resolves or runs out of parts.
 
         The standalone function never modifies `df`. A missing coordinate column or no
-        usable fallback column returns an unchanged copy; an internal helper
-        query column is always removed before returning.
+        usable fallback column returns an unchanged copy.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.

@@ -2124,9 +2124,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/rules.py": {
-    "mtime": 1797542064.62829,
-    "seen": 1797545222.2904072,
-    "ast_hash": "f3e2b815abf3bffc13db07e6ce270ff3",
+    "mtime": 1797546433.630627,
+    "seen": 1797546914.4363344,
+    "ast_hash": "608971fb469f48c83ed0c3989ddb037a",
     "semantic_hash": ""
   },
   "bynat/validation/validate.py": {
@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "tests/unit/validation/test_new_rules.py": {
-    "mtime": 1797516749.2850444,
-    "seen": 1797520120.1136472,
-    "ast_hash": "feb7544acfa649f6670067499f3d2b00",
+    "mtime": 1797546434.62686,
+    "seen": 1797546914.4373477,
+    "ast_hash": "5cc050fa9c7d91b397724c3de2558ff4",
     "semantic_hash": ""
   },
   "tests/unit/validation/test_suggest_rules.py": {
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "bynat/validation/_evaluators.py": {
-    "mtime": 1797543675.636047,
-    "seen": 1797545222.2904072,
-    "ast_hash": "9cea4ef1a3e1783aedd9dcc27b1cda0c",
+    "mtime": 1797546432.6368673,
+    "seen": 1797546914.4363344,
+    "ast_hash": "61c67a74c416834bcba167cf823e98c8",
     "semantic_hash": ""
   },
   "bynat/validation/_internal/__init__.py": {
@@ -2334,8 +2334,8 @@
     "semantic_hash": ""
   },
   "tools/golden_validation.json": {
-    "mtime": 1797545858.79333,
-    "seen": 1797546200.3893428,
+    "mtime": 1797546529.7047398,
+    "seen": 1797546914.4373477,
     "ast_hash": "2245e8f0db7adbc03006217796df22aa",
     "semantic_hash": ""
   },

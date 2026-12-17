@@ -1,9 +1,8 @@
-"""The `df.bynat` pandas accessor for plain `pandas.DataFrame` objects.
+"""The ``df.bynat`` pandas accessor for ``pandas.DataFrame`` objects.
 
-This module owns pandas registration, the accessor class, and the
-accessor-specific adaptation of profiling output. Every transformation is
-delegated to the functional packages (`cleaning`, `profiling`, `caching`);
-no domain algorithm lives here.
+Registers the ``bynat`` namespace on :class:`pandas.DataFrame` to provide
+method-chaining access to cleaning, validation, profiling, analytics, and
+export operations directly on DataFrames.
 """
 
 import os

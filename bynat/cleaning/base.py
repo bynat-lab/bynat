@@ -1,9 +1,9 @@
-"""`pandas.DataFrame` subclasses: `BaseData`, `JsonFile`, and `CsvFile`.
+"""Data-cleaning `pandas.DataFrame` subclass and file loaders: `BaseData`, `JsonFile`, and `CsvFile`.
 
-They are thin wrappers over the private `_columns`, `_text`, and `_stats`
-modules and the `enrich` and `io` packages, whose functions the `df.bynat`
-accessor shares. Both APIs accept `inplace=True` for the transformations that
-support it, and `JsonFile` / `CsvFile` load data directly from disk.
+`BaseData` extends `pandas.DataFrame` with cleaning, enrichment, profiling,
+validation, and export methods (also available through the `df.bynat`
+accessor), supporting `inplace=True` on transformations. `JsonFile` and
+`CsvFile` load JSON and CSV data directly from disk into `BaseData` frames.
 """
 
 import os
@@ -91,7 +91,7 @@ class BaseData(pd.DataFrame):
 
     @property
     def cache_manager(self) -> CacheManager:
-        """The `CacheManager` used by cached helper methods, created on first use.
+        """The `CacheManager` used by cached enrichment methods, created on first use.
 
         The manager is stored on the instance, so it is shared with every
         frame pandas derives from this one and is not rebuilt by pandas
@@ -164,10 +164,10 @@ class BaseData(pd.DataFrame):
 
 
     def clear_cache_for_column(self, func_name: str, target_col: str) -> None:
-        """Delete a cached column bucket for one of the helper methods.
+        """Delete a cached column bucket for one of the cached enrichment methods.
 
         Args:
-            func_name (str): Name of the cached helper function.
+            func_name (str): Name of the cached method.
             target_col (str): Nested cache key to remove, usually a column name.
 
         """
@@ -440,9 +440,9 @@ class BaseData(pd.DataFrame):
         """Reshape, transform, and pivot selected columns back to wide form.
 
         Notes:
-            This helper is useful when the same vectorized operation should be
-            applied to several value columns through one temporary long-form
-            series. Duplicate identifier/value-column pairs are resolved with
+            Useful when applying the same transformation across several value
+            columns through one temporary long-form series. Duplicate
+            identifier/value-column pairs are resolved with
             `aggfunc`, so the output can have fewer rows than the input and has a
             fresh RangeIndex. By default, the method pivots back using `id_vars`
             as rows and the melted variable column (`var_name`) as output columns.
@@ -1246,8 +1246,7 @@ class BaseData(pd.DataFrame):
             retried until it resolves or runs out of parts.
 
             With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
-            usable fallback column returns an unchanged copy; an internal helper
-            query column is always removed before returning.
+            usable fallback column returns an unchanged copy.
 
         Args:
             *fallback_cols: Ordered columns used to build the geocoding query.
@@ -2321,8 +2320,6 @@ class BaseData(pd.DataFrame):
             - Matching is case-insensitive and restricted to whole words, so
               'React' does not trigger on 'Reactor' and 'score' does not trigger
               on 'under_score'.
-            - The implementation builds an Aho-Corasick automaton and evaluates
-              each unique combined text once, then maps results back to all rows.
             - Longer keywords take precedence over shorter ones (e.g., "Data Analyst"
               matches before "Data"). On an equal-length tie the category listed
               later in `reference` wins.
@@ -2559,8 +2556,8 @@ class BaseData(pd.DataFrame):
             Paths without a directory component, such as `output.json`, are
             written to the current working directory.
 
-            The input `df` is never modified; datetime values are reformatted on
-            an internal copy. An existing file that cannot be read for comparison
+            Datetime values are reformatted for serialization without modifying
+            the input `df`. An existing file that cannot be read for comparison
             is overwritten, except with `append=True`, where an unreadable file
             raises instead of being destroyed. Missing parent directories are
             created.
@@ -2615,7 +2612,7 @@ class BaseData(pd.DataFrame):
 
             Credentials are URL-encoded before being placed in the connection
             URL. Timezone-aware datetime columns are converted to naive datetimes
-            on an internal copy, so the input `df` is never modified. The engine
+            without modifying the input `df`. The engine
             is disposed of after the write, whether it succeeds or fails.
 
         Args:
@@ -2726,7 +2723,7 @@ class JsonFile(BaseData):
         *args,
         **kwargs
     ) -> None:
-        """Load the JSON payload and delegate to `BaseData`.
+        """Load a JSON file into a `BaseData` instance.
 
         Args:
             data: See the class docstring.
@@ -2762,9 +2759,8 @@ class JsonFile(BaseData):
 class CsvFile(BaseData):
     """Load a CSV file into a `BaseData` frame.
 
-    Parsing is delegated to `pandas.read_csv` through
-    `bynat.cleaning.io.read_csv`, so every `pandas.read_csv` keyword is
-    accepted.
+    Reads CSV files with `pandas.read_csv` via `bynat.cleaning.io.read_csv`,
+    so every `pandas.read_csv` keyword is accepted.
 
     Args:
         data: Tabular data passed to `pandas.DataFrame`, or a path to a CSV
@@ -2795,7 +2791,7 @@ class CsvFile(BaseData):
         *args,
         **kwargs
     ) -> None:
-        """Load the CSV payload and delegate to `BaseData`.
+        """Load a CSV file into a `BaseData` instance.
 
         Args:
             data: See the class docstring.

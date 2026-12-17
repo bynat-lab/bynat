@@ -37,9 +37,7 @@ def build_suggestion(
 ) -> SuggestionSchema:
     """Build a readable, copy-pasteable starter schema for a DataFrame.
 
-    See :func:`bynat.validation.suggest_rules` for the public contract, examples,
-    and error behavior. This private entry point exists so the facade and accessor
-    can call the implementation directly.
+    See :func:`bynat.validation.suggest_rules` for examples.
 
     Args:
         df: The DataFrame to suggest a schema for. It is never modified.

@@ -116,8 +116,8 @@ def save_to_json(
         Paths without a directory component, such as `output.json`, are
         written to the current working directory.
 
-        The input `df` is never modified; datetime values are reformatted on
-        an internal copy. An existing file that cannot be read for comparison
+        Datetime values are reformatted for serialization without modifying
+        the input `df`. An existing file that cannot be read for comparison
         is overwritten, except with `append=True`, where an unreadable file
         raises instead of being destroyed. Missing parent directories are
         created.
@@ -176,7 +176,7 @@ def save_to_sql(
 
         Credentials are URL-encoded before being placed in the connection
         URL. Timezone-aware datetime columns are converted to naive datetimes
-        on an internal copy, so the input `df` is never modified. The engine
+        without modifying the input `df`. The engine
         is disposed of after the write, whether it succeeds or fails.
 
     Args:

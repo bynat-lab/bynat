@@ -211,9 +211,9 @@ def melt_transform_pivot(
     """Reshape, transform, and pivot selected columns back to wide form.
 
     Notes:
-        This helper is useful when the same vectorized operation should be
-        applied to several value columns through one temporary long-form
-        series. Duplicate identifier/value-column pairs are resolved with
+        Useful when applying the same transformation across several value
+        columns through one temporary long-form series. Duplicate
+        identifier/value-column pairs are resolved with
         `aggfunc`, so the output can have fewer rows than the input and has a
         fresh RangeIndex. By default, the method pivots back using `id_vars`
         as rows and the melted variable column (`var_name`) as output columns.

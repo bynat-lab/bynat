@@ -46,7 +46,9 @@ Thumbs.db
 
 desktop.ini
 assets/
-graphify-out/cache/
+# Local Graphify artifacts
+graphify-out/
+.graphify_*
 
 # For Agents
 AGENTS.md

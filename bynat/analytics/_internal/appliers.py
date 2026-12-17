@@ -153,6 +153,13 @@ def apply_computed_rules(dataframe: pd.DataFrame, rules: list[dict[str, Any]] | 
                     continue
 
                 mask = result_dataframe.eval(rule["where"])
+                if not isinstance(mask, pd.Series):
+                    logger.warning(
+                        "Failed to compute rules for context %r, value %r. Error: where expression must evaluate to a Series",
+                        context_key,
+                        context_value,
+                    )
+                    continue
                 result_dataframe.loc[mask, rule["set_col"]] = rule["set_value"]
 
             elif "expression" in rule:

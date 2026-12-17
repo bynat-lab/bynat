@@ -23,8 +23,12 @@ jobs:
       - name: Install Ruff
         run: python -m pip install ruff==0.17.4
 
-      - name: Lint
+      - name: Lint library, tests, and benchmarks
         run: ruff check bynat tests benchmarks
+
+      # Repository tooling is checked separately; tools/ is not library package source.
+      - name: Lint repository tools
+        run: ruff check tools
 
       - name: Install interrogate
         run: python -m pip install interrogate==1.7.0

@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 INTERNAL_DIR = Path(internal.__file__).resolve().parent
 
-ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib"}
+ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib", "pandas", "datetime", "math"}
 
 
 PACKAGE_ROOT = INTERNAL_DIR.parent
@@ -70,7 +70,7 @@ def test_internal_dedupe_key_returns_hashable_keys_for_unhashable_values():
 def test_internal_dedupe_key_is_canonical_and_bound_by_consumers():
     keys_module = importlib.import_module("bynat._internal.keys")
     cleaning_writers = importlib.import_module("bynat.cleaning._writers")
-    profiling_computations = importlib.import_module("bynat.profiling._internal.computations")
+    profiling_computations = importlib.import_module("bynat._internal.column_stats")
 
     assert internal.dedupe_key is keys_module.dedupe_key
     assert cleaning_writers._dedupe_key is internal.dedupe_key
@@ -113,6 +113,15 @@ def test_internal_modules_declare_explicit_all():
     assert internal.__all__ == [
         "cache_has_value", "cache_lookup_value", "cache_value_key", "dedupe_key",
         "is_named_type_from_module",
+        "compute_numeric_stats",
+        "compute_categorical_stats",
+        "compute_boolean_stats",
+        "compute_datetime_stats",
+        "compute_other_stats",
+        "compute_distinct_count",
+        "compute_duplicate_rows",
+        "clean_scalar",
+        "detect_column_kind",
     ]
     assert keys_module.__all__ == [
         "dedupe_key", "cache_value_key", "cache_has_value", "cache_lookup_value",
@@ -127,7 +136,7 @@ def test_internal_package_dependency_direction_is_stdlib_and_numpy_only():
                 module_name,
             )
         for module_name in _relative_imports(path):
-            assert module_name in {"keys", "types"}, (path.name, module_name)
+            assert module_name in {"keys", "types", "scalars", "column_stats"}, (path.name, module_name)
 
 
 def test_internal_package_rejects_any_other_absolute_import(tmp_path):

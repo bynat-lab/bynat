@@ -19,7 +19,7 @@ FIXED_METHODS = (
     'fill_missing_from', 'categorize_by_reference', 'truncate_after_substring',
     'drop_by_substring', 'drop_CLASS_columns', 'rename_by_substring',
     'rename_all_DOTS', 'reorder_columns', 'move_column', 'align_lat_lng',
-    'extract_entities_nlp', 'profile',
+    'extract_entities_nlp', 'profile', 'validate',
 )
 SECTIONS = {'Returns:', 'Raises:', 'Notes:', 'Example:', 'Examples:', 'Attributes:'}
 

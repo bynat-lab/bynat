@@ -16,7 +16,7 @@ PACKAGE_ROOT = Path(bynat.__file__).resolve().parent
 ACCESSORS_DIR = PACKAGE_ROOT / "_accessors"
 
 
-FUNCTIONAL_PACKAGES = ("cleaning", "profiling", "analytics", "caching")
+FUNCTIONAL_PACKAGES = ("cleaning", "profiling", "analytics", "caching", "validation")
 
 
 def _absolute_imports(path: Path) -> list[str]:

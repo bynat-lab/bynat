@@ -13,7 +13,9 @@ script makes that check reproducible and offline:
    its distribution metadata always resolve from the venv;
 3. import ``bynat`` from a directory outside the checkout and assert that the
    imported package, its distribution metadata, and its public package files
-   all come from the installed wheel rather than any source tree;
+   all come from the installed wheel rather than any source tree, including the
+   exact ordered root ``__all__`` and explicit ``bynat.validation`` /
+   ``validate`` imports;
 4. copy the complete ``tests/`` tree and the development tooling
    ``benchmarks/reference_impls.py`` into a scratch test root, then run the
    full suite, the four target verification files, and an installed-
@@ -62,14 +64,19 @@ PHASE3_TESTS = (
     "tests/unit/columns/test_columns_structural.py",
     "tests/parity/class_accessor/test_accessor_class_parity.py",
 )
-TOP_LEVEL_EXPORTS = {
+TOP_LEVEL_EXPORTS = (
     "cleaning",
     "caching",
     "analytics",
     "profiling",
+    "validation",
     "read_csv",
     "read_json",
-}
+)
+VALIDATION_PACKAGE_FILES = (
+    "bynat/validation/__init__.py",
+    "bynat/validation/validate.py",
+)
 CLEANING_EXPORTS = {"BaseData", "CsvFile", "JsonFile"}
 PACKAGE_DATA = ("bynat/py.typed", "bynat/_accessors/dataframe.pyi")
 ACCESSOR_PACKAGE_FILES = (
@@ -110,6 +117,8 @@ import pandas as pd
 
 import bynat
 import bynat.cleaning as cleaning
+from bynat import validation
+from bynat.validation import validate
 
 frame = pd.DataFrame({"a": [1.0, None, 3.0]})
 default_result = frame.bynat.fill_missing("a")
@@ -127,7 +136,9 @@ info = {
         for item in distribution.files or []
         if str(item).startswith("bynat/") and "__pycache__" not in str(item)
     ),
-    "top_level_exports": sorted(name for name in bynat.__all__ if hasattr(bynat, name)),
+    "top_level_exports": list(bynat.__all__),
+    "validation_package_name": validation.__name__,
+    "validation_validate_callable": callable(validate),
     "cleaning_exports": sorted(name for name in cleaning.__all__ if hasattr(cleaning, name)),
     "smoke": {
         "rows": int(default_result.shape[0]),
@@ -461,6 +472,16 @@ def _verify_installed(
             "accessor package files missing from the installed distribution: "
             f"{sorted(set(ACCESSOR_PACKAGE_FILES) - installed_files)}"
         )
+    if not set(VALIDATION_PACKAGE_FILES) <= wheel_files:
+        failures.append(
+            "validation package files missing from the wheel: "
+            f"{sorted(set(VALIDATION_PACKAGE_FILES) - wheel_files)}"
+        )
+    if not set(VALIDATION_PACKAGE_FILES) <= installed_files:
+        failures.append(
+            "validation package files missing from the installed distribution: "
+            f"{sorted(set(VALIDATION_PACKAGE_FILES) - installed_files)}"
+        )
     if source_files != installed_files:
         failures.append(
             "installed package files differ from the source package files: "
@@ -470,8 +491,18 @@ def _verify_installed(
     requires = _wheel_requires(wheel)
     if not {"numpy", "pandas"} <= requires:
         failures.append(f"wheel metadata does not declare numpy and pandas: {sorted(requires)}")
-    if set(probe["top_level_exports"]) != TOP_LEVEL_EXPORTS:
-        failures.append(f"top-level exports differ: {probe['top_level_exports']}")
+    root_exports = probe["top_level_exports"]
+    if not isinstance(root_exports, list):
+        failures.append(f"top-level exports are not a list: {root_exports!r}")
+    elif root_exports != list(TOP_LEVEL_EXPORTS):
+        failures.append(f"top-level exports differ: {root_exports}")
+    if str(probe["validation_package_name"]) != "bynat.validation":
+        failures.append(
+            "bynat.validation package name is "
+            f"{probe['validation_package_name']!r}, expected 'bynat.validation'"
+        )
+    if not bool(probe["validation_validate_callable"]):
+        failures.append("bynat.validation.validate is not callable in the installed distribution")
     if set(probe["cleaning_exports"]) != CLEANING_EXPORTS:
         failures.append(f"bynat.cleaning exports differ: {probe['cleaning_exports']}")
     if probe["smoke"] != {"rows": 3, "default_nulls": 1, "fallback_nulls": 0}:
@@ -490,6 +521,7 @@ def _verify_installed(
         "dist_path": str(dist_path),
         "version": str(probe["dist_version"]),
         "public_files": len(source_files),
+        "root_exports": root_exports if isinstance(root_exports, list) else [],
     }
 
 
@@ -619,6 +651,7 @@ def _report(
     print(f"installed dist-info: {installed['dist_path']}")
     print(f"installed version: {installed['version']}")
     print(f"public package files verified: {installed['public_files']}")
+    print(f"installed root exports: {installed['root_exports']}")
     for label, counts in (("full", full), ("phase3", phase3), ("smoke", smoke)):
         print(
             f"{label} tests: "

@@ -1,8 +1,10 @@
 """Column renaming, dropping, reordering, moving, and reshaping helpers."""
 
+import math
 from collections.abc import Callable
 from typing import Any, Literal, cast, get_args
 
+import numpy as np
 import pandas as pd
 
 from bynat._internal.suggestions import suggest_closest
@@ -556,6 +558,33 @@ def align_lat_lng(df: FrameT) -> FrameT:
     return move_column(df, col_to_move = "longitude", col_target = "latitude", position = "after")
 
 
+def _is_non_missing(value: Any) -> bool:
+    """Return True when an extracted list element is not a scalar missing value.
+
+    Container elements such as nested lists, tuples, dicts, sets, or NumPy
+    arrays are treated as present values rather than scalar NAs.
+
+    Args:
+        value (Any): Extracted list element to inspect.
+
+    Returns:
+        bool: True when ``value`` is present and not a scalar missing value.
+    """
+    if value is None:
+        return False
+    if isinstance(value, (str, int, np.integer, bool, np.bool_)):
+        return True
+    if isinstance(value, (float, np.floating)):
+        return not math.isnan(float(value))
+    if value is pd.NA or value is pd.NaT:
+        return False
+    if isinstance(value, (list, tuple, dict, set, frozenset, np.ndarray)):
+        return True
+    if not pd.api.types.is_scalar(value):
+        return True
+    return bool(pd.notna(value))
+
+
 def split_list_objects(
     df: FrameT,
     source_col: str,
@@ -654,13 +683,20 @@ def split_list_objects(
                 extracted_parts = [result[source_col].str[i] for i in index]
 
                 if explode_rows:
-                    result[col] = [[item for item in row if pd.notna(item)] for row in zip(*extracted_parts)]
+                    result[col] = [
+                        [item for item in row if _is_non_missing(item)]
+                        for row in zip(*extracted_parts)
+                    ]
 
                     cols_to_explode.append(col)
 
                 else:
                     result[col] = [
-                        ', '.join([str(item) for item in row if pd.notna(item) and str(item).strip() != ''])
+                        ', '.join(
+                            text
+                            for item in row
+                            if _is_non_missing(item) and (text := str(item)).strip() != ''
+                        )
                         for row in zip(*extracted_parts)
                     ]
 

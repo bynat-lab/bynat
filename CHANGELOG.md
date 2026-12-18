@@ -47,9 +47,15 @@
   - Pass `unique_examples=False` if you want repeated values to show up.
   - `max_examples` sets how many examples each violation shows. The default is 3.
 
-### Internal
+### Changed
 
-- Added the `bynat-architecture` living skill and data-driven AST architecture checker (`tools/check_architecture.py` configured via `[tool.bynat_architecture]` in `pyproject.toml`), alongside internal accessor binding and logging cleanups.
+- **Faster profiling and saving.** `profile()` is quicker on text columns, and `save_to_json` is quicker at noticing that a file hasn't changed. The results are the same as before.
+
+### Fixed
+
+- **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
+- **Different values no longer share a cache entry.** Values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key, so one can't return another's result.
+- **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.
 
 ## [0.7.0]
 

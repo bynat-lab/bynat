@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 from typing import cast
 
+import numpy as np
 import pytest
 
 from bynat.validation import CheckResult, ValidationReport, Violation
@@ -92,6 +93,49 @@ def test_violation_from_trusted_positions_fields_and_immutability():
     assert violation.detail == "detail"
     with pytest.raises(FrozenInstanceError):
         violation.reason = "other"
+
+
+def test_violation_from_trusted_positions_rejects_unknown_reason():
+    with pytest.raises(ValueError, match="unknown violation reason"):
+        Violation._from_trusted_positions(
+            cast(ViolationReason, "not_a_reason"), ("value",), (0,)
+        )
+
+
+def test_violation_from_trusted_positions_rejects_negative_positions_and_bad_types():
+    with pytest.raises(ValueError, match="non-negative"):
+        Violation._from_trusted_positions("missing_value", ("value",), (0, -1))
+    with pytest.raises(ValueError, match="non-negative"):
+        Violation._from_trusted_positions("missing_value", ["value"], [-1])
+    with pytest.raises(TypeError):
+        Violation._from_trusted_positions(
+            "missing_value", ("value",), cast(tuple[int, ...], (True,))
+        )
+    with pytest.raises(TypeError):
+        Violation._from_trusted_positions(
+            "missing_value", ("value",), (0,), cast(str, 123)
+        )
+
+
+def test_violation_from_trusted_positions_normalizes_lists_consistently_with_init():
+    columns_list = ["id"]
+    rows_list = np.array([True, False, True]).nonzero()[0].tolist()
+
+    trusted = Violation._from_trusted_positions(
+        "missing_value", columns_list, rows_list, "detail"
+    )
+    public = Violation("missing_value", columns_list, rows_list, "detail")
+
+    assert trusted == public
+    assert isinstance(trusted.columns, tuple)
+    assert isinstance(trusted.row_positions, tuple)
+    assert trusted.columns == ("id",)
+    assert trusted.row_positions == (0, 2)
+
+    columns_list.append("other")
+    rows_list.append(99)
+    assert trusted.columns == ("id",)
+    assert trusted.row_positions == (0, 2)
 
 
 def test_violation_trusted_normalizes_and_validates():

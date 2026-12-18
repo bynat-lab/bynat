@@ -12,7 +12,7 @@ only at the constructor boundary.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 import pandas as pd
 
@@ -131,9 +131,31 @@ class Violation:
             raise TypeError(
                 f"detail must be a str or None, not {type(detail).__name__}"
             )
-        normalized_columns = normalize_column_sequence(columns, "columns")
-        normalized_positions = ensure_tuple(row_positions, "row_positions", int)
-        if any(pos < 0 for pos in normalized_positions):
+        if isinstance(columns, tuple) and all(
+            isinstance(item, str)
+            or (isinstance(item, int) and not isinstance(item, bool))
+            for item in columns
+        ):
+            normalized_columns = cast(tuple[ColumnLabel, ...], columns)
+        else:
+            normalized_columns = normalize_column_sequence(columns, "columns")
+
+        if isinstance(row_positions, tuple):
+            normalized_positions = row_positions
+        elif isinstance(row_positions, list):
+            normalized_positions = tuple(row_positions)
+        else:
+            raise TypeError("row_positions must be a tuple or list")
+
+        has_negative = False
+        for pos in normalized_positions:
+            if isinstance(pos, bool):
+                raise TypeError("row_positions must contain only int values, not bool")
+            if not isinstance(pos, int):
+                raise TypeError("row_positions must contain only int values")
+            if pos < 0:
+                has_negative = True
+        if has_negative:
             raise ValueError("row_positions must be non-negative integers")
         return normalized_columns, normalized_positions, detail
 
@@ -198,22 +220,30 @@ class Violation:
     def _from_trusted_positions(
         cls,
         reason: ViolationReason,
-        columns: tuple[ColumnLabel, ...],
-        row_positions: tuple[int, ...],
+        columns: _ColumnsInput,
+        row_positions: _RowsInput,
         detail: str | None = None,
     ) -> "Violation":
-        """Create a Violation from pre-validated evaluator fields.
+        """Create a Violation from evaluator fields, enforcing standard invariants.
 
         Args:
             reason: Stable violation reason code.
-            columns: Normalized tuple of column labels involved in the violation.
-            row_positions: Tuple of non-negative zero-based row positions.
+            columns: Column labels as a single label or a tuple/list.
+            row_positions: Zero-based row positions as a tuple or list.
             detail: Optional compact human-readable detail.
 
         Returns:
             The constructed :class:`Violation`.
+
+        Raises:
+            ValueError: If ``reason`` is not a known ``ViolationReason`` or any
+                entry in ``row_positions`` is negative.
+            TypeError: If ``columns`` or ``row_positions`` has an invalid type
+                or element type, or if ``detail`` is not a ``str`` or ``None``.
         """
-        return cls._allocate(reason, columns, row_positions, detail)
+        if reason not in _VIOLATION_REASONS:
+            raise ValueError(f"unknown violation reason: {reason!r}")
+        return cls._trusted(reason, columns, row_positions, detail)
 
     def __post_init__(self) -> None:
         """Validate the reason code and normalize tuple-valued fields.

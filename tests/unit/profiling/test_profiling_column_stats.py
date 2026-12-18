@@ -1,7 +1,11 @@
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
+
+from bynat._internal.column_stats import compute_categorical_stats
+from bynat.profiling import profile
 
 _SINGLE_TYPE_INFERRED_LABELS: set[str] = {
     "integer",
@@ -154,3 +158,124 @@ def test_nullable_dtypes():
     assert rep.columns["str_null"].count == 2
     assert rep.columns["str_null"].missing_count == 1
     assert rep.columns["str_null"].stats["top_frequency"] == 1
+
+
+def test_high_cardinality_string_lengths():
+    values = [f"v_{i}" + ("x" * (i % 7)) for i in range(500)]
+    df = pd.DataFrame({"high_card": pd.Series(values, dtype="object")})
+    original = df.copy(deep=True)
+
+    rep = profile(df)
+    col = rep.columns["high_card"]
+    expected_lengths = [len(v) for v in values]
+
+    assert col.kind == "categorical"
+    assert col.count == 500
+    assert col.distinct_count == 500
+    assert col.stats["min_length"] == min(expected_lengths)
+    assert col.stats["max_length"] == max(expected_lengths)
+    assert col.stats["mean_length"] == pytest.approx(
+        sum(expected_lengths) / len(expected_lengths)
+    )
+    pd.testing.assert_frame_equal(df, original)
+
+
+def test_low_cardinality_string_weighted_mean_length():
+    # "a" (len 1) appears 9 times, "bbbbbb" (len 6) appears 1 time -> mean = 1.5
+    values = ["a"] * 9 + ["bbbbbb"]
+    df = pd.DataFrame({"low_card": pd.Series(values, dtype="object")})
+    rep = profile(df)
+    col = rep.columns["low_card"]
+
+    assert col.kind == "categorical"
+    assert col.count == 10
+    assert col.distinct_count == 2
+    assert col.stats["min_length"] == 1
+    assert col.stats["max_length"] == 6
+    assert col.stats["mean_length"] == pytest.approx(1.5)
+
+
+def test_string_column_with_nulls_and_empty_string():
+    values = ["", "abc", None, np.nan, pd.NA, "de"]
+    df = pd.DataFrame({"text": pd.Series(values, dtype="object")})
+    rep = profile(df)
+    col = rep.columns["text"]
+
+    assert col.kind == "categorical"
+    assert col.count == 3
+    assert col.missing_count == 3
+    assert col.stats["min_length"] == 0
+    assert col.stats["max_length"] == 3
+    assert col.stats["mean_length"] == pytest.approx((0 + 3 + 2) / 3)
+
+
+def test_empty_and_all_null_string_columns():
+    empty_obj = pd.Series([], dtype="object")
+    all_null_obj = pd.Series([None, np.nan, pd.NA], dtype="object")
+    for s in (empty_obj, all_null_obj):
+        stats = compute_categorical_stats(s)
+        assert stats["min_length"] is None
+        assert stats["max_length"] is None
+        assert stats["mean_length"] is None
+
+    df = pd.DataFrame(
+        {
+            "empty_str": pd.Series([], dtype=pd.StringDtype()),
+            "all_null_str": pd.Series([None, pd.NA], dtype=pd.StringDtype()),
+        }
+    )
+    rep = profile(df)
+    for col_name in ("empty_str", "all_null_str"):
+        col = rep.columns[col_name]
+        assert col.count == 0
+        assert col.stats.get("min_length") is None
+        assert col.stats.get("max_length") is None
+        assert col.stats.get("mean_length") is None
+
+
+def test_mixed_type_object_column_length_stats_are_none():
+    series = pd.Series(["a", 1, "bb"], dtype="object")
+    stats = compute_categorical_stats(series)
+
+    assert stats["min_length"] is None
+    assert stats["max_length"] is None
+    assert stats["mean_length"] is None
+
+
+def test_categorical_with_unused_long_category():
+    cat = pd.Categorical(
+        ["hi", "there", "hi"],
+        categories=["hi", "there", "unused_very_long_category_name"],
+    )
+    df = pd.DataFrame({"cat": cat})
+    rep = profile(df)
+    col = rep.columns["cat"]
+
+    assert col.kind == "categorical"
+    assert col.dtype == "category"
+    assert col.stats["min_length"] == 2
+    assert col.stats["max_length"] == 5
+    assert col.stats["mean_length"] == pytest.approx((2 + 5 + 2) / 3)
+
+
+def test_string_dtype_column_profile_and_immutability():
+    df = pd.DataFrame(
+        {"s": pd.Series(["alpha", "b", "gamma", None, "b"], dtype=pd.StringDtype())}
+    )
+    original = df.copy(deep=True)
+
+    rep = profile(df)
+    col = rep.columns["s"]
+
+    assert col.kind == "categorical"
+    assert col.dtype == str(pd.StringDtype())
+    assert col.count == 4
+    assert col.missing_count == 1
+    assert col.distinct_count == 3
+    assert col.stats["top"] == "b"
+    assert col.stats["top_frequency"] == 2
+    assert col.stats["top_proportion"] == pytest.approx(0.5)
+    assert col.stats["min_length"] == 1
+    assert col.stats["max_length"] == 5
+    assert col.stats["mean_length"] == pytest.approx((5 + 1 + 5 + 1) / 4)
+    pd.testing.assert_frame_equal(df, original)

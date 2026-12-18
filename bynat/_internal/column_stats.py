@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from .keys import dedupe_key
@@ -16,7 +17,9 @@ __all__ = ["compute_numeric_stats",
     "compute_duplicate_rows",
 ]
 
-def compute_numeric_stats(series: pd.Series) -> dict[str, Any]:
+def compute_numeric_stats(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> dict[str, Any]:
     """Compute descriptive statistics for a numeric column.
 
     Calculates central tendency, dispersion, quartiles, zero-value prevalence,
@@ -34,6 +37,8 @@ def compute_numeric_stats(series: pd.Series) -> dict[str, Any]:
 
     Args:
         series (pd.Series): A Series classified with ``kind == 'numeric'``.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         dict[str, Any]: Dictionary with keys:
@@ -49,7 +54,7 @@ def compute_numeric_stats(series: pd.Series) -> dict[str, Any]:
             - ``zeros_proportion`` (float): Fraction of non-null values equal to zero.
             - ``outliers_count`` (int | None): Count of values outside 1.5*IQR bounds.
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     empty_stats: dict[str, Any] = {
         "min": None,
         "max": None,
@@ -119,7 +124,9 @@ def compute_numeric_stats(series: pd.Series) -> dict[str, Any]:
     }
 
 
-def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
+def compute_categorical_stats(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> dict[str, Any]:
     """Compute descriptive statistics for a categorical or string column.
 
     Determines the most frequent value (mode), its frequency and proportion
@@ -135,6 +142,8 @@ def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
 
     Args:
         series (pd.Series): A Series classified with ``kind == 'categorical'``.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         dict[str, Any]: Dictionary with keys:
@@ -145,7 +154,7 @@ def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
             - ``max_length`` (int | None): Maximum string character length.
             - ``mean_length`` (float | None): Mean string character length.
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         return {
             "top": None,
@@ -157,11 +166,13 @@ def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
         }
 
     n = len(non_null)
+    had_unhashable = False
     try:
         counts = non_null.value_counts()
         top_val = counts.index[0]
         top_freq = int(counts.iloc[0])
     except TypeError:
+        had_unhashable = True
         deduped = non_null.map(dedupe_key)
         counts = deduped.value_counts()
         top_repr = counts.index[0]
@@ -171,16 +182,36 @@ def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
 
     top_prop = float(top_freq / n)
 
-    str_items = [x for x in non_null if isinstance(x, str)]
-    if len(str_items) == n and n > 0:
-        lengths = [len(x) for x in str_items]
-        min_len: int | None = int(min(lengths))
-        max_len: int | None = int(max(lengths))
-        mean_len: float | None = float(sum(lengths) / len(lengths))
-    else:
-        min_len = None
-        max_len = None
-        mean_len = None
+    min_len: int | None = None
+    max_len: int | None = None
+    mean_len: float | None = None
+    if not had_unhashable:
+        observed = (
+            counts[counts > 0]
+            if isinstance(non_null.dtype, pd.CategoricalDtype)
+            else counts
+        )
+        is_all_str = isinstance(non_null.dtype, pd.StringDtype) or (
+            len(observed) > 0
+            and pd.api.types.infer_dtype(observed.index.to_numpy(), skipna=False)
+            == "string"
+        )
+        if is_all_str and len(observed) > 0:
+            str_index = (
+                observed.index.astype(str)
+                if isinstance(observed.index, pd.CategoricalIndex)
+                else observed.index
+            )
+            unique_lengths = str_index.str.len()
+            min_len = int(unique_lengths.min())
+            max_len = int(unique_lengths.max())
+            total_len = int(
+                (
+                    unique_lengths.to_numpy(dtype=np.int64)
+                    * observed.to_numpy(dtype=np.int64)
+                ).sum()
+            )
+            mean_len = float(total_len / n)
 
     return {
         "top": clean_scalar(top_val),
@@ -192,7 +223,9 @@ def compute_categorical_stats(series: pd.Series) -> dict[str, Any]:
     }
 
 
-def compute_boolean_stats(series: pd.Series) -> dict[str, Any]:
+def compute_boolean_stats(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> dict[str, Any]:
     """Compute descriptive statistics for a boolean column.
 
     Counts the number of ``True`` and ``False`` values and calculates the
@@ -200,6 +233,8 @@ def compute_boolean_stats(series: pd.Series) -> dict[str, Any]:
 
     Args:
         series (pd.Series): A Series classified with ``kind == 'boolean'``.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         dict[str, Any]: Dictionary with keys:
@@ -208,7 +243,7 @@ def compute_boolean_stats(series: pd.Series) -> dict[str, Any]:
             - ``true_proportion`` (float | None): ``true_count / count``, or
               ``None`` if the column has no non-null values.
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         return {
             "true_count": 0,
@@ -228,7 +263,9 @@ def compute_boolean_stats(series: pd.Series) -> dict[str, Any]:
     }
 
 
-def compute_datetime_stats(series: pd.Series) -> dict[str, Any]:
+def compute_datetime_stats(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> dict[str, Any]:
     """Compute descriptive statistics for a datetime or date column.
 
     Identifies the earliest and latest timestamps (formatted as ISO-8601 strings)
@@ -236,6 +273,8 @@ def compute_datetime_stats(series: pd.Series) -> dict[str, Any]:
 
     Args:
         series (pd.Series): A Series classified with ``kind == 'datetime'``.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         dict[str, Any]: Dictionary with keys:
@@ -244,7 +283,7 @@ def compute_datetime_stats(series: pd.Series) -> dict[str, Any]:
             - ``range_days`` (float | None): Total span ``(max - min)`` in days,
               or ``None`` if the column contains no valid timestamps.
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         return {
             "min": None,
@@ -278,7 +317,9 @@ def compute_datetime_stats(series: pd.Series) -> dict[str, Any]:
         }
 
 
-def compute_other_stats(series: pd.Series) -> dict[str, Any]:
+def compute_other_stats(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> dict[str, Any]:
     """Compute descriptive statistics for mixed or untyped columns.
 
     Finds the most frequent non-null value and its frequency/proportion, using
@@ -287,6 +328,8 @@ def compute_other_stats(series: pd.Series) -> dict[str, Any]:
 
     Args:
         series (pd.Series): A Series classified with ``kind == 'other'``.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         dict[str, Any]: Dictionary with keys:
@@ -296,7 +339,7 @@ def compute_other_stats(series: pd.Series) -> dict[str, Any]:
             - ``top_proportion`` (float | None): ``top_frequency / count``, or
               ``None`` when empty.
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         return {
             "top": None,
@@ -325,7 +368,9 @@ def compute_other_stats(series: pd.Series) -> dict[str, Any]:
     }
 
 
-def compute_distinct_count(series: pd.Series) -> int:
+def compute_distinct_count(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> int:
     """Count the number of unique non-null values in a Series.
 
     Uses ``series.nunique(dropna=True)`` for hashable elements and falls back
@@ -334,11 +379,13 @@ def compute_distinct_count(series: pd.Series) -> int:
 
     Args:
         series (pd.Series): The column Series whose distinct values should be counted.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         int: Number of unique non-null values (``0`` if all values are missing).
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         return 0
     try:

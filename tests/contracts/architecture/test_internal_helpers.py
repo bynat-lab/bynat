@@ -1,8 +1,10 @@
 import ast
 import importlib
+import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import bynat._internal as internal
@@ -91,12 +93,126 @@ def test_internal_cache_key_helpers_are_canonical_and_bound_by_consumers():
     engine = importlib.import_module("bynat.cleaning.enrich._engine")
     translate = importlib.import_module("bynat.cleaning.enrich._translate")
 
-    assert internal.cache_value_key(1.0) == "1"
-    assert internal.cache_has_value({"1": "x"}, 1) is True
-    assert internal.cache_lookup_value({"1": "x"}, 1) == "x"
+    assert internal.cache_value_key(1) != internal.cache_value_key(1.0)
+    assert internal.cache_value_key(1.0) != internal.cache_value_key("1")
+    assert internal.cache_value_key(1) != internal.cache_value_key("1")
+    assert internal.cache_has_value({internal.cache_value_key(1): "x"}, 1) is True
+    assert internal.cache_lookup_value({internal.cache_value_key(1): "x"}, 1) == "x"
     assert engine.cache_value_key is internal.cache_value_key
     assert translate.cache_has_value is internal.cache_has_value
     assert translate.cache_lookup_value is internal.cache_lookup_value
+
+
+def test_cache_value_key_distinguishes_scalars_and_matches_numpy_equivalents():
+    keys_one = {
+        internal.cache_value_key(1),
+        internal.cache_value_key(1.0),
+        internal.cache_value_key("1"),
+        internal.cache_value_key(True),
+    }
+    assert len(keys_one) == 4
+
+    assert internal.cache_value_key(np.int64(1)) == internal.cache_value_key(1)
+    assert internal.cache_value_key(np.float64(1.0)) == internal.cache_value_key(1.0)
+    assert internal.cache_value_key(np.bool_(True)) == internal.cache_value_key(True)
+
+    keys_zero = {
+        internal.cache_value_key(0),
+        internal.cache_value_key(0.0),
+        internal.cache_value_key("0"),
+        internal.cache_value_key(False),
+        internal.cache_value_key(""),
+    }
+    assert len(keys_zero) == 5
+    assert internal.cache_value_key(-0.0) == internal.cache_value_key(0.0)
+
+
+def test_cache_value_key_distinguishes_null_sentinels_and_special_floats():
+    null_keys = {
+        internal.cache_value_key(None),
+        internal.cache_value_key(float("nan")),
+        internal.cache_value_key(pd.NA),
+        internal.cache_value_key(pd.NaT),
+        internal.cache_value_key("None"),
+        internal.cache_value_key("nan"),
+        internal.cache_value_key("<NA>"),
+        internal.cache_value_key("NaT"),
+    }
+    assert len(null_keys) == 8
+    assert internal.cache_value_key(np.nan) == internal.cache_value_key(float("nan"))
+    assert internal.cache_value_key(float("inf")) != internal.cache_value_key(float("-inf"))
+
+
+def test_cache_value_key_distinguishes_composites_and_is_order_deterministic():
+    composite_values = [
+        [1, 2],
+        (1, 2),
+        {1, 2},
+        frozenset({1, 2}),
+        np.array([1, 2]),
+        "[1, 2]",
+        "(1, 2)",
+        "{1, 2}",
+    ]
+    assert len({internal.cache_value_key(v) for v in composite_values}) == len(composite_values)
+
+    nested_keys = {
+        internal.cache_value_key([1]),
+        internal.cache_value_key([1.0]),
+        internal.cache_value_key(["1"]),
+    }
+    assert len(nested_keys) == 3
+
+    assert internal.cache_value_key({"a": 1, "b": 2}) == internal.cache_value_key({"b": 2, "a": 1})
+    assert internal.cache_value_key({"a": 1}) != internal.cache_value_key("{'a': 1}")
+
+
+def test_cache_value_key_escapes_tag_prefix_and_roundtrips_through_json():
+    assert internal.cache_value_key("\x1fint:1") != internal.cache_value_key(1)
+    assert internal.cache_value_key("plain") == "plain"
+
+    samples = [
+        "plain",
+        "\x1fint:1",
+        None,
+        pd.NA,
+        pd.NaT,
+        True,
+        1,
+        1.0,
+        float("nan"),
+        b"\x00\xff",
+        [1, 1.0, "1"],
+        (1, 2),
+        {1, 2},
+        frozenset({1, 2}),
+        {"b": 2, "a": 1},
+        np.array([1, 2]),
+    ]
+    cache = {internal.cache_value_key(v): f"val_{i}" for i, v in enumerate(samples)}
+    reloaded = json.loads(json.dumps(cache))
+    for i, v in enumerate(samples):
+        assert internal.cache_has_value(reloaded, v) is True
+        assert internal.cache_lookup_value(reloaded, v) == f"val_{i}"
+
+
+def test_cache_raw_key_fallback_avoids_numeric_bool_cross_matching():
+    int_cache = {1: "int_val"}
+    assert internal.cache_has_value(int_cache, 1) is True
+    assert internal.cache_lookup_value(int_cache, 1) == "int_val"
+    assert internal.cache_has_value(int_cache, np.int64(1)) is True
+    assert internal.cache_lookup_value(int_cache, np.int64(1)) == "int_val"
+    assert internal.cache_has_value(int_cache, 1.0) is False
+    assert internal.cache_lookup_value(int_cache, 1.0) == 1.0
+    assert internal.cache_has_value(int_cache, True) is False
+    assert internal.cache_lookup_value(int_cache, True) is True
+
+    bool_cache = {True: "bool_val"}
+    assert internal.cache_has_value(bool_cache, True) is True
+    assert internal.cache_has_value(bool_cache, 1) is False
+
+    assert internal.cache_has_value(int_cache, [1, 2]) is False
+    assert internal.cache_lookup_value(int_cache, [1, 2]) == [1, 2]
 
 
 def test_internal_dedupe_key_is_not_reexported_by_cleaning_internal():

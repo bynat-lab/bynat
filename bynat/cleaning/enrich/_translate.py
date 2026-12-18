@@ -10,9 +10,9 @@ import pandas as pd
 from bynat._internal import cache_has_value, cache_lookup_value
 from bynat.caching import CacheManager
 
-from .._internal import FrameT, import_optional, require_positive_int
+from .._internal import FrameT, import_optional
 from ._engine import SKIP, cached_map
-from ._internal import translate_all
+from ._internal import require_positive_int, translate_all
 from .providers import GoogleTranslatorProvider, Translator
 
 __all__ = [

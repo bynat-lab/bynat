@@ -11,14 +11,12 @@ This module is private and not part of the public API. Use
 :func:`bynat.profiling.profile` instead.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import pandas as pd
 
-from bynat._internal.suggestions import suggest_closest
-
-from ._internal import (
+from bynat._internal import (
     compute_boolean_stats,
     compute_categorical_stats,
     compute_datetime_stats,
@@ -28,6 +26,8 @@ from ._internal import (
     compute_other_stats,
     detect_column_kind,
 )
+from bynat._internal.suggestions import suggest_closest
+
 from .report import ColumnProfile, DatasetProfile, ProfileReport
 
 __all__ = [
@@ -37,7 +37,7 @@ __all__ = [
     "build_report",
 ]
 
-_STATS_BY_KIND = {
+_STATS_BY_KIND: dict[str, Callable[..., dict[str, Any]]] = {
     "numeric": compute_numeric_stats,
     "categorical": compute_categorical_stats,
     "boolean": compute_boolean_stats,
@@ -101,9 +101,10 @@ def build_column_profile(series: pd.Series, name: Any, row_count: int) -> Column
         ``0.0`` when their denominator is zero.
     """
     kind, inferred_type = detect_column_kind(series)
-    non_null_count = int(series.count())
     missing_count = int(series.isna().sum())
-    distinct_count = compute_distinct_count(series)
+    non_null_count = row_count - missing_count
+    non_null = series if missing_count == 0 else series.dropna()
+    distinct_count = compute_distinct_count(series, non_null=non_null)
 
     stats_fn = _STATS_BY_KIND.get(kind, compute_other_stats)
 
@@ -120,7 +121,7 @@ def build_column_profile(series: pd.Series, name: Any, row_count: int) -> Column
             float(distinct_count / non_null_count) if non_null_count > 0 else 0.0
         ),
         is_unique=bool(non_null_count > 0 and distinct_count == non_null_count),
-        stats=stats_fn(series),
+        stats=stats_fn(series, non_null=non_null),
     )
 
 

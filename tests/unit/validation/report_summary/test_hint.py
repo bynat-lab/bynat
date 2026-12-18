@@ -12,7 +12,7 @@ from bynat.validation import (
     Violation,
     validate,
 )
-from bynat.validation._reporting import _format_count_lines
+from bynat.validation._reporting import format_passed_count_lines
 
 pytestmark = pytest.mark.unit
 
@@ -134,7 +134,7 @@ def test_str_delegates_to_summary_with_hint(mixed_report):
 
 def test_count_line_wraps_hint_when_too_long():
     count = f"✓ {10**40} other checks passed"
-    lines = _format_count_lines(10**40, show_hint=True)
+    lines = format_passed_count_lines(10**40, show_hint=True)
 
     assert lines[0] == count
     assert lines[1] == "  (list them with .summary(show_passed=True))"
@@ -144,6 +144,6 @@ def test_count_line_wraps_hint_when_too_long():
 
 def test_count_line_disabled_never_wraps():
     count = f"✓ {10**40} other checks passed"
-    lines = _format_count_lines(10**40, show_hint=False)
+    lines = format_passed_count_lines(10**40, show_hint=False)
 
     assert lines == (count,)

@@ -1,8 +1,10 @@
 """Column renaming, dropping, reordering, moving, and reshaping helpers."""
 
+import math
 from collections.abc import Callable
-from typing import Any, Literal, cast
+from typing import Any, Literal, cast, get_args
 
+import numpy as np
 import pandas as pd
 
 from bynat._internal.suggestions import suggest_closest
@@ -23,6 +25,7 @@ __all__ = [
 ]
 
 ColumnPosition = Literal['before', 'after']
+_COLUMN_POSITIONS: frozenset[str] = frozenset(get_args(ColumnPosition))
 
 
 def drop_by_substring(df: FrameT, substring: str) -> FrameT:
@@ -210,9 +213,9 @@ def melt_transform_pivot(
     """Reshape, transform, and pivot selected columns back to wide form.
 
     Notes:
-        This helper is useful when the same vectorized operation should be
-        applied to several value columns through one temporary long-form
-        series. Duplicate identifier/value-column pairs are resolved with
+        Useful when applying the same transformation across several value
+        columns through one temporary long-form series. Duplicate
+        identifier/value-column pairs are resolved with
         `aggfunc`, so the output can have fewer rows than the input and has a
         fresh RangeIndex. By default, the method pivots back using `id_vars`
         as rows and the melted variable column (`var_name`) as output columns.
@@ -513,7 +516,7 @@ def move_column(df: FrameT, col_to_move: str, col_target: str, position: ColumnP
     if col_to_move not in df.columns or col_target not in df.columns:
         return df.copy()
 
-    if position not in ["after", "before"]:
+    if position not in _COLUMN_POSITIONS:
         raise ValueError("position parameter must be 'after' or 'before'")
 
     cols = df.columns.to_list()
@@ -553,6 +556,33 @@ def align_lat_lng(df: FrameT) -> FrameT:
 
     """
     return move_column(df, col_to_move = "longitude", col_target = "latitude", position = "after")
+
+
+def _is_non_missing(value: Any) -> bool:
+    """Return True when an extracted list element is not a scalar missing value.
+
+    Container elements such as nested lists, tuples, dicts, sets, or NumPy
+    arrays are treated as present values rather than scalar NAs.
+
+    Args:
+        value (Any): Extracted list element to inspect.
+
+    Returns:
+        bool: True when ``value`` is present and not a scalar missing value.
+    """
+    if value is None:
+        return False
+    if isinstance(value, (str, int, np.integer, bool, np.bool_)):
+        return True
+    if isinstance(value, (float, np.floating)):
+        return not math.isnan(float(value))
+    if value is pd.NA or value is pd.NaT:
+        return False
+    if isinstance(value, (list, tuple, dict, set, frozenset, np.ndarray)):
+        return True
+    if not pd.api.types.is_scalar(value):
+        return True
+    return bool(pd.notna(value))
 
 
 def split_list_objects(
@@ -653,13 +683,20 @@ def split_list_objects(
                 extracted_parts = [result[source_col].str[i] for i in index]
 
                 if explode_rows:
-                    result[col] = [[item for item in row if pd.notna(item)] for row in zip(*extracted_parts)]
+                    result[col] = [
+                        [item for item in row if _is_non_missing(item)]
+                        for row in zip(*extracted_parts)
+                    ]
 
                     cols_to_explode.append(col)
 
                 else:
                     result[col] = [
-                        ', '.join([str(item) for item in row if pd.notna(item) and str(item).strip() != ''])
+                        ', '.join(
+                            text
+                            for item in row
+                            if _is_non_missing(item) and (text := str(item)).strip() != ''
+                        )
                         for row in zip(*extracted_parts)
                     ]
 

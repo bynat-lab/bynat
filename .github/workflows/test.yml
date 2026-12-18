@@ -36,6 +36,11 @@ jobs:
       - name: Check docstring coverage
         run: interrogate -c pyproject.toml bynat
 
+      - name: Check architecture and boundary conventions
+        run: |
+          python tools/check_architecture.py --self-test
+          python tools/check_architecture.py
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

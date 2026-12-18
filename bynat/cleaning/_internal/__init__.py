@@ -21,7 +21,6 @@ from .outputs import (
     validate_output_type,
 )
 from .sql import build_engine_url
-from .validation import require_positive_int
 
 __all__ = [
     "HIERARCHICAL_STATS_COLUMNS",
@@ -39,7 +38,6 @@ __all__ = [
     "left_merge_aligned",
     "like",
     "normalize_hierarchy",
-    "require_positive_int",
     "try_import",
     "validate_output_type",
 ]

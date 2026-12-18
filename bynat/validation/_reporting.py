@@ -12,11 +12,12 @@ from typing import TYPE_CHECKING, cast
 import pandas as pd
 
 from ._internal import locate_single_column, unique_key_groups
+from ._types import DEFAULT_MAX_ROWS
 
 if TYPE_CHECKING:
     from .results import CheckResult, ValidationReport
 
-__all__ = ["render_summary", "select_failed_rows"]
+__all__ = ["format_passed_count_lines", "render_summary", "select_failed_rows"]
 
 
 def _rule_label(check: "CheckResult") -> str:
@@ -31,7 +32,9 @@ def _rule_label(check: "CheckResult") -> str:
     return f"{check.rule_type}({', '.join(repr(column) for column in check.columns)})"
 
 
-def _format_positions(positions: tuple[int, ...], max_rows: int = 5) -> str:
+def _format_positions(
+    positions: tuple[int, ...], max_rows: int = DEFAULT_MAX_ROWS
+) -> str:
     """Format row positions for a report line, capping the display.
 
     Args:
@@ -50,7 +53,7 @@ def _format_positions(positions: tuple[int, ...], max_rows: int = 5) -> str:
     return text
 
 
-def _format_count_lines(passed: int, show_hint: bool) -> tuple[str, ...]:
+def format_passed_count_lines(passed: int, show_hint: bool) -> tuple[str, ...]:
     """Format the hidden-passing count line, optionally with its hint.
 
     Args:
@@ -177,7 +180,7 @@ def render_summary(
                 )
 
     if not report.passed and passed and not show_passed:
-        lines.extend(_format_count_lines(passed, show_hint))
+        lines.extend(format_passed_count_lines(passed, show_hint))
 
     return "\n".join(lines)
 

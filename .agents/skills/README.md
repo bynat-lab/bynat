@@ -81,7 +81,7 @@ references exist, and every one resolves inside `.agents/skills/`:
 | requesting-code-review | `test-driven-development` | Named reference |
 | simplify-code | `requesting-code-review` | Named reference |
 | systematic-debugging | `test-driven-development` | Named reference |
-| bynat-documentation-conventions | `references/accessor-inplace.md`, `references/docstring-audit.md`, `references/graphify-refresh.md`, `references/work-completion-audit.md`, `scripts/verify_docs_only.py` | Own files |
+| bynat-documentation-conventions | `references/accessor-inplace.md`, `references/docstring-audit.md`, `references/work-completion-audit.md`, `scripts/verify_docs_only.py` | Own files |
 | reviewing-python-libraries | `references/mutation-contract-audit.md`, `references/test-suite-integrity-audit.md`, `scripts/reconcile_pytest_counts.py` | Own files |
 
 When several apply, load upstream first: `setting-up-python-libraries`, then

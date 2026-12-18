@@ -1,5 +1,6 @@
 from typing import Any, cast
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -316,3 +317,98 @@ def test_custom_missing_and_duplicate_columns():
     ambiguous = validate(duplicated, [Custom("x", lambda s: s > 0)])
     assert ambiguous.checks[0].violations[0].reason == "ambiguous_column"
     assert ambiguous.checks[0].violations[0].row_positions == ()
+
+
+def test_custom_aligns_shuffled_series_index():
+    df = pd.DataFrame({"value": [10, 20, 30]}, index=["x", "y", "z"])
+    original = df.copy()
+    report = _assert_equal_entry_points(
+        df, [Custom("value", lambda s: s.sort_values(ascending=False) > 15)]
+    )
+    assert report.passed is False
+    violation = report.checks[0].violations[0]
+    assert violation.reason == "custom_failed"
+    assert violation.row_positions == (0,)
+    assert df.equals(original)
+
+
+def test_custom_aligns_shuffled_multi_column_series_with_missing_excluded():
+    df = pd.DataFrame({"x": [1, 2, None], "y": [4, 5, 6]}, index=["a", "b", "c"])
+    original = df.copy()
+    report = validate(
+        df,
+        [Custom(["x", "y"], lambda frame: (frame["x"] + frame["y"] > 5).iloc[::-1])],
+    )
+    assert report.passed is False
+    violation = report.checks[0].violations[0]
+    assert violation.reason == "custom_failed"
+    assert violation.row_positions == (0,)
+    assert df.equals(original)
+
+
+def test_custom_duplicate_index_alignment_rules():
+    df_dup = pd.DataFrame({"value": [10, 20, 30]}, index=["a", "a", "b"])
+    original_dup = df_dup.copy()
+
+    matching_order = validate(df_dup, [Custom("value", lambda s: s > 15)])
+    assert matching_order.passed is False
+    assert matching_order.checks[0].violations[0].reason == "custom_failed"
+    assert matching_order.checks[0].violations[0].row_positions == (0,)
+
+    reordered_dup = validate(
+        df_dup, [Custom("value", lambda s: s.sort_values(ascending=False) > 15)]
+    )
+    assert reordered_dup.passed is False
+    assert reordered_dup.checks[0].violations[0].reason == "custom_error"
+    assert reordered_dup.checks[0].violations[0].row_positions == ()
+    assert df_dup.equals(original_dup)
+
+    df_unique = pd.DataFrame({"value": [10, 20, 30]}, index=["x", "y", "z"])
+    dup_return = validate(
+        df_unique,
+        [Custom("value", lambda s: pd.Series([True, False, True], index=["x", "x", "y"]))],
+    )
+    assert dup_return.passed is False
+    assert dup_return.checks[0].violations[0].reason == "custom_error"
+    assert dup_return.checks[0].violations[0].row_positions == ()
+
+
+def test_custom_rejects_subset_and_mismatched_series_index():
+    df = pd.DataFrame({"value": [10, 20, 30]}, index=["x", "y", "z"])
+    original = df.copy()
+
+    subset_report = validate(df, [Custom("value", lambda s: s.iloc[:2] > 15)])
+    assert subset_report.checks[0].violations[0].reason == "custom_error"
+    assert subset_report.checks[0].violations[0].row_positions == ()
+
+    default_index_report = validate(
+        df, [Custom("value", lambda s: pd.Series([False, True, True]))]
+    )
+    assert default_index_report.checks[0].violations[0].reason == "custom_error"
+    assert default_index_report.checks[0].violations[0].row_positions == ()
+
+    mismatched_label_report = validate(
+        df,
+        [Custom("value", lambda s: pd.Series([False, True, True], index=["x", "y", "w"]))],
+    )
+    assert mismatched_label_report.checks[0].violations[0].reason == "custom_error"
+    assert mismatched_label_report.checks[0].violations[0].row_positions == ()
+    assert df.equals(original)
+
+
+def test_custom_positional_array_and_list_on_string_index():
+    df = pd.DataFrame({"value": [10, 20, 30]}, index=["x", "y", "z"])
+    original = df.copy()
+
+    array_report = _assert_equal_entry_points(
+        df, [Custom("value", lambda s: np.array([False, True, True]))]
+    )
+    assert array_report.checks[0].violations[0].reason == "custom_failed"
+    assert array_report.checks[0].violations[0].row_positions == (0,)
+
+    list_report = _assert_equal_entry_points(
+        df, [Custom("value", lambda s: [False, True, True])]
+    )
+    assert list_report.checks[0].violations[0].reason == "custom_failed"
+    assert list_report.checks[0].violations[0].row_positions == (0,)
+    assert df.equals(original)

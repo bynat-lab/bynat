@@ -1,15 +1,15 @@
 """Immutable rule configurations for declarative DataFrame validation.
 
-Each rule is a frozen value object describing one check. Constructors normalize
-column targets and reject invalid configurations early; evaluation is handled by
-the private validation core.
+Each rule is a frozen value object describing one check for
+:func:`~bynat.validation.validate`. Constructors normalize column targets
+and validate rule configurations on construction.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from numbers import Real
 from typing import cast, get_args, overload
 
@@ -423,7 +423,6 @@ class Matches:
     full: bool
     case: bool
     missing_policy: MissingPolicy
-    _compiled: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __init__(
         self,
@@ -458,7 +457,7 @@ class Matches:
         if not isinstance(case, bool):
             raise TypeError("case must be a bool")
         try:
-            compiled = re.compile(pattern, 0 if case else re.IGNORECASE)
+            _ = re.compile(pattern, 0 if case else re.IGNORECASE)
         except re.error as exc:
             raise ValueError(f"Invalid regex pattern {pattern!r}: {exc}") from exc
 
@@ -469,7 +468,6 @@ class Matches:
         object.__setattr__(
             self, "missing_policy", validate_missing_policy(missing_policy)
         )
-        object.__setattr__(self, "_compiled", compiled)
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,10 +529,16 @@ class Custom:
     ``func`` receives a :class:`pandas.Series` for one column or a
     :class:`pandas.DataFrame` for several, with the original index preserved,
     and returns a boolean Series/array of the same length where ``True`` means
-    the row is valid. Under ``missing_policy="ignore"`` (default), rows missing
-    a value in any listed column are excluded before ``func`` is called.
-    ``"fail"`` reports one ``missing_value`` violation for those rows and still
-    excludes them from the predicate, matching the other rules.
+    the row is valid. A :class:`pandas.Series` return is matched by index
+    (when duplicate index labels are present, the returned index must match
+    the input index order); a mismatched, subset, or ambiguous duplicate
+    index produces a ``custom_error`` violation rather than falling back to
+    positional matching. A plain NumPy array, list, or tuple return has no
+    index and is matched by position. Under
+    ``missing_policy="ignore"`` (default), rows missing a value in any listed
+    column are excluded before ``func`` is called. ``"fail"`` reports one
+    ``missing_value`` violation for those rows and still excludes them from the
+    predicate, matching the other rules.
 
     A predicate that raises, returns a non-boolean/array-like result, returns a
     different length, or contains NaN/NA produces one ``custom_error``

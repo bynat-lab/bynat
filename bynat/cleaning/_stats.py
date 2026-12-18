@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterable
-from typing import Any, Literal, TypedDict, cast, overload
+from typing import Any, Literal, TypedDict, cast, get_args, overload
 
 import numpy as np
 import pandas as pd
@@ -22,6 +22,7 @@ from ._internal import (
 
 __all__ = [
     "FillStrategy",
+    "HierarchicalStatsDict",
     "drop_outliers",
     "fill_missing",
     "fill_missing_from",
@@ -30,6 +31,7 @@ __all__ = [
 ]
 
 FillStrategy = Literal['median', 'mean', 'mode', 'mod']
+_FILL_STRATEGIES: frozenset[str] = frozenset(get_args(FillStrategy))
 
 logger = logging.getLogger(__name__)
 
@@ -366,7 +368,7 @@ def fill_missing(
         return result
 
     strategy = cast(FillStrategy, str(strategy).lower())
-    if strategy not in ['median', 'mean', 'mode', 'mod']:
+    if strategy not in _FILL_STRATEGIES:
         raise ValueError(
             f"Invalid strategy '{strategy}'. Use 'median', 'mean', or 'mode'."
         )
@@ -652,7 +654,7 @@ def fill_missing_from(
                 )
 
     strategy = cast(FillStrategy, str(strategy).lower())
-    if strategy not in ['median', 'mean', 'mode', 'mod']:
+    if strategy not in _FILL_STRATEGIES:
         raise ValueError(
             f"Invalid strategy '{strategy}'. Use 'median', 'mean', or 'mode'."
         )

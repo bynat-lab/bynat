@@ -1,4 +1,4 @@
-"""Provide reusable, application-independent DataFrame analytics helpers."""
+"""Provide reusable, application-independent DataFrame analytics."""
 
 from typing import Any
 
@@ -17,7 +17,7 @@ __all__ = ["Analyzer"]
 
 
 class Analyzer:
-    """Provide reusable analytics helpers for dashboard and API responses.
+    """Reusable DataFrame analytics for dashboard and API responses.
 
     Notes:
         The analyzer holds a defensive copy of the source data, so its methods
@@ -198,18 +198,16 @@ class Analyzer:
     ) -> dict[str, Any]:
         """Build a time-series aggregation from a date/datetime column.
 
-        The date column is parsed with `pd.to_datetime(errors="coerce")` and
-        rows whose date is missing or unparseable are dropped. timezone-aware
-        values are converted to naive local time before bucketing. The result
-        is reindexed onto a complete date range between the first and last
-        bucket, so gaps appear as rows with `y=0`, and the `x` labels are
-        sorted ascending.
+        Rows whose date is missing or unparseable are dropped. Timezone-aware
+        values are converted to naive local time before bucketing. Missing
+        periods between the first and last bucket are filled with `y=0`, and
+        `x` labels are sorted ascending.
 
         Notes:
             Accepted `time_period` values (matched case-insensitively):
             - `M`: Monthly buckets (`YYYY-MM`)
             - `Y`: Yearly buckets (`YYYY`)
-            - `H`: Hourly Buckets (`YYYY-MM-DD HH:00`)
+            - `H`: Hourly buckets (`YYYY-MM-DD HH:00`)
             - Any other value: Daily buckets (`YYYY-MM-DD`)
 
             With `num_col` set and `agg_func != "count"`, the numeric column is

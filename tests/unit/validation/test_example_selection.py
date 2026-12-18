@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from bynat.validation import AllowedValues, Matches, NumericRange, Unique, validate
+from bynat.validation._internal import sample_cell_values
 
 pytestmark = pytest.mark.unit
 
@@ -183,4 +184,76 @@ def test_schema_report_equals_explicit_rule_report_with_options():
         [rule],
         unique_examples=False,
         max_examples=2,
+    )
+
+
+def test_sample_cell_values_large_input_threshold_and_rendering(monkeypatch):
+    drop_calls = 0
+    orig_drop_duplicates = pd.Series.drop_duplicates
+
+    def tracked_drop_duplicates(self, *args, **kwargs):
+        nonlocal drop_calls
+        drop_calls += 1
+        return orig_drop_duplicates(self, *args, **kwargs)
+
+    monkeypatch.setattr(pd.Series, "drop_duplicates", tracked_drop_duplicates)
+
+    small_values = ["dup_a"] * 61 + ["tail_b", "tail_b", "tail_c"]
+    assert len(small_values) == 64
+    small_frame = pd.DataFrame({"x": small_values})
+
+    small_sample = sample_cell_values(small_frame, (0,), tuple(range(64)), limit=3)
+    assert drop_calls == 0
+    assert small_sample == ["'dup_a'", "'tail_b'", "'tail_c'"]
+
+    large_values = ["dup_a"] * 64 + ["dup_a", "tail_b", "tail_b", "tail_c", "tail_d"]
+    assert len(large_values) == 69
+    large_frame = pd.DataFrame({"x": large_values})
+
+    large_sample = sample_cell_values(large_frame, (0,), tuple(range(69)), limit=3)
+    assert drop_calls == 1
+    assert len(large_sample) == 3
+    assert large_sample == ["'dup_a'", "'tail_b'", "'tail_c'"]
+
+    rule = AllowedValues("x", ["ok"])
+    drop_calls = 0
+    small_report = validate(small_frame, [rule])
+    assert drop_calls == 0
+    large_report = validate(large_frame, [rule])
+    assert drop_calls == 1
+
+    small_detail = small_report.checks[0].violations[0].detail
+    large_detail = large_report.checks[0].violations[0].detail
+    assert small_detail == "64 values in 'x' not in allowed values (e.g. 'dup_a', 'tail_b', 'tail_c')"
+    assert large_detail == "69 values in 'x' not in allowed values (e.g. 'dup_a', 'tail_b', 'tail_c')"
+    assert large_detail.replace("69", "64") == small_detail
+    assert (
+        str(large_report)
+        .replace("(+64 more)", "(+59 more)")
+        .replace("69", "64")
+        == str(small_report)
+    )
+
+
+def test_sample_cell_values_large_input_row_loop_fallbacks():
+    unhashable_frame = pd.DataFrame(
+        {"x": [[1]] * 64 + [[1], [2], [2], [3], [4]]}
+    )
+    unhashable_detail = _detail(AllowedValues("x", ["ok"]), unhashable_frame)
+    assert (
+        unhashable_detail
+        == "69 values in 'x' not in allowed values (e.g. [1], [2], [3])"
+    )
+
+    multi_frame = pd.DataFrame(
+        {
+            "a": ["x"] * 65 + ["y", "y", "z", "z"],
+            "b": [1] * 65 + [2, 2, 3, 3],
+        }
+    )
+    multi_violation = validate(multi_frame, [Unique(["a", "b"])]).checks[0].violations[0]
+    assert len(multi_violation.row_positions) == 66
+    assert (
+        multi_violation.detail
+        == "66 duplicate values in ['a', 'b'] (e.g. ('x', 1), ('y', 2), ('z', 3))"
     )

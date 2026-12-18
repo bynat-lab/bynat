@@ -86,7 +86,12 @@ ACCESSOR_PACKAGE_FILES = (
     "bynat/_accessors/dataframe.pyi",
 )
 
-TEST_TOOLING = ("tools/gen_accessor_stub.py", "benchmarks/reference_impls.py")
+TEST_TOOLING = (
+    "tools/check_architecture.py",
+    "tools/check_name_collisions.py",
+    "tools/gen_accessor_stub.py",
+    "benchmarks/reference_impls.py",
+)
 
 SOURCE_COPY_IGNORE = shutil.ignore_patterns(
     ".git",
@@ -544,6 +549,7 @@ def _prepare_test_root(scratch: Path, source_root: Path) -> Path:
     smoke_dir = testroot / "smoke"
     smoke_dir.mkdir()
     (smoke_dir / "test_installed_distribution_smoke.py").write_text(SMOKE_TEST, encoding="utf-8")
+    shutil.copyfile(source_root / "pyproject.toml", testroot / "pyproject.toml")
     (testroot / "conftest.py").write_text(GUARD_CONFTEST, encoding="utf-8")
     return testroot
 
@@ -554,6 +560,7 @@ def _run_pytest(
     targets: list[Path],
     env: dict[str, str],
     label: str,
+    config_file: Path,
 ) -> dict[str, object]:
     report = scratch / f"junit_{label}.xml"
     result = _run(
@@ -562,6 +569,7 @@ def _run_pytest(
             "-m",
             "pytest",
             "-q",
+            f"-c={config_file}",
             "-p",
             "no:cacheprovider",
             f"--junitxml={report}",
@@ -712,9 +720,10 @@ def main() -> int:
 
         tests_dir = testroot / "tests"
         phase3_targets = [testroot / relative for relative in PHASE3_TESTS]
-        full = _run_pytest(scratch, venv_python, [tests_dir], env, "full")
-        phase3 = _run_pytest(scratch, venv_python, phase3_targets, env, "phase3")
-        smoke = _run_pytest(scratch, venv_python, [testroot / "smoke"], env, "smoke")
+        config_file = testroot / "pyproject.toml"
+        full = _run_pytest(scratch, venv_python, [tests_dir], env, "full", config_file)
+        phase3 = _run_pytest(scratch, venv_python, phase3_targets, env, "phase3", config_file)
+        smoke = _run_pytest(scratch, venv_python, [testroot / "smoke"], env, "smoke", config_file)
 
         _assert_no_checkout_side_effects(before)
         _report(

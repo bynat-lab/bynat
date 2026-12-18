@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-__all__ = ["rate_limited_map", "unique_values", "translate_all"]
+__all__ = ["unique_values", "translate_all"]
 
 
 def unique_values(values: Iterable) -> list:
@@ -17,7 +17,7 @@ def unique_values(values: Iterable) -> list:
     return list(series.dropna().unique())
 
 
-def rate_limited_map(
+def _rate_limited_map(
     func: Callable[[Any], Any],
     items: Sequence[Any],
     max_workers: int = 1,
@@ -86,7 +86,7 @@ def translate_all(provider: Any, texts: Sequence[str], target_lang: str) -> list
     if callable(translate_batch):
         return list(translate_batch(list(texts), target_lang))
 
-    return rate_limited_map(
+    return _rate_limited_map(
         lambda text: provider.translate(text, target_lang),
         texts,
         max_workers = int(getattr(provider, "max_workers", 1) or 1),

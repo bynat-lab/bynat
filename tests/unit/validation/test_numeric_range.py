@@ -1,7 +1,16 @@
+from fractions import Fraction
+
+import numpy as np
 import pandas as pd
 import pytest
 
-from bynat.validation import NotNull, NumericRange, RequiredColumns, validate
+from bynat.validation import (
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    _evaluators,
+    validate,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -183,3 +192,163 @@ def test_numeric_range_continues_with_later_rules_after_data_failure():
     assert [check.passed for check in report.checks] == [False, True, True]
     assert report.checks[0].violations[0].reason == "out_of_range"
     assert report.passed is False
+
+
+def _spy_range_fallback(monkeypatch):
+    counts = {"below": 0, "above": 0}
+    orig_below = _evaluators._is_below
+    orig_above = _evaluators._is_above
+
+    def tracked_below(value, rule):
+        counts["below"] += 1
+        return orig_below(value, rule)
+
+    def tracked_above(value, rule):
+        counts["above"] += 1
+        return orig_above(value, rule)
+
+    monkeypatch.setattr(_evaluators, "_is_below", tracked_below)
+    monkeypatch.setattr(_evaluators, "_is_above", tracked_above)
+    return counts
+
+
+@pytest.mark.parametrize(
+    ("frame", "inclusive", "missing_policy", "expected_reasoned"),
+    [
+        pytest.param(
+            pd.DataFrame({"value": [0.4, 0.5, 1.0, 1.5, 1.6]}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 4))],
+            id="bound-equality-inclusive",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [0.4, 0.5, 1.0, 1.5, 1.6]}),
+            False,
+            "ignore",
+            [("out_of_range", ("value",), (0, 1, 3, 4))],
+            id="bound-equality-exclusive",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [0.0, float("nan"), 1.0, 2.0]}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 3))],
+            id="nan-ignore",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [0.0, float("nan"), 1.0, 2.0]}),
+            True,
+            "fail",
+            [
+                ("missing_value", ("value",), (1,)),
+                ("out_of_range", ("value",), (0, 3)),
+            ],
+            id="nan-fail",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": pd.Series([0.0, pd.NA, 1.0, 2.0], dtype="Float64")}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 3))],
+            id="pd-na-float-ignore",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": pd.Series([0, pd.NA, 1, 2], dtype="Int64")}),
+            True,
+            "fail",
+            [
+                ("missing_value", ("value",), (1,)),
+                ("out_of_range", ("value",), (0, 3)),
+            ],
+            id="pd-na-int-fail",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [-float("inf"), 0.5, 1.0, 1.5, float("inf")]}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 4))],
+            id="infinities",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [0, 0.5, 1, 1.5, 2]}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 4))],
+            id="mixed-int-and-float",
+        ),
+        pytest.param(
+            pd.DataFrame({"value": [0, 1, 2]}),
+            True,
+            "ignore",
+            [("out_of_range", ("value",), (0, 2))],
+            id="integer-column",
+        ),
+    ],
+)
+def test_numeric_range_python_fallback_matches_vectorized_path(
+    monkeypatch, frame, inclusive, missing_policy, expected_reasoned
+):
+    assert _evaluators._is_fast_bound(Fraction(1, 2)) is False
+    assert _evaluators._is_fast_bound(Fraction(3, 2)) is False
+
+    counts = _spy_range_fallback(monkeypatch)
+    fallback_rule = NumericRange(
+        "value",
+        minimum=Fraction(1, 2),
+        maximum=Fraction(3, 2),
+        inclusive_minimum=inclusive,
+        inclusive_maximum=inclusive,
+        missing_policy=missing_policy,
+    )
+    fallback_check = validate(frame, [fallback_rule]).checks[0]
+    assert counts["below"] > 0
+    assert counts["above"] > 0
+
+    counts["below"] = 0
+    counts["above"] = 0
+    vector_rule = NumericRange(
+        "value",
+        minimum=0.5,
+        maximum=1.5,
+        inclusive_minimum=inclusive,
+        inclusive_maximum=inclusive,
+        missing_policy=missing_policy,
+    )
+    vector_check = validate(frame, [vector_rule]).checks[0]
+    assert counts["below"] == 0
+    assert counts["above"] == 0
+
+    assert fallback_check.passed is vector_check.passed is False
+    assert _reasoned(fallback_check) == _reasoned(vector_check) == expected_reasoned
+    assert fallback_check.violations[-1].detail is not None
+    assert "outside [1/2, 3/2]" in fallback_check.violations[-1].detail
+
+
+def test_numeric_range_python_fallback_empty_dataframe(monkeypatch):
+    counts = _spy_range_fallback(monkeypatch)
+    empty_frame = pd.DataFrame({"value": pd.Series([], dtype="float64")})
+    fallback_rule = NumericRange(
+        "value", minimum=Fraction(1, 2), maximum=Fraction(3, 2)
+    )
+    vector_rule = NumericRange("value", minimum=0.5, maximum=1.5)
+
+    fallback_check = validate(empty_frame, [fallback_rule]).checks[0]
+    vector_check = validate(empty_frame, [vector_rule]).checks[0]
+    assert fallback_check.passed is vector_check.passed is True
+    assert fallback_check.violations == vector_check.violations == ()
+
+    empty_series = empty_frame["value"]
+    empty_missing = np.array([], dtype=bool)
+    fb_below, fb_above = _evaluators._numeric_range_masks(
+        empty_series, empty_missing, fallback_rule
+    )
+    vec_below, vec_above = _evaluators._numeric_range_masks(
+        empty_series, empty_missing, vector_rule
+    )
+    assert counts["below"] == 0
+    assert counts["above"] == 0
+    assert fb_below.dtype == vec_below.dtype == bool
+    assert fb_above.dtype == vec_above.dtype == bool
+    assert np.array_equal(fb_below, vec_below)
+    assert np.array_equal(fb_above, vec_above)

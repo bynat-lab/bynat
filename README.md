@@ -96,6 +96,7 @@ Core cleaning, profiling, validation, and analytics run on just `numpy` and `pan
 | `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
 | `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
 | `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
+| `all` | All optional integrations above (`deep-translator`, `langdetect`, `geopy`, `Babel`, `pycountry`, `yfinance`, `pyahocorasick`, `spacy`, `SQLAlchemy`) | `pip install 'bynat[all]'` |
 
 Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.
 
@@ -103,6 +104,12 @@ Install an extra when you need it:
 
 ```bash
 python -m pip install "bynat[translation]"
+```
+
+Or install all available optional dependencies at once:
+
+```bash
+pip install "bynat[all]"
 ```
 
 Optional integrations are imported only when a method uses them. Basic imports and core DataFrame operations work without them. If a method needs a missing integration, it raises an `ImportError` that names the extra to install.
@@ -1333,9 +1340,12 @@ python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
 python tools/gen_accessor_stub.py --check
+python tools/check_architecture.py
 ```
 
 To also run the tests that use the real `pyahocorasick` and SQLAlchemy/SQLite, install `".[categorization,sql]"`. Those tests are skipped otherwise.
+
+Contributors extending the package architecture should follow `.agents/skills/bynat-architecture/` and declare any new allowed edges or module classifications under `[tool.bynat_architecture]` in `pyproject.toml`.
 
 CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.13, plus Ruff, mypy, and an extras job.
 

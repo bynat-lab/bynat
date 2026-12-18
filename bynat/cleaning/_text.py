@@ -132,7 +132,11 @@ def extract_keywords(
 
                 extract_patterns.append(compiled)
 
-            per_text: np.ndarray = first_regex_matches(unique_texts, extract_patterns).to_numpy()
+            raw_matches = first_regex_matches(unique_texts, extract_patterns).to_numpy()
+            per_text: np.ndarray = np.array(
+                [np.nan if pd.isna(value) else str(value).title() for value in raw_matches],
+                dtype = object,
+            )
 
         else:
             titles = [word.title() for word in cleaned_keywords]
@@ -157,9 +161,6 @@ def extract_keywords(
 
         else:
             result[new_col_name] = extracted
-
-        mask_extracted = result[new_col_name].notna()
-        result.loc[mask_extracted, new_col_name] = result.loc[mask_extracted, new_col_name].astype(str).str.title()
 
         if remove_extracted:
             if use_regex:
@@ -259,8 +260,6 @@ def categorize_by_reference(
         - Matching is case-insensitive and restricted to whole words, so
           'React' does not trigger on 'Reactor' and 'score' does not trigger
           on 'under_score'.
-        - The implementation builds an Aho-Corasick automaton and evaluates
-          each unique combined text once, then maps results back to all rows.
         - Longer keywords take precedence over shorter ones (e.g., "Data Analyst"
           matches before "Data"). On an equal-length tie the category listed
           later in `reference` wins.

@@ -13,12 +13,39 @@ dependencies = [
     "pandas",
 ]
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Abdallah Abukhalil" }
+    { name = "Abdallah Abukhalil" },
+    { name = "Abdelrhman Abdelnaser" },
+    { name = "Mohamed Alaa" },
+]
+maintainers = [
+    { name = "Abdallah Abukhalil" },
+    { name = "Abdelrhman Abdelnaser" },
+    { name = "Mohamed Alaa" },
+]
+keywords = [
+    "pandas",
+    "dataframe",
+    "data-cleaning",
+    "data-validation",
+    "data-profiling",
+    "analytics",
+    "tabular-data",
+    "caching",
 ]
 classifiers = [
-    "Programming Language :: Python :: 3",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 [project.optional-dependencies]
@@ -43,6 +70,17 @@ nlp = [
 sql = [
     "SQLAlchemy",
 ]
+all = [
+    "deep-translator",
+    "langdetect",
+    "geopy",
+    "Babel",
+    "pycountry",
+    "yfinance",
+    "pyahocorasick",
+    "spacy",
+    "SQLAlchemy",
+]
 dev = [
     "cosmic-ray",
     "hypothesis",
@@ -55,6 +93,9 @@ dev = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/bynat-lab/bynat"
+Repository = "https://github.com/bynat-lab/bynat"
+Issues = "https://github.com/bynat-lab/bynat/issues"
 Changelog = "https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
@@ -217,4 +258,7 @@ exclude_also = [
     "if TYPE_CHECKING:",
     "pragma: no cover",
 ]
+
+[tool.bynat_architecture]
+package_root = "bynat"
 

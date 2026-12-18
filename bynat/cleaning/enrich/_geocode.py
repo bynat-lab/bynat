@@ -5,8 +5,9 @@ from typing import Any
 
 from bynat.caching import CacheManager
 
-from .._internal import FrameT, require_positive_int
+from .._internal import FrameT
 from ._engine import cached_map
+from ._internal import require_positive_int
 from .providers import Geocoder, NominatimGeocoder
 
 __all__ = [
@@ -46,8 +47,7 @@ def fill_missing_coordinates(
         retried until it resolves or runs out of parts.
 
         The standalone function never modifies `df`. A missing coordinate column or no
-        usable fallback column returns an unchanged copy; an internal helper
-        query column is always removed before returning.
+        usable fallback column returns an unchanged copy.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.

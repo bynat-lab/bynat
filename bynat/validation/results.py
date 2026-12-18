@@ -12,7 +12,7 @@ only at the constructor boundary.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 import pandas as pd
 
@@ -106,6 +106,145 @@ class Violation:
         object.__setattr__(self, "detail", detail)
         self.__post_init__()
 
+    @staticmethod
+    def _normalize_fields(
+        columns: _ColumnsInput,
+        row_positions: _RowsInput,
+        detail: str | None,
+    ) -> tuple[tuple[ColumnLabel, ...], tuple[int, ...], str | None]:
+        """Validate and normalize sequence and detail fields for a violation.
+
+        Args:
+            columns: Column labels as a single label or a tuple/list.
+            row_positions: Zero-based row positions as a tuple or list.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            Tuple of ``(normalized_columns, normalized_positions, detail)``.
+
+        Raises:
+            TypeError: If ``columns`` or ``row_positions`` has an invalid type
+                or element type, or if ``detail`` is not a ``str`` or ``None``.
+            ValueError: If any entry in ``row_positions`` is negative.
+        """
+        if detail is not None and not isinstance(detail, str):
+            raise TypeError(
+                f"detail must be a str or None, not {type(detail).__name__}"
+            )
+        if isinstance(columns, tuple) and all(
+            isinstance(item, str)
+            or (isinstance(item, int) and not isinstance(item, bool))
+            for item in columns
+        ):
+            normalized_columns = cast(tuple[ColumnLabel, ...], columns)
+        else:
+            normalized_columns = normalize_column_sequence(columns, "columns")
+
+        if isinstance(row_positions, tuple):
+            normalized_positions = row_positions
+        elif isinstance(row_positions, list):
+            normalized_positions = tuple(row_positions)
+        else:
+            raise TypeError("row_positions must be a tuple or list")
+
+        has_negative = False
+        for pos in normalized_positions:
+            if isinstance(pos, bool):
+                raise TypeError("row_positions must contain only int values, not bool")
+            if not isinstance(pos, int):
+                raise TypeError("row_positions must contain only int values")
+            if pos < 0:
+                has_negative = True
+        if has_negative:
+            raise ValueError("row_positions must be non-negative integers")
+        return normalized_columns, normalized_positions, detail
+
+    @classmethod
+    def _allocate(
+        cls,
+        reason: str,
+        columns: tuple[ColumnLabel, ...],
+        row_positions: tuple[int, ...],
+        detail: str | None = None,
+    ) -> "Violation":
+        """Allocate a Violation directly from already-validated fields.
+
+        Args:
+            reason: Stable or custom violation reason code.
+            columns: Normalized tuple of column labels involved in the violation.
+            row_positions: Tuple of non-negative zero-based row positions.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            The constructed :class:`Violation`.
+        """
+        violation = cls.__new__(cls)
+        object.__setattr__(violation, "reason", reason)
+        object.__setattr__(violation, "columns", columns)
+        object.__setattr__(violation, "row_positions", row_positions)
+        object.__setattr__(violation, "detail", detail)
+        return violation
+
+    @classmethod
+    def _trusted(
+        cls,
+        reason: str,
+        columns: _ColumnsInput,
+        row_positions: _RowsInput,
+        detail: str | None = None,
+    ) -> "Violation":
+        """Create a Violation allowing custom reason codes while normalizing fields.
+
+        Args:
+            reason: Stable or custom violation reason code.
+            columns: Column labels as a single label or a tuple/list.
+            row_positions: Zero-based row positions as a tuple or list.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            The constructed :class:`Violation`.
+
+        Raises:
+            TypeError: If ``columns`` or ``row_positions`` has an invalid type
+                or element type, or if ``detail`` is not a ``str`` or ``None``.
+            ValueError: If any entry in ``row_positions`` is negative.
+        """
+        normalized_columns, normalized_positions, validated_detail = (
+            cls._normalize_fields(columns, row_positions, detail)
+        )
+        return cls._allocate(
+            reason, normalized_columns, normalized_positions, validated_detail
+        )
+
+    @classmethod
+    def _from_trusted_positions(
+        cls,
+        reason: ViolationReason,
+        columns: _ColumnsInput,
+        row_positions: _RowsInput,
+        detail: str | None = None,
+    ) -> "Violation":
+        """Create a Violation from evaluator fields, enforcing standard invariants.
+
+        Args:
+            reason: Stable violation reason code.
+            columns: Column labels as a single label or a tuple/list.
+            row_positions: Zero-based row positions as a tuple or list.
+            detail: Optional compact human-readable detail.
+
+        Returns:
+            The constructed :class:`Violation`.
+
+        Raises:
+            ValueError: If ``reason`` is not a known ``ViolationReason`` or any
+                entry in ``row_positions`` is negative.
+            TypeError: If ``columns`` or ``row_positions`` has an invalid type
+                or element type, or if ``detail`` is not a ``str`` or ``None``.
+        """
+        if reason not in _VIOLATION_REASONS:
+            raise ValueError(f"unknown violation reason: {reason!r}")
+        return cls._trusted(reason, columns, row_positions, detail)
+
     def __post_init__(self) -> None:
         """Validate the reason code and normalize tuple-valued fields.
 
@@ -118,61 +257,11 @@ class Violation:
         """
         if self.reason not in _VIOLATION_REASONS:
             raise ValueError(f"unknown violation reason: {self.reason!r}")
-        if self.detail is not None and not isinstance(self.detail, str):
-            raise TypeError(
-                f"detail must be a str or None, not {type(self.detail).__name__}"
-            )
-        object.__setattr__(
-            self, "columns", normalize_column_sequence(self.columns, "columns")
+        normalized_columns, normalized_positions, _ = self._normalize_fields(
+            self.columns, self.row_positions, self.detail
         )
-        normalized_positions = ensure_tuple(self.row_positions, "row_positions", int)
-        if any(pos < 0 for pos in normalized_positions):
-            raise ValueError("row_positions must be non-negative integers")
+        object.__setattr__(self, "columns", normalized_columns)
         object.__setattr__(self, "row_positions", normalized_positions)
-
-    @classmethod
-    def _trusted(
-        cls,
-        reason: str,
-        columns: _ColumnsInput,
-        row_positions: _RowsInput,
-        detail: str | None = None,
-    ) -> "Violation":
-        """Create a violation with a caller-supplied snake_case reason.
-
-        Internal helper for ``Custom``, whose ``reason`` is user-defined and
-        therefore cannot be part of the fixed :data:`ViolationReason` literal.
-        Sequence inputs are normalized and the reason is trusted to already be
-        a valid snake_case identifier.
-
-        Args:
-            reason: The violation reason code.
-            columns: Column labels as a single label or a tuple/list.
-            row_positions: Zero-based row positions as a tuple or list.
-            detail: Optional compact human-readable detail.
-
-        Returns:
-            The constructed :class:`Violation`.
-
-        Raises:
-            TypeError: If ``columns`` is not a single label or tuple/list of
-                valid labels, ``row_positions`` is not a tuple/list of ints,
-                or ``detail`` is not a ``str`` or ``None``.
-            ValueError: If any entry in ``row_positions`` is negative.
-        """
-        if detail is not None and not isinstance(detail, str):
-            raise TypeError(f"detail must be a str or None, not {type(detail).__name__}")
-        normalized_positions = ensure_tuple(row_positions, "row_positions", int)
-        if any(pos < 0 for pos in normalized_positions):
-            raise ValueError("row_positions must be non-negative integers")
-        violation = cls.__new__(cls)
-        object.__setattr__(violation, "reason", reason)
-        object.__setattr__(
-            violation, "columns", normalize_column_sequence(columns, "columns")
-        )
-        object.__setattr__(violation, "row_positions", normalized_positions)
-        object.__setattr__(violation, "detail", detail)
-        return violation
 
 
 _ViolationsInput = tuple[Violation, ...] | list[Violation]

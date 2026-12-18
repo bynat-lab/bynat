@@ -1,7 +1,7 @@
-"""Public entry point for deriving a starter validation schema.
+"""Starter validation schema suggestion entry point.
 
-This module owns the stable ``suggest_rules`` contract and delegates
-implementation to the private suggestions core.
+Provides :func:`suggest_rules` for deriving a starter validation schema from
+a DataFrame.
 """
 
 import pandas as pd

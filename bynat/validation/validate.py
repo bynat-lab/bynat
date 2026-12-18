@@ -1,7 +1,7 @@
-"""Public validation facade.
+"""Declarative DataFrame validation entry point.
 
-This module owns the stable ``validate`` contract and delegates implementation
-to the private validation core.
+Provides :func:`validate` for evaluating rules or column-first schemas against
+a DataFrame.
 """
 
 from collections.abc import Iterable

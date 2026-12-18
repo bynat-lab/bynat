@@ -1,8 +1,11 @@
 import ast
 import importlib
+import json
+import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import bynat._internal as internal
@@ -73,7 +76,7 @@ def test_internal_dedupe_key_is_canonical_and_bound_by_consumers():
     profiling_computations = importlib.import_module("bynat._internal.column_stats")
 
     assert internal.dedupe_key is keys_module.dedupe_key
-    assert cleaning_writers._dedupe_key is internal.dedupe_key
+    assert cleaning_writers.dedupe_key is internal.dedupe_key
     assert profiling_computations.dedupe_key is internal.dedupe_key
     assert internal.dedupe_key.__module__ == "bynat._internal.keys"
 
@@ -91,12 +94,206 @@ def test_internal_cache_key_helpers_are_canonical_and_bound_by_consumers():
     engine = importlib.import_module("bynat.cleaning.enrich._engine")
     translate = importlib.import_module("bynat.cleaning.enrich._translate")
 
-    assert internal.cache_value_key(1.0) == "1"
-    assert internal.cache_has_value({"1": "x"}, 1) is True
-    assert internal.cache_lookup_value({"1": "x"}, 1) == "x"
+    assert internal.cache_value_key(1) != internal.cache_value_key(1.0)
+    assert internal.cache_value_key(1.0) != internal.cache_value_key("1")
+    assert internal.cache_value_key(1) != internal.cache_value_key("1")
+    assert internal.cache_has_value({internal.cache_value_key(1): "x"}, 1) is True
+    assert internal.cache_lookup_value({internal.cache_value_key(1): "x"}, 1) == "x"
     assert engine.cache_value_key is internal.cache_value_key
     assert translate.cache_has_value is internal.cache_has_value
     assert translate.cache_lookup_value is internal.cache_lookup_value
+
+
+def test_cache_value_key_distinguishes_scalars_and_matches_numpy_equivalents():
+    keys_one = {
+        internal.cache_value_key(1),
+        internal.cache_value_key(1.0),
+        internal.cache_value_key("1"),
+        internal.cache_value_key(True),
+    }
+    assert len(keys_one) == 4
+
+    assert internal.cache_value_key(np.int64(1)) == internal.cache_value_key(1)
+    assert internal.cache_value_key(np.float64(1.0)) == internal.cache_value_key(1.0)
+    assert internal.cache_value_key(np.bool_(True)) == internal.cache_value_key(True)
+
+    keys_zero = {
+        internal.cache_value_key(0),
+        internal.cache_value_key(0.0),
+        internal.cache_value_key("0"),
+        internal.cache_value_key(False),
+        internal.cache_value_key(""),
+    }
+    assert len(keys_zero) == 5
+    assert internal.cache_value_key(-0.0) == internal.cache_value_key(0.0)
+
+
+def test_cache_value_key_distinguishes_null_sentinels_and_special_floats():
+    null_keys = {
+        internal.cache_value_key(None),
+        internal.cache_value_key(float("nan")),
+        internal.cache_value_key(pd.NA),
+        internal.cache_value_key(pd.NaT),
+        internal.cache_value_key("None"),
+        internal.cache_value_key("nan"),
+        internal.cache_value_key("<NA>"),
+        internal.cache_value_key("NaT"),
+    }
+    assert len(null_keys) == 8
+    assert internal.cache_value_key(np.nan) == internal.cache_value_key(float("nan"))
+    assert internal.cache_value_key(float("inf")) != internal.cache_value_key(float("-inf"))
+
+
+def test_cache_value_key_distinguishes_composites_and_is_order_deterministic():
+    composite_values = [
+        [1, 2],
+        (1, 2),
+        {1, 2},
+        frozenset({1, 2}),
+        np.array([1, 2]),
+        "[1, 2]",
+        "(1, 2)",
+        "{1, 2}",
+    ]
+    assert len({internal.cache_value_key(v) for v in composite_values}) == len(composite_values)
+
+    nested_keys = {
+        internal.cache_value_key([1]),
+        internal.cache_value_key([1.0]),
+        internal.cache_value_key(["1"]),
+    }
+    assert len(nested_keys) == 3
+
+    assert internal.cache_value_key({"a": 1, "b": 2}) == internal.cache_value_key({"b": 2, "a": 1})
+    assert internal.cache_value_key({"a": 1}) != internal.cache_value_key("{'a': 1}")
+
+
+def test_cache_value_key_escapes_tag_prefix_and_roundtrips_through_json():
+    assert internal.cache_value_key("\x1fint:1") != internal.cache_value_key(1)
+    assert internal.cache_value_key("plain") == "plain"
+
+    samples = [
+        "plain",
+        "\x1fint:1",
+        None,
+        pd.NA,
+        pd.NaT,
+        True,
+        1,
+        1.0,
+        float("nan"),
+        b"\x00\xff",
+        [1, 1.0, "1"],
+        (1, 2),
+        {1, 2},
+        frozenset({1, 2}),
+        {"b": 2, "a": 1},
+        np.array([1, 2]),
+    ]
+    cache = {internal.cache_value_key(v): f"val_{i}" for i, v in enumerate(samples)}
+    reloaded = json.loads(json.dumps(cache))
+    for i, v in enumerate(samples):
+        assert internal.cache_has_value(reloaded, v) is True
+        assert internal.cache_lookup_value(reloaded, v) == f"val_{i}"
+
+
+def test_cache_raw_key_fallback_avoids_numeric_bool_cross_matching():
+    int_cache = {1: "int_val"}
+    assert internal.cache_has_value(int_cache, 1) is True
+    assert internal.cache_lookup_value(int_cache, 1) == "int_val"
+    assert internal.cache_has_value(int_cache, np.int64(1)) is True
+    assert internal.cache_lookup_value(int_cache, np.int64(1)) == "int_val"
+    assert internal.cache_has_value(int_cache, 1.0) is False
+    assert internal.cache_lookup_value(int_cache, 1.0) == 1.0
+    assert internal.cache_has_value(int_cache, True) is False
+    assert internal.cache_lookup_value(int_cache, True) is True
+
+    bool_cache = {True: "bool_val"}
+    assert internal.cache_has_value(bool_cache, True) is True
+    assert internal.cache_has_value(bool_cache, 1) is False
+
+    assert internal.cache_has_value(int_cache, [1, 2]) is False
+    assert internal.cache_lookup_value(int_cache, [1, 2]) == [1, 2]
+
+
+def test_cache_raw_key_lookup_is_linear_time_on_large_caches():
+    large_cache = {i: f"v{i}" for i in range(20_000)}
+
+    start = time.perf_counter()
+    for i in range(20_000):
+        assert internal.cache_has_value(large_cache, i) is True
+        assert internal.cache_lookup_value(large_cache, i) == f"v{i}"
+    elapsed = time.perf_counter() - start
+
+    assert elapsed < 5.0
+
+
+def test_cache_legacy_str_fallback_is_readonly_and_avoids_cross_type_collisions():
+    legacy_cache = {"42": "cached", "3.5": "f"}
+    assert internal.cache_has_value(legacy_cache, 42) is True
+    assert internal.cache_lookup_value(legacy_cache, 42) == "cached"
+    assert internal.cache_has_value(legacy_cache, 3.5) is True
+    assert internal.cache_lookup_value(legacy_cache, 3.5) == "f"
+
+    bulk_legacy = {str(i): f"v{i}" for i in range(2_000)}
+    for i in range(2_000):
+        assert internal.cache_has_value(bulk_legacy, i) is True
+        assert internal.cache_lookup_value(bulk_legacy, i) == f"v{i}"
+
+    # Legacy keys are read-only: new writes always use the tagged format.
+    assert internal.cache_value_key(42) == "\x1fint:42"
+
+    # String lookups do not match numeric tagged keys.
+    tagged_int_cache = {internal.cache_value_key(1): "x"}
+    assert internal.cache_has_value(tagged_int_cache, "1") is False
+    assert internal.cache_lookup_value(tagged_int_cache, "1") == "1"
+    assert internal.cache_has_value(tagged_int_cache, "\x1fint:1") is False
+    assert internal.cache_lookup_value(tagged_int_cache, "\x1fint:1") == "\x1fint:1"
+
+    # 1.0 and True do not match legacy {"1": "x"} because str(1.0) == "1.0" and str(True) == "True".
+    legacy_one_cache = {"1": "x"}
+    assert internal.cache_has_value(legacy_one_cache, 1.0) is False
+    assert internal.cache_lookup_value(legacy_one_cache, 1.0) == 1.0
+    assert internal.cache_has_value(legacy_one_cache, True) is False
+    assert internal.cache_lookup_value(legacy_one_cache, True) is True
+
+
+def test_cache_integrated_precedence_and_symmetric_numeric_rejection():
+    from decimal import Decimal
+    from fractions import Fraction
+
+    # Precedence: tagged key > raw same-family key > legacy str(value) key.
+    all_three = {
+        internal.cache_value_key(1): "tagged",
+        1: "raw",
+        "1": "legacy",
+    }
+    assert internal.cache_lookup_value(all_three, 1) == "tagged"
+    assert internal.cache_lookup_value(all_three, "1") == "legacy"
+
+    raw_and_legacy = {1: "raw", "1": "legacy"}
+    assert internal.cache_lookup_value(raw_and_legacy, 1) == "raw"
+    assert internal.cache_lookup_value(raw_and_legacy, "1") == "legacy"
+    assert internal.cache_has_value(raw_and_legacy, 1.0) is False
+    assert internal.cache_has_value(raw_and_legacy, True) is False
+
+    # Symmetric rejection across Decimal, Fraction, complex, and int in raw dicts.
+    int_only = {1: "int_one"}
+    for non_int in (Decimal("1"), Fraction(1, 1), complex(1, 0)):
+        assert internal.cache_has_value(int_only, non_int) is False
+        assert internal.cache_lookup_value(int_only, non_int) == non_int
+
+    dec_only = {Decimal("1"): "dec_one"}
+    assert internal.cache_has_value(dec_only, Decimal("1")) is True
+    assert internal.cache_lookup_value(dec_only, Decimal("1")) == "dec_one"
+    for other in (1, 1.0, True, Fraction(1, 1)):
+        assert internal.cache_has_value(dec_only, other) is False
+
+    # Same NaN object identity in a raw dict resolves cleanly without crashing.
+    nan_obj = float("nan")
+    nan_cache = {nan_obj: "nan_val"}
+    assert internal.cache_has_value(nan_cache, nan_obj) is True
+    assert internal.cache_lookup_value(nan_cache, nan_obj) == "nan_val"
 
 
 def test_internal_dedupe_key_is_not_reexported_by_cleaning_internal():
@@ -108,35 +305,36 @@ def test_internal_dedupe_key_is_not_reexported_by_cleaning_internal():
 
 
 def test_internal_modules_declare_explicit_all():
-    keys_module = importlib.import_module("bynat._internal.keys")
+    assert internal.__all__
+    assert len(internal.__all__) == len(set(internal.__all__))
+    assert all(not name.startswith("_") and hasattr(internal, name) for name in internal.__all__)
 
-    assert internal.__all__ == [
-        "cache_has_value", "cache_lookup_value", "cache_value_key", "dedupe_key",
-        "is_named_type_from_module",
-        "compute_numeric_stats",
-        "compute_categorical_stats",
-        "compute_boolean_stats",
-        "compute_datetime_stats",
-        "compute_other_stats",
-        "compute_distinct_count",
-        "compute_duplicate_rows",
-        "clean_scalar",
-        "detect_column_kind",
-    ]
-    assert keys_module.__all__ == [
-        "dedupe_key", "cache_value_key", "cache_has_value", "cache_lookup_value",
-    ]
+    for path in sorted(INTERNAL_DIR.glob("*.py")):
+        if path.name == "__init__.py":
+            continue
+        module = importlib.import_module(f"bynat._internal.{path.stem}")
+        module_all = getattr(module, "__all__", None)
+        assert isinstance(module_all, (list, tuple)) and module_all, path.name
+        assert len(module_all) == len(set(module_all)), path.name
+        assert all(
+            isinstance(name, str) and not name.startswith("_") and hasattr(module, name)
+            for name in module_all
+        ), path.name
 
 
 def test_internal_package_dependency_direction_is_stdlib_and_numpy_only():
     for path in sorted(INTERNAL_DIR.glob("*.py")):
+        if path.name != "__init__.py":
+            assert path.stem not in {"utils", "common", "helpers", "misc"}, path.name
+            assert path.stat().st_size > 0, path.name
         for module_name in _absolute_imports(path):
             assert module_name.split(".")[0] in ALLOWED_ABSOLUTE_IMPORTS, (
                 path.name,
                 module_name,
             )
         for module_name in _relative_imports(path):
-            assert module_name in {"keys", "types", "scalars", "column_stats"}, (path.name, module_name)
+            if module_name:
+                assert (INTERNAL_DIR / f"{module_name}.py").is_file(), (path.name, module_name)
 
 
 def test_internal_package_rejects_any_other_absolute_import(tmp_path):

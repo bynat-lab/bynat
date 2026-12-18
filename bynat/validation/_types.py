@@ -22,7 +22,9 @@ __all__: list[str] = [
     "ColumnLabel",
     "ColumnLabelInput",
     "ColumnRuleMap",
+    "DEFAULT_MAX_ALLOWED_VALUES",
     "DEFAULT_MAX_EXAMPLES",
+    "DEFAULT_MAX_ROWS",
     "DTypeKind",
     "MissingPolicy",
     "NumericBound",
@@ -37,6 +39,12 @@ __all__: list[str] = [
 
 DEFAULT_MAX_EXAMPLES: int = 3
 """Default number of example values shown in a violation detail."""
+
+DEFAULT_MAX_ROWS: int = 5
+"""Default maximum row positions shown per violation in a summary."""
+
+DEFAULT_MAX_ALLOWED_VALUES: int = 20
+"""Default distinct-value cap before omitting allowed rules in suggest_rules."""
 
 NumericBound: TypeAlias = int | float | Real
 """A numeric bound accepted by range rules: an int, float, or numbers.Real."""

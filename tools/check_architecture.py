@@ -57,14 +57,6 @@ LOG_LEVEL_METHODS: frozenset[str] = frozenset({
 @dataclass(frozen=True)
 class ArchitectureConfig:
     package_root: str = "bynat"
-    accessor_packages: frozenset[str] = frozenset({"bynat._accessors"})
-    shared_internal_roots: frozenset[str] = frozenset({"bynat._internal"})
-    leaf_modules: frozenset[str] = frozenset()
-    model_modules: frozenset[str] = frozenset()
-    core_modules: frozenset[str] = frozenset()
-    path_pinned_modules: frozenset[str] = frozenset()
-    allowed_edges: frozenset[tuple[str, str]] = frozenset()
-    allowed_private_attrs: frozenset[tuple[str, str, str]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -97,33 +89,8 @@ def load_config(config_path: Path) -> ArchitectureConfig:
     if not isinstance(section, dict):
         raise ValueError(f"Missing [tool.bynat_architecture] section in {config_path}")
 
-    raw_edges = section.get("allowed_edges", ())
-    allowed_edges = frozenset(
-        (str(entry["from"]), str(entry["to"])) for entry in raw_edges
-    )
-    raw_priv_attrs = section.get("allowed_private_attrs", ())
-    allowed_private_attrs = frozenset(
-        (str(entry["from"]), str(entry["target"]), str(attr))
-        for entry in raw_priv_attrs
-        for attr in entry.get("attrs", ())
-    )
-
     return ArchitectureConfig(
         package_root=str(section.get("package_root", "bynat")),
-        accessor_packages=frozenset(
-            str(x) for x in section.get("accessor_packages", ())
-        ),
-        shared_internal_roots=frozenset(
-            str(x) for x in section.get("shared_internal_roots", ())
-        ),
-        leaf_modules=frozenset(str(x) for x in section.get("leaf_modules", ())),
-        model_modules=frozenset(str(x) for x in section.get("model_modules", ())),
-        core_modules=frozenset(str(x) for x in section.get("core_modules", ())),
-        path_pinned_modules=frozenset(
-            str(x) for x in section.get("path_pinned_modules", ())
-        ),
-        allowed_edges=allowed_edges,
-        allowed_private_attrs=allowed_private_attrs,
     )
 
 
@@ -460,26 +427,25 @@ def _is_known_package(
 def _discover_layout(
     package_parent: Path,
     config: ArchitectureConfig,
-) -> tuple[frozenset[str], dict[str, str]]:
-    """Discover domain subpackages and nested subpackage owners from the filesystem."""
+) -> tuple[frozenset[str], dict[str, str], frozenset[str]]:
+    """Discover domain subpackages, nested owners, and private adapter packages."""
     pkg_root = config.package_root
     pkg_dir = package_parent / pkg_root
     subpackages: set[str] = set()
     nested_owners: dict[str, str] = {}
+    adapter_packages: set[str] = set()
     if not pkg_dir.is_dir():
-        return frozenset(), nested_owners
+        return frozenset(), nested_owners, frozenset()
 
     for child in sorted(pkg_dir.iterdir()):
         if not child.is_dir() or child.name == "__pycache__":
             continue
         if not (child / "__init__.py").is_file():
             continue
-        mod_name = f"{pkg_root}.{child.name}"
-        if (
-            mod_name in config.accessor_packages
-            or mod_name in config.shared_internal_roots
-            or child.name == "_internal"
-        ):
+        if child.name == "_internal":
+            continue
+        if child.name.startswith("_"):
+            adapter_packages.add(f"{pkg_root}.{child.name}")
             continue
         subpackages.add(child.name)
 
@@ -494,11 +460,15 @@ def _discover_layout(
             nested_mod, _ = _module_name_for(init_path, package_parent)
             nested_owners[nested_mod] = nested_mod.rsplit(".", 1)[0]
 
-    return frozenset(subpackages), nested_owners
+    return frozenset(subpackages), nested_owners, frozenset(adapter_packages)
 
 
 def _is_in_roots(module: str, roots: frozenset[str]) -> bool:
     return any(module == root or module.startswith(root + ".") for root in roots)
+
+
+def _shared_internal_root(config: ArchitectureConfig) -> str:
+    return f"{config.package_root}._internal"
 
 
 def _top_subpackage(
@@ -515,40 +485,134 @@ def _subpackage_scope(
     config: ArchitectureConfig,
     subpackages: frozenset[str],
     nested_owners: dict[str, str],
+    adapter_packages: frozenset[str],
 ) -> str:
     for nested in sorted(nested_owners, key=len, reverse=True):
         if module == nested or module.startswith(nested + "."):
             return nested
-    for root in sorted(config.accessor_packages, key=len, reverse=True):
+    for root in sorted(adapter_packages, key=len, reverse=True):
         if module == root or module.startswith(root + "."):
             return root
-    for root in sorted(config.shared_internal_roots, key=len, reverse=True):
-        if module == root or module.startswith(root + "."):
-            return root
+    shared_root = _shared_internal_root(config)
+    if module == shared_root or module.startswith(shared_root + "."):
+        return shared_root
     top = _top_subpackage(module, config.package_root, subpackages)
     if top is not None:
         return f"{config.package_root}.{top}"
     return config.package_root
 
 
-def _layer(module: str, is_package: bool, config: ArchitectureConfig) -> str:
+def _base_layer(module: str, is_package: bool) -> str:
     if is_package:
-        if module.endswith("._internal") or module in config.shared_internal_roots:
+        if module.endswith("._internal"):
             return "internal"
         return "package_init"
-    if module in config.leaf_modules:
-        return "leaf"
-    if module in config.model_modules:
-        return "model"
-    if module in config.core_modules:
-        return "core"
-    if module.rsplit(".", 1)[-1] == "_types":
+    stem = module.rsplit(".", 1)[-1]
+    if stem in {"_types", "types"}:
         return "leaf"
     if "._internal." in module or module.endswith("._internal"):
         return "internal"
-    if module.rsplit(".", 1)[-1].startswith("_"):
+    if stem.startswith("_"):
         return "core"
     return "public"
+
+
+def _is_structural_model(
+    module: str,
+    records_by_mod: dict[str, ModuleRecord],
+    known_modules: set[str],
+    package_parent: Path,
+    config: ArchitectureConfig,
+    subpackages: frozenset[str],
+    nested_owners: dict[str, str],
+    adapter_packages: frozenset[str],
+    visiting: frozenset[str] = frozenset(),
+) -> bool:
+    if module in visiting:
+        return False
+    resolved = _resolve_module_source(module, records_by_mod, package_parent)
+    if resolved is None:
+        return False
+    tree, imports = resolved
+    has_public_class = False
+    for stmt in tree.body:
+        if isinstance(stmt, ast.ClassDef) and not stmt.name.startswith("_"):
+            has_public_class = True
+        elif isinstance(
+            stmt, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ) and not stmt.name.startswith("_"):
+            return False
+    if not has_public_class:
+        return False
+
+    pkg_root = config.package_root
+    pkg_prefix = f"{pkg_root}."
+    mod_scope = _subpackage_scope(
+        module, config, subpackages, nested_owners, adapter_packages
+    )
+    next_visiting = visiting | {module}
+    for imp in imports:
+        if imp.in_type_checking:
+            continue
+        for dep in _resolve_import_targets(
+            imp, known_modules, package_parent
+        ):
+            if not (dep == pkg_root or dep.startswith(pkg_prefix)):
+                continue
+            dep_base = _base_layer(
+                dep, _is_known_package(dep, records_by_mod, package_parent)
+            )
+            if dep_base in {"leaf", "internal"}:
+                continue
+            dep_scope = _subpackage_scope(
+                dep, config, subpackages, nested_owners, adapter_packages
+            )
+            if dep_scope != mod_scope or mod_scope == pkg_root:
+                return False
+            if dep_base == "core" and _is_pure_delegation_core(
+                dep, records_by_mod, known_modules, package_parent, config
+            ):
+                continue
+            if dep_base == "public" and _is_structural_model(
+                dep,
+                records_by_mod,
+                known_modules,
+                package_parent,
+                config,
+                subpackages,
+                nested_owners,
+                adapter_packages,
+                next_visiting,
+            ):
+                continue
+            return False
+    return True
+
+
+def _layer(
+    module: str,
+    is_package: bool,
+    config: ArchitectureConfig,
+    records_by_mod: dict[str, ModuleRecord],
+    known_modules: set[str],
+    package_parent: Path,
+    subpackages: frozenset[str],
+    nested_owners: dict[str, str],
+    adapter_packages: frozenset[str],
+) -> str:
+    base = _base_layer(module, is_package)
+    if base == "public" and _is_structural_model(
+        module,
+        records_by_mod,
+        known_modules,
+        package_parent,
+        config,
+        subpackages,
+        nested_owners,
+        adapter_packages,
+    ):
+        return "model"
+    return base
 
 
 def _internal_owner(path: str) -> str | None:
@@ -562,10 +626,12 @@ def _internal_owner(path: str) -> str | None:
 
 
 def _is_internal_module(module: str, config: ArchitectureConfig) -> bool:
+    shared_root = _shared_internal_root(config)
     return (
         "._internal." in module
         or module.endswith("._internal")
-        or _is_in_roots(module, config.shared_internal_roots)
+        or module == shared_root
+        or module.startswith(shared_root + ".")
     )
 
 
@@ -675,11 +741,151 @@ def _check_logging(rec: ModuleRecord, config: ArchitectureConfig) -> list[str]:
     return findings
 
 
+def _resolve_module_source(
+    mod_name: str,
+    records_by_mod: dict[str, ModuleRecord],
+    package_parent: Path,
+) -> tuple[ast.Module, list[ImportRecord]] | None:
+    rec = records_by_mod.get(mod_name)
+    if rec is not None:
+        return rec.tree, rec.imports
+    base = package_parent.joinpath(*mod_name.split("."))
+    py_path = base.with_suffix(".py")
+    init_path = base / "__init__.py"
+    if py_path.is_file():
+        path, is_pkg = py_path, False
+    elif init_path.is_file():
+        path, is_pkg = init_path, True
+    else:
+        return None
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    return tree, _extract_imports(tree, mod_name, is_pkg)
+
+
+def _resolve_import_targets(
+    imp: ImportRecord,
+    known_modules: set[str],
+    package_parent: Path,
+) -> list[str]:
+    if imp.is_import_stmt or not imp.names:
+        return [imp.target]
+    resolved_targets: list[str] = []
+    for orig_name, _ in imp.names:
+        if orig_name != "*":
+            sub_mod = f"{imp.target}.{orig_name}"
+            if _is_known_module(sub_mod, known_modules, package_parent):
+                resolved_targets.append(sub_mod)
+                continue
+        if imp.target not in resolved_targets:
+            resolved_targets.append(imp.target)
+    return resolved_targets
+
+
+def _is_pure_delegation_core(
+    target_mod: str,
+    records_by_mod: dict[str, ModuleRecord],
+    known_modules: set[str],
+    package_parent: Path,
+    config: ArchitectureConfig,
+) -> bool:
+    resolved = _resolve_module_source(target_mod, records_by_mod, package_parent)
+    if resolved is None:
+        return False
+    _, imports = resolved
+    pkg_root = config.package_root
+    pkg_prefix = f"{pkg_root}."
+    for imp in imports:
+        if imp.in_type_checking:
+            continue
+        for dep in _resolve_import_targets(imp, known_modules, package_parent):
+            if not (dep == pkg_root or dep.startswith(pkg_prefix)):
+                continue
+            dep_layer = _base_layer(
+                dep, _is_known_package(dep, records_by_mod, package_parent)
+            )
+            if dep_layer not in {"leaf", "internal"}:
+                return False
+    return True
+
+
+def _returns_owning_class(returns: ast.expr | None, cls_name: str) -> bool:
+    if returns is None:
+        return False
+    if isinstance(returns, ast.Name):
+        return returns.id in {cls_name, "Self"}
+    if isinstance(returns, ast.Constant) and isinstance(returns.value, str):
+        return returns.value in {cls_name, "Self"}
+    if isinstance(returns, ast.Attribute):
+        return returns.attr == "Self"
+    return False
+
+
+def _is_same_scope_internal_classmethod_factory(
+    rec: ModuleRecord,
+    sym_target: str,
+    attr: str,
+    config: ArchitectureConfig,
+    records_by_mod: dict[str, ModuleRecord],
+    known_modules: set[str],
+    subpackages: frozenset[str],
+    nested_owners: dict[str, str],
+    adapter_packages: frozenset[str],
+    package_parent: Path,
+) -> bool:
+    caller_layer = _layer(
+        rec.module,
+        rec.is_package,
+        config,
+        records_by_mod,
+        known_modules,
+        package_parent,
+        subpackages,
+        nested_owners,
+        adapter_packages,
+    )
+    if caller_layer not in {"core", "internal"}:
+        return False
+    if "." not in sym_target:
+        return False
+    owner_mod, cls_name = sym_target.rsplit(".", 1)
+    caller_scope = _subpackage_scope(
+        rec.module, config, subpackages, nested_owners, adapter_packages
+    )
+    owner_scope = _subpackage_scope(
+        owner_mod, config, subpackages, nested_owners, adapter_packages
+    )
+    if caller_scope != owner_scope or caller_scope == config.package_root:
+        return False
+    resolved = _resolve_module_source(owner_mod, records_by_mod, package_parent)
+    if resolved is None:
+        return False
+    owner_tree, _ = resolved
+    for node in owner_tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == cls_name:
+            for stmt in node.body:
+                if isinstance(stmt, ast.FunctionDef) and stmt.name == attr:
+                    is_classmethod = any(
+                        isinstance(d, ast.Name) and d.id == "classmethod"
+                        for d in stmt.decorator_list
+                    )
+                    return is_classmethod and _returns_owning_class(
+                        stmt.returns, cls_name
+                    )
+    return False
+
+
 def _check_private_attrs(
     rec: ModuleRecord,
     config: ArchitectureConfig,
     known_modules: set[str],
     package_parent: Path,
+    records_by_mod: dict[str, ModuleRecord],
+    subpackages: frozenset[str],
+    nested_owners: dict[str, str],
+    adapter_packages: frozenset[str],
 ) -> list[str]:
     pkg_root = config.package_root
     pkg_prefix = f"{pkg_root}."
@@ -714,6 +920,11 @@ def _check_private_attrs(
         return []
 
     findings: list[str] = []
+    called_attr_ids = {
+        id(n.func)
+        for n in ast.walk(rec.tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+    }
 
     def _annotation_sym_source(annotation: ast.AST | None) -> str | None:
         if annotation is None:
@@ -735,8 +946,7 @@ def _check_private_attrs(
                 f"[R4-RAW-ALLOC] {rec.rel_path}:{node.lineno}: "
                 f"consumer calls raw allocator {node.func.value.id}.__new__(...) "
                 f"(owned by {sym_imports[node.func.value.id]}). "
-                f"Fix: delegate allocation to a class-owned constructor on {node.func.value.id} "
-                f"(declared in [[tool.bynat_architecture.allowed_private_attrs]] if internal)."
+                f"Fix: delegate allocation to a class-owned constructor on {node.func.value.id}."
             )
 
         if isinstance(node, ast.Attribute):
@@ -759,27 +969,32 @@ def _check_private_attrs(
                                 f"Fix: expose a non-underscored symbol or handle the behavior inside the owning module."
                             )
                     elif name in sym_imports:
-                        if (
-                            rec.module,
-                            sym_imports[name],
-                            attr,
-                        ) not in config.allowed_private_attrs:
+                        if not (
+                            id(node) in called_attr_ids
+                            and _is_same_scope_internal_classmethod_factory(
+                                rec,
+                                sym_imports[name],
+                                attr,
+                                config,
+                                records_by_mod,
+                                known_modules,
+                                subpackages,
+                                nested_owners,
+                                adapter_packages,
+                                package_parent,
+                            )
+                        ):
                             findings.append(
                                 f"[R4-PRIVATE-ATTR] {rec.rel_path}:{node.lineno}: "
                                 f"cross-module private attribute access {name}.{attr} (on imported {sym_imports[name]}). "
                                 f"Fix: remove the private classmember dependency and construct/handle it via public APIs or inside the caller."
                             )
                     elif name in param_sources:
-                        if (
-                            rec.module,
-                            param_sources[name],
-                            attr,
-                        ) not in config.allowed_private_attrs:
-                            findings.append(
-                                f"[R4-PRIVATE-ATTR] {rec.rel_path}:{node.lineno}: "
-                                f"cross-module private attribute access {name}.{attr} (on annotated {param_sources[name]}). "
-                                f"Fix: use public attributes of the model or recompute from its public fields."
-                            )
+                        findings.append(
+                            f"[R4-PRIVATE-ATTR] {rec.rel_path}:{node.lineno}: "
+                            f"cross-module private attribute access {name}.{attr} (on annotated {param_sources[name]}). "
+                            f"Fix: use public attributes of the model or recompute from its public fields."
+                        )
 
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for dec in node.decorator_list:
@@ -872,7 +1087,11 @@ def check_paths(
     pkg_root = config.package_root
     pkg_prefix = f"{pkg_root}."
     package_parent = _find_package_parent(py_files, pkg_root)
-    subpackages, nested_owners = _discover_layout(package_parent, config)
+    subpackages, nested_owners, adapter_packages = _discover_layout(
+        package_parent, config
+    )
+    shared_root = _shared_internal_root(config)
+    shared_roots = frozenset({shared_root})
 
     records: list[ModuleRecord] = []
     records_by_mod: dict[str, ModuleRecord] = {}
@@ -926,8 +1145,20 @@ def check_paths(
     for rec in records:
         module = rec.module
         owner_top = _top_subpackage(module, pkg_root, subpackages)
-        imp_layer = _layer(module, rec.is_package, config)
-        imp_scope = _subpackage_scope(module, config, subpackages, nested_owners)
+        imp_layer = _layer(
+            module,
+            rec.is_package,
+            config,
+            records_by_mod,
+            known_modules,
+            package_parent,
+            subpackages,
+            nested_owners,
+            adapter_packages,
+        )
+        imp_scope = _subpackage_scope(
+            module, config, subpackages, nested_owners, adapter_packages
+        )
 
         # [NAMING] 1: name collisions from check_name_collisions.
         for item in check_name_collisions.check_file(rec.path):
@@ -948,27 +1179,36 @@ def check_paths(
 
         # [R4-PRIVATE-ATTR]
         findings.extend(
-            _check_private_attrs(rec, config, known_modules, package_parent)
+            _check_private_attrs(
+                rec,
+                config,
+                known_modules,
+                package_parent,
+                records_by_mod,
+                subpackages,
+                nested_owners,
+                adapter_packages,
+            )
         )
 
         # [R3-PASSTHROUGH]: subpackage _internal __init__.py re-exporting shared helper roots.
         if (
             rec.is_package
             and module.endswith("._internal")
-            and not _is_in_roots(module, config.shared_internal_roots)
+            and not _is_in_roots(module, shared_roots)
         ):
             for imp in rec.imports:
                 if imp.in_type_checking:
                     continue
                 matched_shared: str | None = None
-                if _is_in_roots(imp.target, config.shared_internal_roots):
+                if _is_in_roots(imp.target, shared_roots):
                     matched_shared = imp.target
                 elif not imp.is_import_stmt:
                     for orig_name, _ in imp.names:
                         if orig_name == "*":
                             continue
                         cand = f"{imp.target}.{orig_name}" if imp.target else orig_name
-                        if _is_in_roots(cand, config.shared_internal_roots):
+                        if _is_in_roots(cand, shared_roots):
                             matched_shared = cand
                             break
                 if matched_shared is not None:
@@ -1124,9 +1364,9 @@ def check_paths(
                             f"Fix: import the public symbol from {sibling_pkg} (__init__.py), or relocate shared helpers to {pkg_root}._internal."
                         )
 
-            # [R2]: accessor packages must not import public subpackage APIs outside TYPE_CHECKING.
+            # [R2]: adapter packages must not import public subpackage APIs outside TYPE_CHECKING.
             if (
-                _is_in_roots(module, config.accessor_packages)
+                _is_in_roots(module, adapter_packages)
                 and _top_subpackage(imp.target, pkg_root, subpackages) is not None
             ):
                 parts = imp.target.split(".")
@@ -1136,7 +1376,7 @@ def check_paths(
                         findings.append(
                             f"[R2] {rec.rel_path}:{imp.lineno}: "
                             f"{module} imports public subpackage module {imp.target}. "
-                            f"Fix: import the private core/internal implementation (or guard typing-only imports under `if TYPE_CHECKING:`), or update `accessor_packages` in [tool.bynat_architecture] in pyproject.toml."
+                            f"Fix: import the private core/internal implementation (or guard typing-only imports under `if TYPE_CHECKING:`)."
                         )
                 elif not has_underscore_subpath:
                     for name in orig_names:
@@ -1148,18 +1388,18 @@ def check_paths(
                             findings.append(
                                 f"[R2] {rec.rel_path}:{imp.lineno}: "
                                 f"{module} imports public subpackage API {imp.target}.{name}. "
-                                f"Fix: delegate to a private core/internal module (or guard typing-only imports under `if TYPE_CHECKING:`), or update `accessor_packages` in [tool.bynat_architecture] in pyproject.toml."
+                                f"Fix: delegate to a private core/internal module (or guard typing-only imports under `if TYPE_CHECKING:`)."
                             )
 
-            # [R3]: _internal ownership and shared_internal_roots isolation.
-            if _is_in_roots(module, config.shared_internal_roots):
+            # [R3]: _internal ownership and shared root isolation.
+            if _is_in_roots(module, shared_roots):
                 if _top_subpackage(
                     imp.target, pkg_root, subpackages
-                ) is not None or _is_in_roots(imp.target, config.accessor_packages):
+                ) is not None or _is_in_roots(imp.target, adapter_packages):
                     findings.append(
                         f"[R3] {rec.rel_path}:{imp.lineno}: "
                         f"shared internal module {module} must not import {imp.target}. "
-                        f"Fix: invert the dependency by passing values/callbacks from the caller, or move the module into the owning subpackage (or adjust `shared_internal_roots` in [tool.bynat_architecture] in pyproject.toml)."
+                        f"Fix: invert the dependency by passing values/callbacks from the caller, or move the module into the owning subpackage."
                     )
 
             candidate_paths = [imp.target]
@@ -1232,7 +1472,17 @@ def check_paths(
 
                 for tgt in resolved_targets:
                     is_tgt_pkg = _is_known_package(tgt, records_by_mod, package_parent)
-                    tgt_layer = _layer(tgt, is_tgt_pkg, config)
+                    tgt_layer = _layer(
+                        tgt,
+                        is_tgt_pkg,
+                        config,
+                        records_by_mod,
+                        known_modules,
+                        package_parent,
+                        subpackages,
+                        nested_owners,
+                        adapter_packages,
+                    )
 
                     if imp_layer == "leaf":
                         pkg_prefix_local = module.rsplit(".", 1)[0]
@@ -1242,7 +1492,7 @@ def check_paths(
                             findings.append(
                                 f"[R4-LAYER] {rec.rel_path}:{imp.lineno}: "
                                 f"leaf module {module} must not import from own package ({tgt}). "
-                                f"Fix: guard typing-only references under `if TYPE_CHECKING:` / relocate code to a higher layer, or reclassify {module} in [tool.bynat_architecture] in pyproject.toml."
+                                f"Fix: guard typing-only references under `if TYPE_CHECKING:` or relocate shared code to a higher layer."
                             )
                         continue
 
@@ -1254,15 +1504,12 @@ def check_paths(
                         findings.append(
                             f"[R4-LAYER] {rec.rel_path}:{imp.lineno}: "
                             f"_internal module {module} must not import {tgt_layer} module {tgt}. "
-                            f"Fix: relocate code to the appropriate layer (leaf/_internal), or move the module out of _internal / reclassify in [tool.bynat_architecture] in pyproject.toml."
+                            f"Fix: relocate code to the appropriate layer (leaf/_internal), or move the module out of _internal."
                         )
                         continue
 
-                    if (module, tgt) in config.allowed_edges:
-                        continue
-
                     tgt_scope = _subpackage_scope(
-                        tgt, config, subpackages, nested_owners
+                        tgt, config, subpackages, nested_owners, adapter_packages
                     )
                     if imp_scope == tgt_scope and imp_scope != pkg_root:
                         if tgt_layer != "package_init":
@@ -1270,18 +1517,30 @@ def check_paths(
                                 continue
                             imp_rank = LAYER_RANK[imp_layer]
                             tgt_rank = LAYER_RANK[tgt_layer]
-                            if imp_rank <= tgt_rank:
+                            if imp_rank < tgt_rank:
+                                if (
+                                    imp_layer == "model"
+                                    and tgt_layer == "core"
+                                    and _is_pure_delegation_core(
+                                        tgt,
+                                        records_by_mod,
+                                        known_modules,
+                                        package_parent,
+                                        config,
+                                    )
+                                ):
+                                    continue
                                 findings.append(
                                     f"[R4-LATERAL] {rec.rel_path}:{imp.lineno}: "
                                     f"lateral/upward import {module} ({imp_layer}) -> {tgt} ({tgt_layer}). "
-                                    f"Fix: relocate code to the appropriate layer (e.g., _internal or public facade), or add a reasoned [[tool.bynat_architecture.allowed_edges]] entry in pyproject.toml."
+                                    f"Fix: relocate code to the appropriate layer (e.g., _internal or public facade)."
                                 )
                     elif nested_owners.get(imp_scope) == tgt_scope:
                         if tgt_layer not in {"internal", "leaf", "package_init"}:
                             findings.append(
                                 f"[R4-LATERAL] {rec.rel_path}:{imp.lineno}: "
                                 f"nested module {module} must not import parent {tgt_layer} module {tgt}. "
-                                f"Fix: relocate shared logic to a lower layer (_internal/leaf), or add a reasoned [[tool.bynat_architecture.allowed_edges]] entry in pyproject.toml."
+                                f"Fix: relocate shared logic to a lower layer (_internal/leaf)."
                             )
 
     # [NAMING] 3: _<name>.py mirroring <name>.py in the same directory.
@@ -1391,7 +1650,7 @@ def check_paths(
                         _internal_owner(c) == pkg_root
                         or c == shared_root
                         or c.startswith(shared_root + ".")
-                        or _is_in_roots(c, config.shared_internal_roots)
+                        or _is_in_roots(c, shared_roots)
                     ):
                         if c not in visited:
                             visited.add(c)
@@ -1405,7 +1664,7 @@ def check_paths(
                         (
                             acc
                             for acc in sorted(
-                                config.accessor_packages, key=len, reverse=True
+                                adapter_packages, key=len, reverse=True
                             )
                             if c == acc or c.startswith(acc + ".")
                         ),
@@ -1414,7 +1673,9 @@ def check_paths(
                     if acc_match is not None:
                         top_level_scopes.add(acc_match)
                     else:
-                        scope = _subpackage_scope(c, config, subpackages, nested_owners)
+                        scope = _subpackage_scope(
+                            c, config, subpackages, nested_owners, adapter_packages
+                        )
                         while scope in nested_owners:
                             scope = nested_owners[scope]
                         top_level_scopes.add(scope)
@@ -1444,7 +1705,8 @@ def check_paths(
         if not owner_nested:
             continue
         consumer_scopes = {
-            _subpackage_scope(c, config, subpackages, nested_owners) for c in consumers
+            _subpackage_scope(c, config, subpackages, nested_owners, adapter_packages)
+            for c in consumers
         }
         if len(consumer_scopes) == 1:
             target_nested = next(iter(consumer_scopes))
@@ -1469,17 +1731,6 @@ def check_paths(
 _DEFAULT_TEST_PYPROJECT = textwrap.dedent("""\
     [tool.bynat_architecture]
     package_root = "bynat"
-    accessor_packages = ["bynat._accessors"]
-    shared_internal_roots = ["bynat._internal"]
-    leaf_modules = [
-        "bynat.validation._types",
-        "bynat._internal.types",
-    ]
-    model_modules = [
-        "bynat.validation.results",
-        "bynat.validation.rules",
-    ]
-    path_pinned_modules = []
 """)
 
 
@@ -1726,12 +1977,12 @@ def run_self_tests() -> int:
             "[R3]",
         ),
         (
-            "R4-LATERAL undocumented core->core lateral import",
+            "R4-LATERAL upward core->public & model->impure core",
             {
                 "bynat/__init__.py": "__all__ = []\n",
                 "bynat/validation/__init__.py": "__all__ = []\n",
-                "bynat/validation/_schema.py": "__all__ = ['compile_schema']\ndef compile_schema(x):\n    return x\n",
-                "bynat/validation/_evaluators.py": "from ._schema import compile_schema\n__all__ = ['eval_rule']\ndef eval_rule(x):\n    return compile_schema(x)\n",
+                "bynat/validation/validate.py": "__all__ = ['run']\ndef run(x):\n    return x\n",
+                "bynat/validation/_evaluators.py": "from .validate import run\n__all__ = ['eval_rule']\ndef eval_rule(x):\n    return run(x)\n",
             },
             "[R4-LATERAL]",
         ),
@@ -1910,51 +2161,140 @@ def run_self_tests() -> int:
             return 1
     print("SELF-TEST PASS: extensible new subpackage bynat/metrics/ -> 0 finding(s)")
 
-    # 4. Config-declared lateral edge vs. undeclared & removed edge.
+    # 4. General forward-looking intra-package layering & structural discovery.
     with tempfile.TemporaryDirectory() as tmp:
-        base_dir = Path(tmp) / "edge_toggle"
-        edge_tree = {
+        base_dir = Path(tmp) / "layering"
+        valid_layer_tree = {
             **clean_tree,
             **_metrics_subpackage_files(),
+            "bynat/metrics/models.py": """
+                from ._formatting import format_metric
+                __all__ = ["MetricSummary"]
+                class MetricSummary:
+                    def render(self, value: float) -> str:
+                        return format_metric(value)
+            """,
+            "bynat/metrics/_formatting.py": """
+                from typing import TYPE_CHECKING
+                from ._types import MetricValue
+                if TYPE_CHECKING:
+                    from .models import MetricSummary
+                __all__ = ["format_metric"]
+                def format_metric(value: MetricValue) -> str:
+                    return f"{value:.2f}"
+            """,
             "bynat/metrics/_eval.py": """
                 from ._compute import compute_score
                 __all__ = ["evaluate"]
                 def evaluate(a: float, b: float) -> float:
                     return compute_score(a, b)
             """,
+            "bynat/metrics/report.py": """
+                from .score import score
+                __all__ = ["render_score"]
+                def render_score(a: float, b: float) -> float:
+                    return score(a, b)
+            """,
         }
-        root = _write_tree(base_dir, edge_tree, _DEFAULT_TEST_PYPROJECT)
-        undeclared = check_paths([root])
-        if not any(f.startswith("[R4-LATERAL]") for f in undeclared):
+        root = _write_tree(base_dir / "valid", valid_layer_tree)
+        valid_findings = check_paths([root])
+        if valid_findings:
             print(
-                f"SELF-TEST FAILED: undeclared lateral edge expected [R4-LATERAL], got {undeclared}"
+                f"SELF-TEST FAILED: valid general layering expected 0 findings, got {valid_findings}"
             )
             return 1
 
-        toml_with_edge = _DEFAULT_TEST_PYPROJECT + textwrap.dedent("""
-                [[tool.bynat_architecture.allowed_edges]]
-                from = "bynat.metrics._eval"
-                to = "bynat.metrics._compute"
-                reason = "Test declared lateral edge."
-            """)
-        (base_dir / "pyproject.toml").write_text(toml_with_edge, encoding="utf-8")
-        declared = check_paths([root])
-        if declared:
+        upward_core_tree = {
+            **clean_tree,
+            **_metrics_subpackage_files(),
+            "bynat/metrics/_eval.py": """
+                from .score import score
+                __all__ = ["evaluate"]
+                def evaluate(a: float, b: float) -> float:
+                    return score(a, b)
+            """,
+        }
+        root_upward = _write_tree(base_dir / "upward_core", upward_core_tree)
+        upward_findings = check_paths([root_upward])
+        if not any(f.startswith("[R4-LATERAL]") for f in upward_findings):
             print(
-                f"SELF-TEST FAILED: declared lateral edge expected 0 findings, got {declared}"
+                f"SELF-TEST FAILED: core->public expected [R4-LATERAL], got {upward_findings}"
             )
             return 1
 
-        (base_dir / "pyproject.toml").write_text(
-            _DEFAULT_TEST_PYPROJECT, encoding="utf-8"
-        )
-        removed = check_paths([root])
-        if not any(f.startswith("[R4-LATERAL]") for f in removed):
+        impure_model_tree = {
+            **clean_tree,
+            **_metrics_subpackage_files(),
+            "bynat/metrics/models.py": """
+                from ._eval import evaluate
+                __all__ = ["MetricSummary"]
+                class MetricSummary:
+                    pass
+            """,
+            "bynat/metrics/_eval.py": """
+                from ._helper import assist
+                __all__ = ["evaluate"]
+                def evaluate(a: float, b: float) -> float:
+                    return assist(a, b)
+            """,
+            "bynat/metrics/_helper.py": """
+                __all__ = ["assist"]
+                def assist(a: float, b: float) -> float:
+                    return a + b
+            """,
+            "bynat/metrics/_compute.py": """
+                from .models import MetricSummary
+                __all__ = ["compute_score"]
+                def compute_score(a: float, b: float) -> float:
+                    _ = MetricSummary()
+                    return a + b
+            """,
+        }
+        root_impure = _write_tree(base_dir / "impure_model", impure_model_tree)
+        impure_findings = check_paths([root_impure])
+        if not any(f.startswith("[R4-LATERAL]") for f in impure_findings):
             print(
-                f"SELF-TEST FAILED: removed lateral edge expected [R4-LATERAL], got {removed}"
+                f"SELF-TEST FAILED: impure model->core expected [R4-LATERAL], got {impure_findings}"
             )
             return 1
-    print("SELF-TEST PASS: config-declared lateral edge toggles [R4-LATERAL] cleanly")
+
+        renamed_adapter_tree = {
+            **clean_tree,
+            **_metrics_subpackage_files(),
+            "bynat/_adapters/__init__.py": "__all__ = []\n",
+            "bynat/_adapters/frame.py": """
+                from bynat.metrics.score import score
+                __all__ = ["run_score"]
+                def run_score(a: float, b: float) -> float:
+                    return score(a, b)
+            """,
+        }
+        root_adapter = _write_tree(base_dir / "renamed_adapter", renamed_adapter_tree)
+        adapter_findings = check_paths([root_adapter])
+        if not any(f.startswith("[R2]") for f in adapter_findings):
+            print(
+                f"SELF-TEST FAILED: renamed adapter package expected [R2], got {adapter_findings}"
+            )
+            return 1
+
+        leaf_types_tree = {
+            **clean_tree,
+            **_metrics_subpackage_files(),
+            "bynat/metrics/types.py": """
+                from ._compute import compute_score
+                __all__ = ["MetricAlias"]
+                MetricAlias = float
+                _ = compute_score
+            """,
+        }
+        root_leaf = _write_tree(base_dir / "leaf_types", leaf_types_tree)
+        leaf_findings = check_paths([root_leaf])
+        if not any(f.startswith("[R4-LAYER]") for f in leaf_findings):
+            print(
+                f"SELF-TEST FAILED: types.py leaf importing own package expected [R4-LAYER], got {leaf_findings}"
+            )
+            return 1
+    print("SELF-TEST PASS: general forward-looking layering enforces [R4-LATERAL] without allowlists")
 
     # 5. New shared top-level helper imported by two subpackages (zero config edits).
     with tempfile.TemporaryDirectory() as tmp:
@@ -1995,60 +2335,124 @@ def run_self_tests() -> int:
             return 1
     print("SELF-TEST PASS: new shared top-level helper -> 0 finding(s)")
 
-    # 6. Config-declared allowed_private_attrs toggles [R4-PRIVATE-ATTR] cleanly.
+    # 6. General private-attribute visibility & ownership rules (no allowed_private_attrs).
     with tempfile.TemporaryDirectory() as tmp:
-        base_dir = Path(tmp) / "priv_attr_toggle"
-        priv_attr_tree = {
+        base_dir = Path(tmp) / "priv_attr_rules"
+        base_priv_tree = {
             **clean_tree,
-            "bynat/validation/__init__.py": "__all__ = []\n",
-            "bynat/validation/results.py": """
-                __all__ = ["Violation"]
-                class Violation:
+            **_metrics_subpackage_files(),
+            "bynat/metrics/models.py": """
+                __all__ = ["MetricResult"]
+                class MetricResult:
+                    _TABLE = {"ok": 1}
+                    def __init__(self, value: float) -> None:
+                        self._raw = value
                     @classmethod
-                    def _from_trusted_positions(cls, reason):
-                        return cls()
-            """,
-            "bynat/validation/_evaluators.py": """
-                from .results import Violation
-                __all__ = ["eval_rule"]
-                def eval_rule():
-                    return Violation._from_trusted_positions("missing_value")
+                    def _from_trusted(cls, value: float) -> "MetricResult":
+                        return cls(value)
+                    @classmethod
+                    def _secret(cls) -> None:
+                        return None
             """,
         }
-        root = _write_tree(base_dir, priv_attr_tree, _DEFAULT_TEST_PYPROJECT)
-        undeclared = check_paths([root])
-        if not any(f.startswith("[R4-PRIVATE-ATTR]") for f in undeclared):
-            print(
-                f"SELF-TEST FAILED: undeclared private attr expected [R4-PRIVATE-ATTR], got {undeclared}"
-            )
+        valid_priv_tree = {
+            **base_priv_tree,
+            "bynat/metrics/_compute.py": """
+                from ._internal import formula_ratio
+                from ._types import MetricValue
+                from .models import MetricResult
+                __all__ = ["compute_score"]
+                def compute_score(a: float, b: float) -> MetricValue:
+                    _ = MetricResult._from_trusted(a)
+                    return formula_ratio(a, b)
+            """,
+        }
+        root_valid = _write_tree(base_dir / "valid", valid_priv_tree)
+        if check_paths([root_valid]):
+            print("SELF-TEST FAILED: same-package core classmethod factory produced findings")
             return 1
 
-        toml_with_priv_attr = _DEFAULT_TEST_PYPROJECT + textwrap.dedent("""
-                [[tool.bynat_architecture.allowed_private_attrs]]
-                from = "bynat.validation._evaluators"
-                target = "bynat.validation.results.Violation"
-                attrs = ["_from_trusted_positions"]
-                reason = "Test declared private constructor."
-            """)
-        (base_dir / "pyproject.toml").write_text(toml_with_priv_attr, encoding="utf-8")
-        declared = check_paths([root])
-        if declared:
-            print(
-                f"SELF-TEST FAILED: declared private attr expected 0 findings, got {declared}"
-            )
-            return 1
-
-        (base_dir / "pyproject.toml").write_text(
-            _DEFAULT_TEST_PYPROJECT, encoding="utf-8"
-        )
-        removed = check_paths([root])
-        if not any(f.startswith("[R4-PRIVATE-ATTR]") for f in removed):
-            print(
-                f"SELF-TEST FAILED: removed private attr expected [R4-PRIVATE-ATTR], got {removed}"
-            )
-            return 1
+        invalid_cases = [
+            (
+                "public caller",
+                {
+                    **base_priv_tree,
+                    "bynat/metrics/score.py": """
+                        from ._compute import compute_score
+                        from .models import MetricResult
+                        __all__ = ["score"]
+                        def score(a, b):
+                            _ = compute_score(a, b)
+                            return MetricResult._from_trusted(a)
+                    """,
+                },
+            ),
+            (
+                "cross-package core caller",
+                {
+                    **base_priv_tree,
+                    "bynat/analytics/_insights.py": """
+                        from bynat.metrics.models import MetricResult
+                        from ._internal import helper_op
+                        __all__ = ["compute_metric"]
+                        def compute_metric(x):
+                            _ = MetricResult._from_trusted(float(x))
+                            return helper_op(x)
+                    """,
+                },
+            ),
+            (
+                "non-constructor classmethod",
+                {
+                    **base_priv_tree,
+                    "bynat/metrics/_compute.py": """
+                        from ._internal import formula_ratio
+                        from .models import MetricResult
+                        __all__ = ["compute_score"]
+                        def compute_score(a: float, b: float) -> float:
+                            MetricResult._secret()
+                            return formula_ratio(a, b)
+                    """,
+                },
+            ),
+            (
+                "private class attribute",
+                {
+                    **base_priv_tree,
+                    "bynat/metrics/_compute.py": """
+                        from ._internal import formula_ratio
+                        from .models import MetricResult
+                        __all__ = ["compute_score"]
+                        def compute_score(a: float, b: float) -> float:
+                            _ = MetricResult._TABLE
+                            return formula_ratio(a, b)
+                    """,
+                },
+            ),
+            (
+                "private instance attribute",
+                {
+                    **base_priv_tree,
+                    "bynat/metrics/_compute.py": """
+                        from ._internal import formula_ratio
+                        from .models import MetricResult
+                        __all__ = ["compute_score"]
+                        def compute_score(res: MetricResult) -> float:
+                            return formula_ratio(res._raw, 1.0)
+                    """,
+                },
+            ),
+        ]
+        for label, tree in invalid_cases:
+            root_bad = _write_tree(base_dir / label.replace(" ", "_"), tree)
+            bad_findings = check_paths([root_bad])
+            if not any(f.startswith("[R4-PRIVATE-ATTR]") for f in bad_findings):
+                print(
+                    f"SELF-TEST FAILED: {label} expected [R4-PRIVATE-ATTR], got {bad_findings}"
+                )
+                return 1
     print(
-        "SELF-TEST PASS: config-declared allowed_private_attrs toggles [R4-PRIVATE-ATTR] cleanly"
+        "SELF-TEST PASS: general private-attribute visibility & ownership rules enforce [R4-PRIVATE-ATTR]"
     )
 
     # 7. Parent _internal helper shared across parent core and nested subpackage -> 0 finding(s).

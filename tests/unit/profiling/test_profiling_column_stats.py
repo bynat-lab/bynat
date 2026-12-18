@@ -279,3 +279,104 @@ def test_string_dtype_column_profile_and_immutability():
     assert col.stats["max_length"] == 5
     assert col.stats["mean_length"] == pytest.approx((5 + 1 + 5 + 1) / 4)
     pd.testing.assert_frame_equal(df, original)
+
+
+def _assert_memory_and_immutability(
+    df: pd.DataFrame, categorical_cols: list[str]
+) -> None:
+    original = df.copy(deep=True)
+    expected_total_memory = int(df.memory_usage(deep=True).sum())
+    before_col_memory = {
+        col: int(df[col].memory_usage(deep=True)) for col in categorical_cols
+    }
+
+    rep = profile(df)
+
+    after_total_memory = int(df.memory_usage(deep=True).sum())
+    assert rep.dataset.memory_bytes == expected_total_memory
+    assert after_total_memory == expected_total_memory
+    for col in categorical_cols:
+        assert int(df[col].memory_usage(deep=True)) == before_col_memory[col]
+    pd.testing.assert_frame_equal(df, original)
+
+
+def test_categorical_memory_and_immutability_unused_categories_5k_rows():
+    values = ["alpha", "beta", "gamma"] * 1666 + ["alpha", "beta"]
+    cat = pd.Categorical(
+        values,
+        categories=["alpha", "beta", "gamma", "unused_one", "unused_two"],
+    )
+    df = pd.DataFrame({"cat": cat})
+
+    _assert_memory_and_immutability(df, ["cat"])
+
+
+def test_categorical_memory_and_immutability_all_categories_unused():
+    cat = pd.Categorical(
+        [None, None, None, None],
+        categories=["unused_a", "unused_b", "unused_c"],
+    )
+    df = pd.DataFrame({"cat": cat})
+
+    _assert_memory_and_immutability(df, ["cat"])
+
+
+def test_categorical_memory_and_immutability_mixed_columns():
+    df = pd.DataFrame(
+        {
+            "int_col": [1, 2, 3, 4, 5],
+            "float_col": [1.5, 2.5, 3.5, np.nan, 5.5],
+            "str_col": pd.Series(["one", "two", "three", "four", "five"], dtype="string"),
+            "cat_unordered": pd.Categorical(
+                ["a", "b", "a", "c", "b"],
+                categories=["a", "b", "c", "unused_u"],
+                ordered=False,
+            ),
+            "cat_ordered": pd.Categorical(
+                ["low", "mid", "high", "mid", "low"],
+                categories=["low", "mid", "high", "unused_o"],
+                ordered=True,
+            ),
+        }
+    )
+
+    _assert_memory_and_immutability(df, ["cat_unordered", "cat_ordered"])
+
+
+def test_categorical_memory_and_immutability_ordered_categorical():
+    cat = pd.Categorical(
+        ["small", "medium", "large", "small"],
+        categories=["small", "medium", "large", "xlarge"],
+        ordered=True,
+    )
+    df = pd.DataFrame({"size": cat})
+
+    _assert_memory_and_immutability(df, ["size"])
+
+
+def test_categorical_memory_and_immutability_single_row():
+    cat = pd.Categorical(
+        ["only"],
+        categories=["only", "unused"],
+    )
+    df = pd.DataFrame({"cat": cat})
+
+    _assert_memory_and_immutability(df, ["cat"])
+
+
+def test_categorical_memory_and_immutability_empty_frame():
+    cat = pd.Categorical(
+        [],
+        categories=["a", "b", "c"],
+    )
+    df = pd.DataFrame({"cat": cat})
+    original = df.copy(deep=True)
+    expected_total_memory = int(df.memory_usage(deep=True).sum())
+    expected_col_memory = int(df["cat"].memory_usage(deep=True))
+
+    rep = profile(df)
+
+    assert rep.dataset.memory_bytes == 0
+    assert int(df.memory_usage(deep=True).sum()) == expected_total_memory
+    assert int(df["cat"].memory_usage(deep=True)) == expected_col_memory
+    pd.testing.assert_frame_equal(df, original)

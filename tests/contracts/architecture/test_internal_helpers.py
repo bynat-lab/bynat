@@ -1,6 +1,7 @@
 import ast
 import importlib
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -213,6 +214,86 @@ def test_cache_raw_key_fallback_avoids_numeric_bool_cross_matching():
 
     assert internal.cache_has_value(int_cache, [1, 2]) is False
     assert internal.cache_lookup_value(int_cache, [1, 2]) == [1, 2]
+
+
+def test_cache_raw_key_lookup_is_linear_time_on_large_caches():
+    large_cache = {i: f"v{i}" for i in range(20_000)}
+
+    start = time.perf_counter()
+    for i in range(20_000):
+        assert internal.cache_has_value(large_cache, i) is True
+        assert internal.cache_lookup_value(large_cache, i) == f"v{i}"
+    elapsed = time.perf_counter() - start
+
+    assert elapsed < 5.0
+
+
+def test_cache_legacy_str_fallback_is_readonly_and_avoids_cross_type_collisions():
+    legacy_cache = {"42": "cached", "3.5": "f"}
+    assert internal.cache_has_value(legacy_cache, 42) is True
+    assert internal.cache_lookup_value(legacy_cache, 42) == "cached"
+    assert internal.cache_has_value(legacy_cache, 3.5) is True
+    assert internal.cache_lookup_value(legacy_cache, 3.5) == "f"
+
+    bulk_legacy = {str(i): f"v{i}" for i in range(2_000)}
+    for i in range(2_000):
+        assert internal.cache_has_value(bulk_legacy, i) is True
+        assert internal.cache_lookup_value(bulk_legacy, i) == f"v{i}"
+
+    # Legacy keys are read-only: new writes always use the tagged format.
+    assert internal.cache_value_key(42) == "\x1fint:42"
+
+    # String lookups do not match numeric tagged keys.
+    tagged_int_cache = {internal.cache_value_key(1): "x"}
+    assert internal.cache_has_value(tagged_int_cache, "1") is False
+    assert internal.cache_lookup_value(tagged_int_cache, "1") == "1"
+    assert internal.cache_has_value(tagged_int_cache, "\x1fint:1") is False
+    assert internal.cache_lookup_value(tagged_int_cache, "\x1fint:1") == "\x1fint:1"
+
+    # 1.0 and True do not match legacy {"1": "x"} because str(1.0) == "1.0" and str(True) == "True".
+    legacy_one_cache = {"1": "x"}
+    assert internal.cache_has_value(legacy_one_cache, 1.0) is False
+    assert internal.cache_lookup_value(legacy_one_cache, 1.0) == 1.0
+    assert internal.cache_has_value(legacy_one_cache, True) is False
+    assert internal.cache_lookup_value(legacy_one_cache, True) is True
+
+
+def test_cache_integrated_precedence_and_symmetric_numeric_rejection():
+    from decimal import Decimal
+    from fractions import Fraction
+
+    # Precedence: tagged key > raw same-family key > legacy str(value) key.
+    all_three = {
+        internal.cache_value_key(1): "tagged",
+        1: "raw",
+        "1": "legacy",
+    }
+    assert internal.cache_lookup_value(all_three, 1) == "tagged"
+    assert internal.cache_lookup_value(all_three, "1") == "legacy"
+
+    raw_and_legacy = {1: "raw", "1": "legacy"}
+    assert internal.cache_lookup_value(raw_and_legacy, 1) == "raw"
+    assert internal.cache_lookup_value(raw_and_legacy, "1") == "legacy"
+    assert internal.cache_has_value(raw_and_legacy, 1.0) is False
+    assert internal.cache_has_value(raw_and_legacy, True) is False
+
+    # Symmetric rejection across Decimal, Fraction, complex, and int in raw dicts.
+    int_only = {1: "int_one"}
+    for non_int in (Decimal("1"), Fraction(1, 1), complex(1, 0)):
+        assert internal.cache_has_value(int_only, non_int) is False
+        assert internal.cache_lookup_value(int_only, non_int) == non_int
+
+    dec_only = {Decimal("1"): "dec_one"}
+    assert internal.cache_has_value(dec_only, Decimal("1")) is True
+    assert internal.cache_lookup_value(dec_only, Decimal("1")) == "dec_one"
+    for other in (1, 1.0, True, Fraction(1, 1)):
+        assert internal.cache_has_value(dec_only, other) is False
+
+    # Same NaN object identity in a raw dict resolves cleanly without crashing.
+    nan_obj = float("nan")
+    nan_cache = {nan_obj: "nan_val"}
+    assert internal.cache_has_value(nan_cache, nan_obj) is True
+    assert internal.cache_lookup_value(nan_cache, nan_obj) == "nan_val"
 
 
 def test_internal_dedupe_key_is_not_reexported_by_cleaning_internal():

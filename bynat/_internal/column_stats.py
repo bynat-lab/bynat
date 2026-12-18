@@ -186,30 +186,25 @@ def compute_categorical_stats(
     max_len: int | None = None
     mean_len: float | None = None
     if not had_unhashable:
-        observed = (
-            counts[counts > 0]
-            if isinstance(non_null.dtype, pd.CategoricalDtype)
-            else counts
+        counts_arr = counts.to_numpy(dtype=np.int64)
+        if isinstance(non_null.dtype, pd.CategoricalDtype):
+            mask = counts_arr > 0
+            observed_values = np.asarray(counts.index, dtype=object)[mask]
+            observed_counts = counts_arr[mask]
+        else:
+            observed_values = counts.index.to_numpy()
+            observed_counts = counts_arr
+
+        is_all_str = len(observed_values) > 0 and (
+            isinstance(non_null.dtype, pd.StringDtype)
+            or pd.api.types.infer_dtype(observed_values, skipna=False) == "string"
         )
-        is_all_str = isinstance(non_null.dtype, pd.StringDtype) or (
-            len(observed) > 0
-            and pd.api.types.infer_dtype(observed.index.to_numpy(), skipna=False)
-            == "string"
-        )
-        if is_all_str and len(observed) > 0:
-            str_index = (
-                observed.index.astype(str)
-                if isinstance(observed.index, pd.CategoricalIndex)
-                else observed.index
-            )
-            unique_lengths = str_index.str.len()
+        if is_all_str:
+            unique_lengths = pd.Index(observed_values).str.len()
             min_len = int(unique_lengths.min())
             max_len = int(unique_lengths.max())
             total_len = int(
-                (
-                    unique_lengths.to_numpy(dtype=np.int64)
-                    * observed.to_numpy(dtype=np.int64)
-                ).sum()
+                (unique_lengths.to_numpy(dtype=np.int64) * observed_counts).sum()
             )
             mean_len = float(total_len / n)
 

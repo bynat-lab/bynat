@@ -112,11 +112,67 @@ def cache_value_key(value: Any) -> str:
     return f"{_KEY_TAG}obj:{type(value).__module__}.{type(value).__qualname__}:{repr(value)}"
 
 
-def _lookup_raw_key(cache: dict, value: Any) -> tuple[bool, Any]:
-    """Look up a raw legacy key in an in-memory cache without type cross-matching.
+def _same_numeric_family(a: Any, b: Any) -> bool:
+    """Return True when ``a`` and ``b`` have the same type or numeric family.
 
-    Prevents Python's numeric/boolean equality (e.g., ``1 == 1.0 == True``) from
-    matching a raw key of an incompatible category.
+    Distinguishes booleans, integers, and floats so Python's cross-type
+    equality (``1 == 1.0 == True``) never merges distinct cache entries.
+
+    Args:
+        a (Any): First key to compare.
+        b (Any): Second key to compare.
+
+    Returns:
+        bool: True when both values share the same type or numeric family.
+    """
+    if type(a) is type(b):
+        return True
+    if isinstance(a, (bool, np.bool_)):
+        return isinstance(b, (bool, np.bool_))
+    if isinstance(a, (int, np.integer)):
+        return isinstance(b, (int, np.integer)) and not isinstance(b, (bool, np.bool_))
+    if isinstance(a, (float, np.floating)):
+        return isinstance(b, (float, np.floating))
+    return False
+
+
+class _TypedKey:
+    """Hash-equivalent probe that enforces numeric-family matching on dict lookup."""
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: Any) -> None:
+        """Wrap a lookup value for type-safe raw dictionary probing.
+
+        Args:
+            value (Any): Lookup value to wrap.
+        """
+        self.value = value
+
+    def __hash__(self) -> int:
+        """Return the wrapped value's hash so dict lookup hits the same bucket.
+
+        Returns:
+            int: Hash of the wrapped value.
+        """
+        return hash(self.value)
+
+    def __eq__(self, other: object) -> bool:
+        """Match only keys of the same type or numeric family.
+
+        Args:
+            other (object): Candidate dictionary key.
+
+        Returns:
+            bool: True when ``other`` matches in type/family and value.
+        """
+        return _same_numeric_family(self.value, other) and (
+            self.value is other or self.value == other
+        )
+
+
+def _lookup_raw_key(cache: dict, value: Any) -> tuple[bool, Any]:
+    """Look up a raw legacy key in an in-memory cache in O(1) without cross-matching.
 
     Args:
         cache (dict): Cache bucket to inspect.
@@ -125,65 +181,83 @@ def _lookup_raw_key(cache: dict, value: Any) -> tuple[bool, Any]:
     Returns:
         tuple[bool, Any]: A ``(found, cached_value)`` pair.
     """
+    if isinstance(value, str) and value.startswith(_KEY_TAG):
+        return False, None
+
     try:
-        cached = cache[value]
+        return True, cache[_TypedKey(value)]
     except (KeyError, TypeError):
         return False, None
 
-    if isinstance(value, (bool, np.bool_)):
-        allowed_types: tuple[type[Any], ...] = (bool, np.bool_)
-        disallowed_types: tuple[type[Any], ...] = ()
-    elif isinstance(value, (int, np.integer)):
-        allowed_types = (int, np.integer)
-        disallowed_types = (bool, np.bool_)
-    elif isinstance(value, (float, np.floating)):
-        allowed_types = (float, np.floating)
-        disallowed_types = ()
-    else:
-        return True, cached
 
-    for raw_key, raw_val in cache.items():
-        if isinstance(raw_key, allowed_types) and not isinstance(raw_key, disallowed_types):
-            if raw_key is value or raw_key == value:
-                return True, raw_val
-    return False, None
+def _lookup_cache(cache: dict, value: Any) -> tuple[bool, Any]:
+    """Look up a value in a cache using tagged, raw, and legacy string keys.
 
-
-def cache_has_value(cache: dict, value: Any) -> bool:
-    """Check whether a cache holds a value under either key form.
-
-    The normalized key is tested first, so a value written by a previous run
-    is found; the raw key is a fallback for caches written in memory by an
-    older version. Unhashable values simply count as absent.
+    Checks the collision-free tagged key from :func:`cache_value_key` first,
+    then checks raw in-memory keys without cross-type matching, and finally
+    falls back to the legacy ``str(value)`` key (read-only, for non-string
+    values).
 
     Args:
         cache (dict): Cache bucket to inspect.
         value (Any): Value to look up.
 
     Returns:
-        bool: True when either key is present.
+        tuple[bool, Any]: A ``(found, cached_value)`` pair.
     """
-    if cache_value_key(value) in cache:
-        return True
+    normalized_key = cache_value_key(value)
+    if normalized_key in cache:
+        return True, cache[normalized_key]
 
-    found, _ = _lookup_raw_key(cache, value)
+    found, cached = _lookup_raw_key(cache, value)
+    if found:
+        return True, cached
+
+    if not isinstance(value, str):
+        legacy_key = str(value)
+        if legacy_key != normalized_key and legacy_key in cache:
+            return True, cache[legacy_key]
+
+    return False, None
+
+
+def cache_has_value(cache: dict, value: Any) -> bool:
+    """Check whether a cache holds a value under any supported key form.
+
+    Lookup order is:
+
+    1. Tagged key from :func:`cache_value_key`.
+    2. Raw in-memory key without cross-type matching.
+    3. Legacy ``str(value)`` key (read-only, for non-string values).
+
+    Unhashable values simply count as absent for raw-key lookup.
+
+    Args:
+        cache (dict): Cache bucket to inspect.
+        value (Any): Value to look up.
+
+    Returns:
+        bool: True when any supported key form is present.
+    """
+    found, _ = _lookup_cache(cache, value)
     return found
 
 
 def cache_lookup_value(cache: dict, value: Any) -> Any:
-    """Return a cached value, falling back to legacy in-memory keys.
+    """Return a cached value, or ``value`` unchanged when absent.
+
+    Lookup order is:
+
+    1. Tagged key from :func:`cache_value_key`.
+    2. Raw in-memory key without cross-type matching.
+    3. Legacy ``str(value)`` key (read-only, for non-string values).
 
     Args:
         cache (dict): Cache bucket to read.
         value (Any): Value to look up.
 
     Returns:
-        Any: The cached value, or `value` unchanged when the key is absent.
+        Any: The cached value, or ``value`` unchanged when the key is absent.
     """
-    normalized_key = cache_value_key(value)
-
-    if normalized_key in cache:
-        return cache[normalized_key]
-
-    found, cached = _lookup_raw_key(cache, value)
+    found, cached = _lookup_cache(cache, value)
     return cached if found else value

@@ -57,61 +57,60 @@ def write_json(
 
     duplicates_removed = 0
 
-    if os.path.exists(resolved_path):
-        if append:
-            try:
-                existing_df = pd.read_json(resolved_path, orient = orient)
+    if os.path.exists(resolved_path) and append:
+        try:
+            existing_df = pd.read_json(resolved_path, orient = orient)
 
-            except ValueError as e:
-                # Overwriting here would silently destroy the existing file.
-                raise ValueError(
-                    f"Cannot append to '{resolved_path}': it is not readable as orient='{orient}' JSON."
-                ) from e
+        except ValueError as e:
+            # Overwriting here would silently destroy the existing file.
+            raise ValueError(
+                f"Cannot append to '{resolved_path}': it is not readable as orient='{orient}' JSON."
+            ) from e
 
-            combined_df = pd.concat([existing_df, export_df], ignore_index = True)
+        combined_df = pd.concat([existing_df, export_df], ignore_index = True)
 
-            initial_count = len(combined_df)
+        initial_count = len(combined_df)
 
-            try:
-                duplicate_mask = combined_df.duplicated()
+        try:
+            duplicate_mask = combined_df.duplicated()
 
-            except TypeError:
-                # Lists and dicts are unhashable, so compare object columns by a JSON key.
-                dedupe_view = combined_df.copy(deep = False)
+        except TypeError:
+            # Lists and dicts are unhashable, so compare object columns by a JSON key.
+            dedupe_view = combined_df.copy(deep = False)
 
-                for col in dedupe_view.select_dtypes(include = 'object').columns:
-                    dedupe_view[col] = dedupe_view[col].map(dedupe_key)
+            for col in dedupe_view.select_dtypes(include = 'object').columns:
+                dedupe_view[col] = dedupe_view[col].map(dedupe_key)
 
-                duplicate_mask = dedupe_view.duplicated()
+            duplicate_mask = dedupe_view.duplicated()
 
-            combined_df = combined_df[~duplicate_mask].reset_index(drop = True)
-            duplicates_removed = initial_count - len(combined_df)
+        combined_df = combined_df[~duplicate_mask].reset_index(drop = True)
+        duplicates_removed = initial_count - len(combined_df)
 
-            export_df = combined_df
-            is_append_successful = True
+        export_df = combined_df
+        is_append_successful = True
 
-        else:
-            try:
-                json_str = export_df.to_json(orient = orient, force_ascii = force_ascii)
-                current_data = json.loads(json_str)
+    serialized = export_df.to_json(orient = orient, force_ascii = force_ascii, indent = indent)
 
-                with open(resolved_path, encoding = 'utf-8') as f:
-                    existing_data = json.load(f)
+    if os.path.exists(resolved_path) and not append:
+        try:
+            with open(resolved_path, encoding = 'utf-8', newline = '\n') as f:
+                existing_text = f.read()
 
-                if current_data == existing_data:
-                    logger.info("[SKIP] No changes detected. '%s' is already up to date.", os.path.basename(resolved_path))
+            if existing_text == serialized or json.loads(serialized) == json.loads(existing_text):
+                logger.info("[SKIP] No changes detected. '%s' is already up to date.", os.path.basename(resolved_path))
 
-                    return None
+                return None
 
-            except Exception as e:
-                logger.warning("Could not read existing file for comparison (%s). Overwriting...", e)
+        except Exception as e:
+            logger.warning("Could not read existing file for comparison (%s). Overwriting...", e)
 
     output_dir = os.path.dirname(resolved_path)
 
     if output_dir:
         os.makedirs(output_dir, exist_ok = True)
 
-    export_df.to_json(resolved_path, orient = orient, force_ascii = force_ascii, indent = indent)
+    with open(resolved_path, 'w', encoding = 'utf-8', newline = '\n') as f:
+        f.write(serialized)
 
     if is_append_successful:
         logger.info("[APPEND] Added %s new rows. Removed %s duplicates. Total jobs: %s.", new_rows_count, duplicates_removed, len(export_df))

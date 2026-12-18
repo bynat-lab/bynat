@@ -43,6 +43,17 @@ nlp = [
 sql = [
     "SQLAlchemy",
 ]
+all = [
+    "deep-translator",
+    "langdetect",
+    "geopy",
+    "Babel",
+    "pycountry",
+    "yfinance",
+    "pyahocorasick",
+    "spacy",
+    "SQLAlchemy",
+]
 dev = [
     "cosmic-ray",
     "hypothesis",

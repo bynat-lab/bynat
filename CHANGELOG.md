@@ -46,6 +46,7 @@
   - `unique_examples=True` (the default) shows each example value once, in the order it first appears. Two values count as the same when their `repr` is the same.
   - Pass `unique_examples=False` if you want repeated values to show up.
   - `max_examples` sets how many examples each violation shows. The default is 3.
+- **Install all optional extras at once.** Added the `all` optional dependency group (`pip install "bynat[all]"`), which combines the dependencies of `translation`, `geocoding`, `currency`, `categorization`, `nlp`, and `sql`.
 
 ### Changed
 

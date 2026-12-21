@@ -7,6 +7,7 @@ from typing import Any, Literal, TypedDict, cast, get_args, overload
 import numpy as np
 import pandas as pd
 
+from bynat._internal import native_hierarchical_modes
 from bynat._internal.suggestions import suggest_closest
 
 from ._internal import (
@@ -62,6 +63,172 @@ def _validate_tie_breaker(tie_breaker: object) -> ModeTieBreaker:
             f"Invalid tie_breaker {tie_breaker!r}. Use 'sorted' or 'first'."
         )
     return cast(ModeTieBreaker, tie_breaker)
+
+
+def _iter_hierarchical_modes(
+    source_df: pd.DataFrame,
+    valid_group: list[Any],
+    value_col: Any,
+    tie_breaker: ModeTieBreaker,
+    *,
+    min_samples: int = 1,
+) -> Iterable[tuple[list[Any], pd.DataFrame]]:
+    """Yield `(group_cols, modes_df)` from finest to coarsest using bottom-up rollups.
+
+    Computes level-L counts once from ``source_df``, then rolls up the compact
+    count table to each coarser level and selects each group's winning mode via
+    ``idxmax()`` instead of re-scanning raw rows and sorting every value.
+
+    Args:
+        source_df: DataFrame containing the grouping and target columns.
+        valid_group: Ordered grouping columns from coarsest to finest.
+        value_col: Target column name for mode computation.
+        tie_breaker: ``'sorted'`` for pandas-compatible sorted mode output or
+            ``'first'`` for first-occurrence order in ``source_df``.
+        min_samples: Minimum number of non-null observations required for a
+            group to emit a mode. Defaults to 1.
+
+    Yields:
+        tuple[list[Any], pd.DataFrame]: Current hierarchy column list and the
+        winning mode frame with columns ``[*current_group, value_col]``.
+    """
+    if not valid_group:
+        return
+
+    grouping_columns = valid_group + [value_col]
+    non_null = source_df.loc[source_df[value_col].notna(), grouping_columns]
+    if non_null.empty:
+        current_group = valid_group.copy()
+        while current_group:
+            yield current_group.copy(), pd.DataFrame(columns=current_group + [value_col])
+            current_group.pop()
+        return
+
+    try:
+        group_uniques: list[pd.Index] = []
+        group_cols_codes: list[np.ndarray] = []
+        for col in valid_group:
+            codes, uniques = pd.factorize(non_null[col], sort=True, use_na_sentinel=True)
+            group_cols_codes.append(np.asarray(codes, dtype=np.int64))
+            group_uniques.append(pd.Index(uniques))
+        val_codes, val_uniques = pd.factorize(
+            non_null[value_col],
+            sort=(tie_breaker == 'sorted'),
+            use_na_sentinel=True,
+        )
+        val_uniques_idx = pd.Index(val_uniques)
+        group_code_matrix = np.column_stack(group_cols_codes)
+        native_levels = native_hierarchical_modes(
+            group_code_matrix,
+            np.asarray(val_codes, dtype=np.int64),
+            min_samples,
+            tie_breaker == 'first',
+        )
+    except TypeError:
+        native_levels = None
+
+    if native_levels is not None:
+        total_levels = len(valid_group)
+        for level_offset, (out_g_codes, out_v_codes) in enumerate(native_levels):
+            level_len = total_levels - level_offset
+            level_cols = valid_group[:level_len]
+            if out_v_codes.size == 0:
+                yield level_cols.copy(), pd.DataFrame(columns=level_cols + [value_col])
+                continue
+            data: dict[Any, Any] = {}
+            for col_idx, col in enumerate(level_cols):
+                col_values = group_uniques[col_idx].take(out_g_codes[:, col_idx], allow_fill=True)
+                data[col] = pd.Series(col_values, dtype=non_null[col].dtype)
+            val_values = val_uniques_idx.take(out_v_codes, allow_fill=True)
+            data[value_col] = pd.Series(val_values, dtype=non_null[value_col].dtype)
+            yield level_cols.copy(), pd.DataFrame(data)
+        return
+
+    count_col = '_mode_count'
+    while count_col in grouping_columns:
+        count_col += '_'
+
+    pos_col = '_mode_pos'
+    while pos_col in grouping_columns or pos_col == count_col:
+        pos_col += '_'
+
+    if tie_breaker == 'sorted':
+        level_counts = (
+            non_null.groupby(
+                grouping_columns,
+                dropna=False,
+                sort=True,
+                observed=True,
+            )
+            .size()
+            .reset_index(name=count_col)
+        )
+    else:
+        positioned = non_null.copy(deep=False)
+        positioned[pos_col] = np.arange(len(positioned), dtype=np.int64)
+        level_counts = (
+            positioned.groupby(
+                grouping_columns,
+                dropna=False,
+                sort=False,
+                observed=True,
+            )[pos_col]
+            .agg(['size', 'min'])
+            .reset_index()
+            .rename(columns={'size': count_col, 'min': pos_col})
+        )
+
+    current_group = valid_group.copy()
+    while current_group:
+        if len(current_group) < len(valid_group):
+            if tie_breaker == 'sorted':
+                level_counts = (
+                    level_counts.groupby(
+                        current_group + [value_col],
+                        dropna=False,
+                        sort=True,
+                        observed=True,
+                    )[count_col]
+                    .sum()
+                    .reset_index()
+                )
+            else:
+                level_counts = (
+                    level_counts.groupby(
+                        current_group + [value_col],
+                        dropna=False,
+                        sort=False,
+                        observed=True,
+                    )
+                    .agg({count_col: 'sum', pos_col: 'min'})
+                    .reset_index()
+                )
+
+        if level_counts.empty:
+            yield current_group.copy(), pd.DataFrame(columns=current_group + [value_col])
+            current_group.pop()
+            continue
+
+        eligible = level_counts
+        if min_samples > 1:
+            group_totals = eligible.groupby(
+                current_group, dropna=False, observed=True
+            )[count_col].transform('sum')
+            eligible = eligible[group_totals >= min_samples]
+
+        if eligible.empty:
+            yield current_group.copy(), pd.DataFrame(columns=current_group + [value_col])
+            current_group.pop()
+            continue
+
+        if tie_breaker == 'first':
+            eligible = eligible.sort_values(pos_col, ascending=True, kind='mergesort')
+
+        idx = eligible.groupby(
+            current_group, dropna=False, sort=True, observed=True
+        )[count_col].idxmax()
+        yield current_group.copy(), eligible.loc[idx, current_group + [value_col]]
+        current_group.pop()
 
 
 def _grouped_modes(
@@ -538,25 +705,32 @@ def fill_missing(
     )
 
     for col in valid_cols:
-        if result[col].isna().sum() == 0:
+        if not result[col].isna().any():
             continue
 
-        current_group = valid_group.copy()
-
-        while len(current_group) > 0 and result[col].isna().sum() > 0:
-            if strategy in ['median', 'mean']:
-                grouped = df.groupby(current_group, dropna = False)[col]
-                group_counts = grouped.transform('count')
-                fill_vals = grouped.transform(strategy)
-                fill_vals = fill_vals.where(group_counts >= min_samples, np.nan)
-                result[col] = result[col].fillna(fill_vals)
-
-            else:
-                modes_df = _grouped_modes(
-                    df, current_group, col, tie_breaker, min_samples=min_samples
+        if strategy in ['median', 'mean']:
+            current_group = valid_group.copy()
+            while len(current_group) > 0 and result[col].isna().any():
+                missing_mask = result[col].isna()
+                grouped = df.groupby(current_group, dropna=False, observed=True)[col]
+                group_ids = grouped.ngroup().to_numpy()
+                stats_tbl = grouped.agg(['count', strategy])
+                valid_vals = (
+                    stats_tbl[strategy]
+                    .where(stats_tbl['count'] >= min_samples, np.nan)
+                    .to_numpy()
                 )
+                missing_pos = np.flatnonzero(missing_mask.to_numpy())
+                result.loc[missing_mask, col] = valid_vals[group_ids[missing_pos]]
+                current_group.pop()
+        else:
+            for current_group, modes_df in _iter_hierarchical_modes(
+                df, valid_group, col, tie_breaker, min_samples=min_samples
+            ):
+                missing_mask = result[col].isna()
+                if not missing_mask.any():
+                    break
                 if modes_df.empty:
-                    current_group.pop()
                     continue
 
                 mode_col = '_mode_val'
@@ -565,13 +739,13 @@ def fill_missing(
 
                 modes_df = modes_df.rename(columns={col: mode_col})
                 temp_df = left_merge_aligned(
-                    result, modes_df[current_group + [mode_col]], current_group
+                    result.loc[missing_mask],
+                    modes_df[current_group + [mode_col]],
+                    current_group,
                 )
-                result[col] = result[col].fillna(temp_df[mode_col])
+                result.loc[missing_mask, col] = temp_df[mode_col]
 
-            current_group.pop()
-
-        if fallback_global and result[col].isna().sum() > 0:
+        if fallback_global and result[col].isna().any():
             if strategy in ['median', 'mean']:
                 global_val = df[col].median() if strategy == 'median' else df[col].mean()
                 if pd.notna(global_val):
@@ -896,17 +1070,16 @@ def fill_missing_from(
         return result
 
     for col in valid_cols:
-        if result[col].isna().sum() == 0:
+        if not result[col].isna().any():
             continue
 
         ref_col = match_cols[col] if (match_cols and col in match_cols) else col
-        current_group = norm_hierarchy.copy()
-
-        while len(current_group) > 0 and result[col].isna().sum() > 0:
-            ref_current_group = [match_cols.get(c, c) if match_cols else c for c in current_group]
-
-            if strategy in ['median', 'mean']:
-                grouped = dataset.groupby(ref_current_group, dropna=False)[ref_col]
+        if strategy in ['median', 'mean']:
+            current_group = norm_hierarchy.copy()
+            while len(current_group) > 0 and result[col].isna().any():
+                missing_mask = result[col].isna()
+                ref_current_group = [match_cols.get(c, c) if match_cols else c for c in current_group]
+                grouped = dataset.groupby(ref_current_group, dropna=False, observed=True)[ref_col]
                 group_counts = grouped.count()
                 stats_s = grouped.agg(strategy).where(group_counts >= min_samples, np.nan)
                 stats_df = stats_s.reset_index(name='_impute_val')
@@ -915,22 +1088,31 @@ def fill_missing_from(
                     stats_df = stats_df.rename(columns=rename_map)
 
                 temp_df = left_merge_aligned(
-                    result, stats_df[current_group + ['_impute_val']], current_group
+                    result.loc[missing_mask],
+                    stats_df[current_group + ['_impute_val']],
+                    current_group,
                 )
-                result[col] = result[col].fillna(temp_df['_impute_val'])
-
-            else:
-                modes_df = _grouped_modes(
-                    dataset,
-                    ref_current_group,
-                    ref_col,
-                    tie_breaker,
-                    min_samples=min_samples,
-                )
+                result.loc[missing_mask, col] = temp_df['_impute_val']
+                current_group.pop()
+        else:
+            ref_norm_hierarchy = [match_cols.get(c, c) if match_cols else c for c in norm_hierarchy]
+            ref_to_tgt = {
+                match_cols.get(c, c) if match_cols else c: c for c in norm_hierarchy
+            }
+            for ref_current_group, modes_df in _iter_hierarchical_modes(
+                dataset,
+                ref_norm_hierarchy,
+                ref_col,
+                tie_breaker,
+                min_samples=min_samples,
+            ):
+                missing_mask = result[col].isna()
+                if not missing_mask.any():
+                    break
                 if modes_df.empty:
-                    current_group.pop()
                     continue
 
+                current_group = [ref_to_tgt[c] for c in ref_current_group]
                 mode_col = '_mode_val'
                 while mode_col in current_group:
                     mode_col += '_'
@@ -941,13 +1123,13 @@ def fill_missing_from(
                     modes_df = modes_df.rename(columns=rename_map)
 
                 temp_df = left_merge_aligned(
-                    result, modes_df[current_group + [mode_col]], current_group
+                    result.loc[missing_mask],
+                    modes_df[current_group + [mode_col]],
+                    current_group,
                 )
-                result[col] = result[col].fillna(temp_df[mode_col])
+                result.loc[missing_mask, col] = temp_df[mode_col]
 
-            current_group.pop()
-
-        if fallback_global and result[col].isna().sum() > 0:
+        if fallback_global and result[col].isna().any():
             if strategy in ['median', 'mean']:
                 global_val = dataset[ref_col].median() if strategy == 'median' else dataset[ref_col].mean()
                 if pd.notna(global_val):
@@ -1204,11 +1386,9 @@ def get_hierarchical_stats(
 
     if 'mode' in canonical_strategies:
         for col in valid_cols:
-            current_group = valid_group.copy()
-            while current_group:
-                modes_df = _grouped_modes(
-                    source_df, current_group, col, tie_breaker
-                )
+            for current_group, modes_df in _iter_hierarchical_modes(
+                source_df, valid_group, col, tie_breaker
+            ):
                 if not modes_df.empty:
                     group_keys = list(
                         zip(*(modes_df[group_col].tolist() for group_col in current_group))
@@ -1225,7 +1405,6 @@ def get_hierarchical_stats(
                                 'statistic': statistic,
                             }
                         )
-                current_group.pop()
 
     rows = []
     for current_strategy in canonical_strategies:

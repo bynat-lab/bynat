@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, cast, get_args
 
+import numpy as np
 import pandas as pd
 
 from ._internal import ensure_tuple, normalize_column_sequence
@@ -214,6 +215,66 @@ class Violation:
         )
         return cls._allocate(
             reason, normalized_columns, normalized_positions, validated_detail
+        )
+
+    @classmethod
+    def _from_position_array(
+        cls,
+        reason: str,
+        columns: _ColumnsInput,
+        row_positions: np.ndarray,
+        detail: str | None = None,
+        *,
+        allow_custom_reason: bool = False,
+    ) -> "Violation":
+        """Create a Violation from a validated 1-D integer NumPy position array.
+
+        Args:
+            reason: Stable or custom violation reason code.
+            columns: Column labels as a single label or a tuple/list.
+            row_positions: One-dimensional integer NumPy array of zero-based
+                row positions.
+            detail: Optional compact human-readable detail.
+            allow_custom_reason: When True, allow reason codes outside
+                :data:`ViolationReason`. Defaults to False.
+
+        Returns:
+            The constructed :class:`Violation`.
+
+        Raises:
+            ValueError: If ``reason`` is not a known ``ViolationReason`` (when
+                ``allow_custom_reason`` is False) or any entry in
+                ``row_positions`` is negative.
+            TypeError: If ``columns`` or ``detail`` has an invalid type, or if
+                ``row_positions`` is not a 1-D integer NumPy array.
+        """
+        if not allow_custom_reason and reason not in _VIOLATION_REASONS:
+            raise ValueError(f"unknown violation reason: {reason!r}")
+        if detail is not None and not isinstance(detail, str):
+            raise TypeError(
+                f"detail must be a str or None, not {type(detail).__name__}"
+            )
+        if isinstance(columns, tuple) and all(
+            isinstance(item, str)
+            or (isinstance(item, int) and not isinstance(item, bool))
+            for item in columns
+        ):
+            normalized_columns = cast(tuple[ColumnLabel, ...], columns)
+        else:
+            normalized_columns = normalize_column_sequence(columns, "columns")
+        if (
+            not isinstance(row_positions, np.ndarray)
+            or row_positions.ndim != 1
+            or not np.issubdtype(row_positions.dtype, np.integer)
+        ):
+            raise TypeError("row_positions must be a 1-D integer numpy ndarray")
+        if row_positions.size > 0 and int(row_positions.min()) < 0:
+            raise ValueError("row_positions must be non-negative integers")
+        return cls._allocate(
+            reason,
+            normalized_columns,
+            tuple(row_positions.tolist()),
+            detail,
         )
 
     @classmethod

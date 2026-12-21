@@ -4,6 +4,7 @@ import logging
 import operator
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from .security import is_safe_expression
@@ -44,8 +45,7 @@ def apply_filters(dataframe: pd.DataFrame, filters: dict[str, Any] | None = None
     if not filters:
         return dataframe
 
-    filtered_dataframe = dataframe.copy()
-
+    combined_mask = np.ones(len(dataframe), dtype=bool)
     op_map = {
         ">": operator.gt,
         "<": operator.lt,
@@ -56,49 +56,61 @@ def apply_filters(dataframe: pd.DataFrame, filters: dict[str, Any] | None = None
     }
 
     for col, value in filters.items():
-        if col in filtered_dataframe.columns:
-            col_series = filtered_dataframe[col]
-            if isinstance(value, list):
-                filtered_dataframe = filtered_dataframe[col_series.isin(value)]
+        if col not in dataframe.columns:
+            continue
+        col_series = dataframe[col]
+        if isinstance(value, list):
+            predicate_mask = col_series.isin(value).to_numpy(dtype=bool, na_value=False)
+            combined_mask &= predicate_mask
 
-            elif isinstance(value, dict):
-                for op, val in value.items():
-                    if op in op_map or op == "contains":
-                        try:
-                            if op == "contains":
-                                mask = col_series.fillna("").astype(str).str.contains(str(val).strip(), case=False, na=False, regex=False)
+        elif isinstance(value, dict):
+            for op, val in value.items():
+                if op in op_map or op == "contains":
+                    try:
+                        if op == "contains":
+                            mask = col_series.fillna("").astype(str).str.contains(
+                                str(val).strip(), case=False, na=False, regex=False
+                            )
 
-                            elif op in {">", "<", ">=", "<="}:
-                                func = op_map[op]
+                        elif op in {">", "<", ">=", "<="}:
+                            func = op_map[op]
+                            left = pd.to_numeric(col_series, errors="coerce")
+                            right = pd.to_numeric(pd.Series([val]), errors="coerce").iloc[0]
 
-                                left = pd.to_numeric(col_series, errors="coerce")
-                                right = pd.to_numeric(pd.Series([val]), errors="coerce").iloc[0]
+                            if pd.isna(right):
+                                continue
 
-                                if pd.isna(right):
-                                    continue
+                            mask = func(left, right).fillna(False)
 
-                                mask = func(left, right).fillna(False)
+                        else:
+                            func = op_map[op]
+                            mask = pd.Series(
+                                func(col_series, val), index=col_series.index
+                            ).fillna(False).astype(bool)
 
-                            else:
-                                func = op_map[op]
-                                mask = pd.Series(func(col_series, val), index=col_series.index).fillna(False).astype(bool)
+                        combined_mask &= mask.to_numpy(dtype=bool, na_value=False)
 
-                            filtered_dataframe = filtered_dataframe[mask]
-                            col_series = filtered_dataframe[col]
+                    except Exception as e:
+                        logger.warning(
+                            "Failed to apply filter for col %r, operator %r with value %r. Error: %s",
+                            col, op, val, e,
+                        )
+                        continue
 
-                        except Exception as e:
-                            logger.warning("Failed to apply filter for col %r, operator %r with value %r. Error: %s", col, op, val, e)
-                            continue
+        else:
+            try:
+                mask = pd.Series(
+                    col_series == value, index=col_series.index
+                ).fillna(False).astype(bool)
+                combined_mask &= mask.to_numpy(dtype=bool, na_value=False)
+            except Exception as e:
+                logger.warning(
+                    "Failed to apply filter for col %r, operator '==' with value %r. Error: %s",
+                    col, value, e,
+                )
+                continue
 
-            else:
-                try:
-                    mask = pd.Series(col_series == value, index=col_series.index).fillna(False).astype(bool)
-                    filtered_dataframe = filtered_dataframe[mask]
-                except Exception as e:
-                    logger.warning("Failed to apply filter for col %r, operator '==' with value %r. Error: %s", col, value, e)
-                    continue
-
-    return filtered_dataframe
+    return dataframe.loc[combined_mask].copy()
 
 
 def apply_computed_rules(dataframe: pd.DataFrame, rules: list[dict[str, Any]] | None = None) -> pd.DataFrame:
@@ -171,7 +183,9 @@ def apply_computed_rules(dataframe: pd.DataFrame, rules: list[dict[str, Any]] | 
                     continue
 
                 expr = f"{rule['new_col']} = {rule['expression']}"
-                result_dataframe.eval(expr, inplace=True)
+                evaluated = result_dataframe.eval(expr)
+                if isinstance(evaluated, pd.DataFrame):
+                    result_dataframe = evaluated
 
             elif "method" in rule:
                 required = {"source_col", "method", "new_col"}

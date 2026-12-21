@@ -1,13 +1,14 @@
 """Keyword extraction, truncation, and categorization helpers."""
 
 import re
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
 
 from ._internal import (
     FrameT,
+    apply_literal_removals,
     apply_removal_patterns,
     first_literal_matches,
     first_regex_matches,
@@ -97,14 +98,20 @@ def extract_keywords(
         return df.copy()
 
     source_text = df[valid_sources].fillna('').astype(str)
-    combined_text = source_text.iloc[:, 0]
-
-    for position in range(1, source_text.shape[1]):
-        combined_text = combined_text + ' ' + source_text.iloc[:, position]
+    if source_text.shape[1] == 1:
+        combined_text = source_text.iloc[:, 0]
+    else:
+        combined_text = source_text.iloc[:, 0].str.cat(
+            cast(Any, [source_text.iloc[:, position] for position in range(1, source_text.shape[1])]),
+            sep = ' ',
+        )
 
     codes, unique_texts = pd.factorize(combined_text)
 
     result = df.copy()
+    removal_patterns: list[re.Pattern] = []
+    literal_removal_groups: list[list[str]] = []
+    can_use_literal_removal = not use_regex
 
     for new_col_name, keywords_list in target_cols_and_keywords.items():
         if isinstance(keywords_list, (str, bytes)) or not hasattr(keywords_list, '__iter__'):
@@ -164,18 +171,24 @@ def extract_keywords(
 
         if remove_extracted:
             if use_regex:
-                remove_patterns = [re.compile(pattern) for pattern in cleaned_keywords]
-
+                can_use_literal_removal = False
+                removal_patterns.extend(re.compile(pattern) for pattern in cleaned_keywords)
             else:
+                literal_removal_groups.append(cleaned_keywords)
                 escaped_keywords = [re.escape(word) for word in cleaned_keywords]
-                remove_patterns = [
+                removal_patterns.append(
                     re.compile(rf"(?<!\w)({'|'.join(escaped_keywords)})(?!\w)", re.IGNORECASE)
-                ]
+                )
 
-            for col in valid_sources:
-                mask = result[col].notna()
-
-                result.loc[mask, col] = apply_removal_patterns(result.loc[mask, col], remove_patterns)
+    if remove_extracted and removal_patterns:
+        for col in valid_sources:
+            mask = result[col].notna()
+            if can_use_literal_removal and literal_removal_groups:
+                result.loc[mask, col] = apply_literal_removals(
+                    result.loc[mask, col], literal_removal_groups
+                )
+            else:
+                result.loc[mask, col] = apply_removal_patterns(result.loc[mask, col], removal_patterns)
 
     return result
 
@@ -233,12 +246,29 @@ def truncate_after_substring(df: FrameT, regex: bool = True, **target_cols_and_s
         if not isinstance(substrings, list):
             substrings = [substrings]
 
-        if result[col].notna().any():
-            result[col] = result[col].astype('object')
+        mask = result[col].notna()
+        if not mask.any():
+            continue
+
+        result[col] = result[col].astype('object')
+        non_null_str = result.loc[mask, col].astype(str)
+        codes, uniques = pd.factorize(non_null_str)
+        transformed = [str(value) for value in uniques]
 
         for sub in substrings:
-            mask = result[col].notna()
-            result.loc[mask, col] = result.loc[mask, col].astype(str).str.split(sub, n = 1, regex = regex).str[0].str.strip()
+            if regex:
+                compiled_sub = re.compile(sub)
+                transformed = [
+                    compiled_sub.split(value, maxsplit = 1)[0].strip()
+                    for value in transformed
+                ]
+            else:
+                transformed = [
+                    value.split(sub, 1)[0].strip()
+                    for value in transformed
+                ]
+
+        result.loc[mask, col] = np.asarray(transformed, dtype = object)[codes]
 
     return result
 
@@ -322,8 +352,10 @@ def categorize_by_reference(
     combined_series = result[valid_sources[0]].fillna('').astype(str)
 
     if len(valid_sources) > 1:
-        for col in valid_sources[1:]:
-            combined_series += " " + result[col].fillna('').astype(str)
+        combined_series = combined_series.str.cat(
+            cast(Any, [result[col].fillna('').astype(str) for col in valid_sources[1:]]),
+            sep = " ",
+        )
 
     if not isinstance(reference, dict) or not reference:
         result[target_col] = default_category

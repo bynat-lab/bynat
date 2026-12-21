@@ -7,8 +7,12 @@ from os import PathLike
 from typing import Any
 
 from . import _registry as _cache_registry
-from ._internal import normalize_cache_dir, validate_cache_key
-from ._persistence import load_cache, persist_cache
+from ._internal import (
+    apply_cache_diff_to_baseline,
+    normalize_cache_dir,
+    validate_cache_key,
+)
+from ._persistence import load_cache, persist_cache_with_diff
 from ._registry import register_manager_type, shared_manager_for
 from ._storage import SQLiteStorage
 
@@ -176,9 +180,16 @@ class CacheManager:
             self.caches[func_name] = {}
 
         live_cache = self.caches[func_name]
+        baseline = self._baselines.get(func_name)
 
-        if persist_cache(self._storage, func_name, live_cache, self._baselines.get(func_name)):
-            self._baselines[func_name] = copy.deepcopy(live_cache)
+        committed, prepared_entries, removal_identities = persist_cache_with_diff(
+            self._storage, func_name, live_cache, baseline
+        )
+        if committed:
+            target_baseline = dict(baseline) if isinstance(baseline, dict) else {}
+            self._baselines[func_name] = apply_cache_diff_to_baseline(
+                target_baseline, live_cache, prepared_entries, removal_identities
+            )
 
     def delete_column_cache(self, func_name: str, col_name: str) -> None:
         """Remove a nested cache bucket from a function cache and save the result.
@@ -230,7 +241,5 @@ def shared_cache_manager(cache_dir: str | PathLike | None = None) -> CacheManage
     return shared_manager_for(cache_dir, CacheManager)
 
 
-# Make the class reachable through the private registry path (no module-level
-# import of manager.py there, so the import order stays acyclic).
 _cache_registry.CacheManager = CacheManager
 register_manager_type(CacheManager)

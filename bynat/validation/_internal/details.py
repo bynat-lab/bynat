@@ -133,7 +133,7 @@ def collapse_whitespace(text: str) -> str:
 def sample_cell_values(
     df: pd.DataFrame,
     column_positions: tuple[int, ...] | list[int],
-    row_positions: tuple[int, ...] | list[int],
+    row_positions: tuple[int, ...] | list[int] | np.ndarray,
     limit: int = DEFAULT_MAX_EXAMPLES,
     *,
     unique_examples: bool = True,
@@ -154,17 +154,28 @@ def sample_cell_values(
         Repr'd, truncated values. Single-column targets yield scalar
         representations; multi-column targets yield tuple representations.
     """
-    if limit <= 0 or not row_positions:
+    n_rows = len(row_positions)
+    if limit <= 0 or n_rows == 0:
         return []
     if not unique_examples:
+        head_positions = (
+            row_positions[:limit].tolist()
+            if isinstance(row_positions, np.ndarray)
+            else row_positions[:limit]
+        )
         return [
             _example(_sample_value(df, column_positions, row_position))
-            for row_position in list(row_positions)[:limit]
+            for row_position in head_positions
         ]
 
     seen: set[str] = set()
     examples: list[str] = []
-    for row_position in row_positions[:64]:
+    head_slice = (
+        row_positions[:64].tolist()
+        if isinstance(row_positions, np.ndarray)
+        else row_positions[:64]
+    )
+    for row_position in head_slice:
         value = _sample_value(df, column_positions, row_position)
         key, text = _example_parts(value)
         if key in seen:
@@ -174,10 +185,10 @@ def sample_cell_values(
         if len(examples) == limit:
             return examples
 
-    if len(row_positions) > 64:
+    if n_rows > 64:
         if len(column_positions) == 1:
             series = df.iloc[:, column_positions[0]]
-            tail = series.iloc[list(row_positions[64:])]
+            tail = series.iloc[np.asarray(row_positions[64:], dtype=np.intp)]
             candidates: list[object] | None
             try:
                 candidates = tail.drop_duplicates().tolist()
@@ -193,7 +204,12 @@ def sample_cell_values(
                     if len(examples) == limit:
                         break
                 return examples
-        for row_position in row_positions[64:]:
+        tail_iter = (
+            row_positions[64:].tolist()
+            if isinstance(row_positions, np.ndarray)
+            else row_positions[64:]
+        )
+        for row_position in tail_iter:
             value = _sample_value(df, column_positions, row_position)
             key, text = _example_parts(value)
             if key in seen:
@@ -222,7 +238,7 @@ def append_examples(message: str, examples: list[str]) -> str:
 
 def describe_missing(
     columns: tuple[ColumnLabel, ...] | list[ColumnLabel],
-    row_positions: tuple[int, ...] | list[int],
+    row_positions: tuple[int, ...] | list[int] | np.ndarray,
 ) -> str:
     """Describe a missing-value violation in one line.
 
@@ -245,7 +261,7 @@ def describe_missing(
 
 def describe_duplicates(
     columns: tuple[ColumnLabel, ...] | list[ColumnLabel],
-    row_positions: tuple[int, ...] | list[int],
+    row_positions: tuple[int, ...] | list[int] | np.ndarray,
     df: pd.DataFrame,
     positions_by_column: dict[ColumnLabel, int],
     *,
@@ -287,7 +303,7 @@ def describe_duplicates(
 
 def describe_incompatible(
     column: ColumnLabelInput | tuple[ColumnLabelInput, ...] | list[ColumnLabelInput],
-    row_positions: tuple[int, ...] | list[int],
+    row_positions: tuple[int, ...] | list[int] | np.ndarray,
     *,
     expected: str,
 ) -> str:
@@ -351,7 +367,7 @@ def describe_ambiguous_column(column: ColumnLabel) -> str:
 
 
 def describe_custom_failed(
-    reason: str, row_positions: tuple[int, ...] | list[int]
+    reason: str, row_positions: tuple[int, ...] | list[int] | np.ndarray
 ) -> str:
     """Describe rows rejected by a custom predicate.
 

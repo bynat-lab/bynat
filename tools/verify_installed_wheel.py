@@ -102,7 +102,10 @@ SOURCE_COPY_IGNORE = shutil.ignore_patterns(
     "env",
     "build",
     "dist",
+    "_skbuild",
     "*.egg-info",
+    "*.pyd",
+    "*.so",
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
@@ -121,6 +124,7 @@ import sysconfig
 import pandas as pd
 
 import bynat
+import bynat._internal as bynat_internal
 import bynat.cleaning as cleaning
 from bynat import validation
 from bynat.validation import validate
@@ -135,7 +139,8 @@ info = {
     "bynat_file": bynat.__file__,
     "dist_path": str(distribution._path),
     "dist_version": importlib.metadata.version("bynat"),
-    "site_packages": sysconfig.get_paths()["purelib"],
+    "site_packages": sysconfig.get_paths()["platlib"],
+    "native_available": bool(bynat_internal.NATIVE_AVAILABLE),
     "installed_files": sorted(
         str(item)
         for item in distribution.files or []
@@ -244,7 +249,7 @@ def _source_package_files(base: Path) -> set[str]:
     for path in package_dir.rglob("*"):
         if not path.is_file() or "__pycache__" in path.parts:
             continue
-        if path.suffix in {".pyc", ".pyo"}:
+        if path.suffix in {".pyc", ".pyo", ".pyd", ".so"}:
             continue
         files.add(path.relative_to(base).as_posix())
     return files
@@ -292,7 +297,7 @@ def _base_python(python: str, scratch: Path) -> str | None:
 
 def _has_build_backend(python: str, scratch: Path) -> bool:
     result = _run(
-        [python, "-c", "import setuptools, wheel, build"],
+        [python, "-c", "import scikit_build_core, nanobind, build"],
         cwd=scratch,
         env=_clean_env(),
     )
@@ -487,12 +492,28 @@ def _verify_installed(
             "validation package files missing from the installed distribution: "
             f"{sorted(set(VALIDATION_PACKAGE_FILES) - installed_files)}"
         )
-    if source_files != installed_files:
+    if not source_files <= installed_files:
         failures.append(
-            "installed package files differ from the source package files: "
-            f"missing={sorted(source_files - installed_files)} "
-            f"extra={sorted(installed_files - source_files)}"
+            "installed package files missing from the installed distribution: "
+            f"missing={sorted(source_files - installed_files)}"
         )
+    extra_installed = installed_files - source_files
+    native_extras = {
+        path
+        for path in extra_installed
+        if path.startswith("bynat/_internal/_native_ext")
+        and Path(path).suffix in {".pyd", ".so"}
+    }
+    unexpected_extras = extra_installed - native_extras
+    if unexpected_extras:
+        failures.append(
+            "unexpected extra files in installed distribution: "
+            f"extra={sorted(unexpected_extras)}"
+        )
+    if not native_extras:
+        failures.append("compiled _native_ext binary missing from installed distribution")
+    if not bool(probe.get("native_available", False)):
+        failures.append("bynat._internal.NATIVE_AVAILABLE is False in installed distribution")
     requires = _wheel_requires(wheel)
     if not {"numpy", "pandas"} <= requires:
         failures.append(f"wheel metadata does not declare numpy and pandas: {sorted(requires)}")

@@ -3,14 +3,20 @@
 import re
 import warnings
 from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from fractions import Fraction
 from numbers import Real
 from typing import cast
 
 import numpy as np
 import pandas as pd
 
+from bynat._internal import native_numeric_range_scan
+
 from ._internal import (
     ExampleOptions,
+    ValidationFrameCache,
     any_missing_mask,
     append_examples,
     collapse_whitespace,
@@ -25,13 +31,29 @@ from ._internal import (
     is_real_numeric_dtype,
     locate_single_column,
     matches_dtype_kind,
-    missing_value_positions,
     sample_cell_values,
-    unique_violation_positions,
+    unique_violation_arrays,
 )
 from ._types import ColumnLabel
 from .results import Violation
 from .rules import AllowedValues, Custom, DType, Matches, NumericRange, Unique
+
+_FAST_ALLOWED_ROW_TYPES: frozenset[type[object]] = frozenset(
+    {
+        str,
+        bytes,
+        int,
+        float,
+        bool,
+        complex,
+        Decimal,
+        Fraction,
+        date,
+        datetime,
+        time,
+        timedelta,
+    }
+)
 
 __all__ = [
     "allowed_values_violations",
@@ -46,20 +68,27 @@ __all__ = [
 
 
 def _resolve_single_column(
-    df: pd.DataFrame, column: ColumnLabel
+    df: pd.DataFrame,
+    column: ColumnLabel,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[int | None, Violation | None]:
     """Resolve one column label to a positional index or a resolution violation.
 
     Args:
         df: The DataFrame to inspect.
         column: The target column label.
+        frame_cache: Optional per-validation cache for column lookups.
 
     Returns:
         ``(position, None)`` when ``column`` appears exactly once, otherwise
         ``(None, violation)`` with a ``missing_column`` or
         ``ambiguous_column`` violation.
     """
-    position, reason = locate_single_column(df, column)
+    position, reason = (
+        frame_cache.locate_single_column(column)
+        if frame_cache is not None
+        else locate_single_column(df, column)
+    )
     if reason == "missing_column":
         return None, Violation._from_trusted_positions(
             "missing_column",
@@ -79,13 +108,16 @@ def _resolve_single_column(
 
 
 def _resolve_multi_columns(
-    df: pd.DataFrame, columns: tuple[ColumnLabel, ...]
+    df: pd.DataFrame,
+    columns: tuple[ColumnLabel, ...],
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[tuple[int, ...], tuple[Violation, ...]]:
     """Resolve a tuple of column labels in configured order.
 
     Args:
         df: The DataFrame to inspect.
         columns: Target column labels in configured order.
+        frame_cache: Optional per-validation cache for column lookups.
 
     Returns:
         ``(positions, ())`` when every label resolves uniquely, otherwise
@@ -95,7 +127,7 @@ def _resolve_multi_columns(
     positions: list[int] = []
     violations: list[Violation] = []
     for column in columns:
-        position, violation = _resolve_single_column(df, column)
+        position, violation = _resolve_single_column(df, column, frame_cache)
         if violation is not None:
             violations.append(violation)
         else:
@@ -107,30 +139,39 @@ def _resolve_multi_columns(
 
 
 def missing_column_violations(
-    columns: tuple[ColumnLabel, ...], df: pd.DataFrame
+    columns: tuple[ColumnLabel, ...],
+    df: pd.DataFrame,
+    *,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build one missing/ambiguous violation per unresolvable target.
 
     Args:
         columns: Target column labels in configured order.
         df: The DataFrame to check.
+        frame_cache: Optional per-validation cache for column lookups.
 
     Returns:
         Violations for absent or duplicated labels; present labels produce no
         violation because column presence is independent of values.
     """
-    _, violations = _resolve_multi_columns(df, columns)
+    _, violations = _resolve_multi_columns(df, columns, frame_cache)
     return violations
 
 
 def missing_value_violations(
-    columns: tuple[ColumnLabel, ...], df: pd.DataFrame
+    columns: tuple[ColumnLabel, ...],
+    df: pd.DataFrame,
+    *,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build one missing-value violation per target containing nulls.
 
     Args:
         columns: Target column labels in configured order.
         df: The DataFrame to check.
+        frame_cache: Optional per-validation cache for column lookups and
+            missing masks.
 
     Returns:
         Findings in configured target order: for each target in order, a
@@ -141,19 +182,24 @@ def missing_value_violations(
     """
     violations: list[Violation] = []
     for column in columns:
-        position, violation = _resolve_single_column(df, column)
+        position, violation = _resolve_single_column(df, column, frame_cache)
         if violation is not None:
             violations.append(violation)
         else:
             assert position is not None
-            row_positions = missing_value_positions(df.iloc[:, position])
-            if row_positions:
+            mask = (
+                frame_cache.missing_mask(position)
+                if frame_cache is not None
+                else df.iloc[:, position].isna().to_numpy(dtype=bool, na_value=True)
+            )
+            missing_arr = mask.nonzero()[0]
+            if missing_arr.size > 0:
                 violations.append(
-                    Violation._from_trusted_positions(
+                    Violation._from_position_array(
                         "missing_value",
                         (column,),
-                        row_positions,
-                        describe_missing((column,), row_positions),
+                        missing_arr,
+                        describe_missing((column,), missing_arr),
                     )
                 )
     return tuple(violations)
@@ -164,6 +210,7 @@ def unique_violations(
     df: pd.DataFrame,
     *,
     options: ExampleOptions,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build uniqueness violations for one configured key.
 
@@ -171,6 +218,8 @@ def unique_violations(
         rule: The uniqueness rule whose columns form the key.
         df: The DataFrame to check against; it is never modified.
         options: Bundled example-selection options.
+        frame_cache: Optional per-validation cache for column lookups, missing
+            masks, and inferred dtypes.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation per unresolved
@@ -187,46 +236,52 @@ def unique_violations(
         positions are zero-based positions, never DataFrame index labels, and
         are ascending within each finding.
     """
-    column_positions, resolution_violations = _resolve_multi_columns(df, rule.columns)
+    column_positions, resolution_violations = _resolve_multi_columns(
+        df, rule.columns, frame_cache
+    )
     if resolution_violations:
         return resolution_violations
 
     violations: list[Violation] = []
-    missing_positions, incompatible, duplicates = unique_violation_positions(
-        df, column_positions
+    need_missing = rule.missing_policy == "fail"
+    missing_arr, incompatible_arr, duplicates_arr = unique_violation_arrays(
+        df,
+        column_positions,
+        need_missing_positions=need_missing,
+        frame_cache=frame_cache,
     )
-    if rule.missing_policy == "fail" and missing_positions:
+    if need_missing and missing_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "missing_value",
                 rule.columns,
-                missing_positions,
-                describe_missing(rule.columns, missing_positions),
+                missing_arr,
+                describe_missing(rule.columns, missing_arr),
             )
         )
 
-    if incompatible:
+    if incompatible_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "incompatible_value",
                 rule.columns,
-                incompatible,
+                incompatible_arr,
                 describe_incompatible(
                     rule.columns,
-                    incompatible,
+                    incompatible_arr,
                     expected="could not be hashed (unhashable key value)",
                 ),
             )
         )
-    if duplicates:
+    if duplicates_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "duplicate_value",
                 rule.columns,
-                duplicates,
+                duplicates_arr,
                 describe_duplicates(
                     rule.columns,
-                    duplicates,
+                    duplicates_arr,
                     df,
                     dict(zip(rule.columns, column_positions)),
                     unique_examples=options.unique_examples,
@@ -242,6 +297,7 @@ def numeric_range_violations(
     df: pd.DataFrame,
     *,
     options: ExampleOptions,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build range violations for one configured numeric column.
 
@@ -249,6 +305,8 @@ def numeric_range_violations(
         rule: The numeric-range rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
         options: Bundled example-selection options.
+        frame_cache: Optional per-validation cache for column lookups and
+            missing masks.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -263,7 +321,7 @@ def numeric_range_violations(
         both findings occur, ``missing_value`` precedes ``out_of_range``.
     """
     column = rule.column
-    position, resolution_violation = _resolve_single_column(df, column)
+    position, resolution_violation = _resolve_single_column(df, column, frame_cache)
     if resolution_violation is not None:
         return (resolution_violation,)
     assert position is not None
@@ -279,34 +337,43 @@ def numeric_range_violations(
                 describe_wrong_dtype(column, str(series.dtype), "a numeric dtype"),
             ),
         )
-    missing_mask = series.isna().to_numpy(dtype=bool, na_value=True)
-    missing = tuple(missing_mask.nonzero()[0].tolist())
-    below_mask, above_mask = _numeric_range_masks(series, missing_mask, rule)
-    out_mask = below_mask | above_mask
-    out_of_range = tuple(out_mask.nonzero()[0].tolist())
+    missing_mask = (
+        frame_cache.missing_mask(position)
+        if frame_cache is not None
+        else series.isna().to_numpy(dtype=bool, na_value=True)
+    )
+    native_scan = _try_native_numeric_range_scan(series, missing_mask, rule)
+    if native_scan is not None:
+        has_below, has_above, out_arr = native_scan
+    else:
+        below_mask, above_mask = _numeric_range_masks(series, missing_mask, rule)
+        out_mask = below_mask | above_mask
+        out_arr = out_mask.nonzero()[0]
+        has_below = bool(below_mask.any()) if out_arr.size > 0 else False
+        has_above = bool((above_mask & ~below_mask).any()) if out_arr.size > 0 else False
     violations: list[Violation] = []
-    if rule.missing_policy == "fail" and missing:
-        violations.append(
-            Violation._from_trusted_positions(
-                "missing_value",
-                (column,),
-                missing,
-                describe_missing((column,), missing),
+    if rule.missing_policy == "fail":
+        missing_arr = missing_mask.nonzero()[0]
+        if missing_arr.size > 0:
+            violations.append(
+                Violation._from_position_array(
+                    "missing_value",
+                    (column,),
+                    missing_arr,
+                    describe_missing((column,), missing_arr),
+                )
             )
-        )
-    if out_of_range:
-        has_below = bool(below_mask.any())
-        has_above = bool((above_mask & ~below_mask).any())
+    if out_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "out_of_range",
                 (column,),
-                out_of_range,
+                out_arr,
                 _out_of_range_detail(
                     rule,
                     df,
                     position,
-                    out_of_range,
+                    out_arr,
                     has_below=has_below,
                     has_above=has_above,
                     options=options,
@@ -321,6 +388,7 @@ def allowed_values_violations(
     df: pd.DataFrame,
     *,
     options: ExampleOptions,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build allowed-value violations for one configured column.
 
@@ -328,6 +396,8 @@ def allowed_values_violations(
         rule: The allowed-values rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
         options: Bundled example-selection options.
+        frame_cache: Optional per-validation cache for column lookups, missing
+            masks, and inferred dtypes.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -348,7 +418,7 @@ def allowed_values_violations(
         disallowed-value details include example values.
     """
     column = rule.column
-    position, resolution_violation = _resolve_single_column(df, column)
+    position, resolution_violation = _resolve_single_column(df, column, frame_cache)
     if resolution_violation is not None:
         return (resolution_violation,)
     assert position is not None
@@ -356,13 +426,18 @@ def allowed_values_violations(
         return ()
 
     series = df.iloc[:, position]
-    missing_mask = series.isna().to_numpy(dtype=bool, na_value=True)
-    missing = tuple(missing_mask.nonzero()[0].tolist())
+    missing_mask = (
+        frame_cache.missing_mask(position)
+        if frame_cache is not None
+        else series.isna().to_numpy(dtype=bool, na_value=True)
+    )
 
-    incompatible: tuple[int, ...]
-    not_allowed: tuple[int, ...]
-    use_fast_path = series.dtype != object or pd.api.types.infer_dtype(
-        series, skipna=True
+    incompatible_arr: np.ndarray
+    not_allowed_arr: np.ndarray
+    use_fast_path = series.dtype != object or (
+        frame_cache.inferred_dtype(position)
+        if frame_cache is not None
+        else pd.api.types.infer_dtype(series, skipna=True)
     ) in ("string", "bytes", "integer", "floating", "boolean", "empty")
     fast_done = False
     if use_fast_path:
@@ -373,17 +448,28 @@ def allowed_values_violations(
         except (TypeError, OverflowError):
             fast_done = False
         else:
-            not_allowed = tuple((~missing_mask & ~matched).nonzero()[0].tolist())
-            incompatible = ()
+            not_allowed_arr = (~missing_mask & ~matched).nonzero()[0]
+            incompatible_arr = np.empty(0, dtype=np.intp)
             fast_done = True
 
     if not fast_done:
         values = series.to_numpy(dtype=object)
+        allowed_set = set(rule.allowed_values)
         incompatible_list: list[int] = []
         not_allowed_list: list[int] = []
         for row_position, value in enumerate(values):
             if missing_mask[row_position]:
                 continue
+            if type(value) in _FAST_ALLOWED_ROW_TYPES or isinstance(value, np.generic):
+                try:
+                    in_allowed = value in allowed_set
+                except Exception:
+                    in_allowed = None
+                if in_allowed is True:
+                    continue
+                if in_allowed is False:
+                    not_allowed_list.append(row_position)
+                    continue
             matched_row = False
             has_incomparable_comparison = False
             for candidate in rule.allowed_values:
@@ -406,43 +492,45 @@ def allowed_values_violations(
                 incompatible_list.append(row_position)
             else:
                 not_allowed_list.append(row_position)
-        incompatible = tuple(incompatible_list)
-        not_allowed = tuple(not_allowed_list)
+        incompatible_arr = np.asarray(incompatible_list, dtype=np.intp)
+        not_allowed_arr = np.asarray(not_allowed_list, dtype=np.intp)
 
     violations: list[Violation] = []
-    if rule.missing_policy == "fail" and missing:
-        violations.append(
-            Violation._from_trusted_positions(
-                "missing_value",
-                (column,),
-                missing,
-                describe_missing((column,), missing),
+    if rule.missing_policy == "fail":
+        missing_arr = missing_mask.nonzero()[0]
+        if missing_arr.size > 0:
+            violations.append(
+                Violation._from_position_array(
+                    "missing_value",
+                    (column,),
+                    missing_arr,
+                    describe_missing((column,), missing_arr),
+                )
             )
-        )
-    if incompatible:
+    if incompatible_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "incompatible_value",
                 (column,),
-                incompatible,
+                incompatible_arr,
                 describe_incompatible(
                     column,
-                    incompatible,
+                    incompatible_arr,
                     expected="could not be compared with any allowed value",
                 ),
             )
         )
-    if not_allowed:
+    if not_allowed_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "not_allowed",
                 (column,),
-                not_allowed,
+                not_allowed_arr,
                 _not_allowed_detail(
                     rule,
                     df,
                     position,
-                    not_allowed,
+                    not_allowed_arr,
                     options=options,
                 ),
             )
@@ -450,12 +538,18 @@ def allowed_values_violations(
     return tuple(violations)
 
 
-def dtype_violations(rule: DType, df: pd.DataFrame) -> tuple[Violation, ...]:
+def dtype_violations(
+    rule: DType,
+    df: pd.DataFrame,
+    *,
+    frame_cache: ValidationFrameCache | None = None,
+) -> tuple[Violation, ...]:
     """Build dtype violations for one configured column.
 
     Args:
         rule: The dtype rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
+        frame_cache: Optional per-validation cache for column lookups.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -465,7 +559,7 @@ def dtype_violations(rule: DType, df: pd.DataFrame) -> tuple[Violation, ...]:
         are still dtype-checked.
     """
     column = rule.column
-    position, resolution_violation = _resolve_single_column(df, column)
+    position, resolution_violation = _resolve_single_column(df, column, frame_cache)
     if resolution_violation is not None:
         return (resolution_violation,)
     assert position is not None
@@ -487,6 +581,7 @@ def matches_violations(
     df: pd.DataFrame,
     *,
     options: ExampleOptions,
+    frame_cache: ValidationFrameCache | None = None,
 ) -> tuple[Violation, ...]:
     """Build regex-match violations for one configured column.
 
@@ -494,6 +589,8 @@ def matches_violations(
         rule: The regex rule whose single column is checked.
         df: The DataFrame to check against; it is never modified.
         options: Bundled example-selection options.
+        frame_cache: Optional per-validation cache for column lookups, missing
+            masks, and inferred dtypes.
 
     Returns:
         One ``missing_column`` or ``ambiguous_column`` violation when the
@@ -508,7 +605,7 @@ def matches_violations(
         ``pattern_mismatch``.
     """
     column = rule.column
-    position, resolution_violation = _resolve_single_column(df, column)
+    position, resolution_violation = _resolve_single_column(df, column, frame_cache)
     if resolution_violation is not None:
         return (resolution_violation,)
     assert position is not None
@@ -516,16 +613,24 @@ def matches_violations(
         return ()
 
     series = df.iloc[:, position]
-    missing_mask = series.isna().to_numpy(dtype=bool, na_value=True)
-    missing = tuple(missing_mask.nonzero()[0].tolist())
+    missing_mask = (
+        frame_cache.missing_mask(position)
+        if frame_cache is not None
+        else series.isna().to_numpy(dtype=bool, na_value=True)
+    )
 
-    incompatible: tuple[int, ...]
-    mismatched: tuple[int, ...]
+    incompatible_arr: np.ndarray
+    mismatched_arr: np.ndarray
     is_vectorized_string = (
         isinstance(series.dtype, pd.StringDtype)
         or (
             series.dtype == object
-            and pd.api.types.infer_dtype(series, skipna=True) in ("string", "empty")
+            and (
+                frame_cache.inferred_dtype(position)
+                if frame_cache is not None
+                else pd.api.types.infer_dtype(series, skipna=True)
+            )
+            in ("string", "empty")
         )
         or (
             isinstance(series.dtype, pd.CategoricalDtype)
@@ -535,7 +640,7 @@ def matches_violations(
     )
     compiled = re.compile(rule.pattern, 0 if rule.case else re.IGNORECASE)
     if is_vectorized_string:
-        incompatible = ()
+        incompatible_arr = np.empty(0, dtype=np.intp)
         if rule.full:
             matched_mask = series.str.fullmatch(compiled, na=False).to_numpy(
                 dtype=bool, na_value=False
@@ -550,12 +655,12 @@ def matches_violations(
                 matched_mask = series.str.contains(
                     compiled, regex=True, na=False
                 ).to_numpy(dtype=bool, na_value=False)
-        mismatched = tuple((~missing_mask & ~matched_mask).nonzero()[0].tolist())
+        mismatched_arr = (~missing_mask & ~matched_mask).nonzero()[0]
     elif series.dtype != object and not isinstance(
         series.dtype, (pd.StringDtype, pd.CategoricalDtype)
     ):
-        incompatible = tuple((~missing_mask).nonzero()[0].tolist())
-        mismatched = ()
+        incompatible_arr = (~missing_mask).nonzero()[0]
+        mismatched_arr = np.empty(0, dtype=np.intp)
     else:
         values = series.to_numpy(dtype=object)
         incompatible_list: list[int] = []
@@ -572,51 +677,54 @@ def matches_violations(
                 matched = compiled.search(value) is not None
             if not matched:
                 mismatched_list.append(row_position)
-        incompatible = tuple(incompatible_list)
-        mismatched = tuple(mismatched_list)
+        incompatible_arr = np.asarray(incompatible_list, dtype=np.intp)
+        mismatched_arr = np.asarray(mismatched_list, dtype=np.intp)
 
     violations: list[Violation] = []
-    if rule.missing_policy == "fail" and missing:
-        violations.append(
-            Violation._from_trusted_positions(
-                "missing_value",
-                (column,),
-                missing,
-                describe_missing((column,), missing),
+    if rule.missing_policy == "fail":
+        missing_arr = missing_mask.nonzero()[0]
+        if missing_arr.size > 0:
+            violations.append(
+                Violation._from_position_array(
+                    "missing_value",
+                    (column,),
+                    missing_arr,
+                    describe_missing((column,), missing_arr),
+                )
             )
-        )
-    if incompatible:
+    if incompatible_arr.size > 0:
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "incompatible_value",
                 (column,),
-                incompatible,
+                incompatible_arr,
                 describe_incompatible(
                     column,
-                    incompatible,
+                    incompatible_arr,
                     expected="is not a string and cannot be matched",
                 ),
             )
         )
-    if mismatched:
-        verb = "does not match" if len(mismatched) == 1 else "do not match"
+    if mismatched_arr.size > 0:
+        count = int(mismatched_arr.size)
+        verb = "does not match" if count == 1 else "do not match"
         message = (
-            f"{len(mismatched)} value"
-            f"{'s' if len(mismatched) != 1 else ''} in {column!r} {verb} "
+            f"{count} value"
+            f"{'s' if count != 1 else ''} in {column!r} {verb} "
             "the configured pattern"
         )
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "pattern_mismatch",
                 (column,),
-                mismatched,
+                mismatched_arr,
                 collapse_whitespace(
                     append_examples(
                         message,
                         sample_cell_values(
                             df,
                             (position,),
-                            mismatched,
+                            mismatched_arr,
                             limit=options.max_examples,
                             unique_examples=options.unique_examples,
                         ),
@@ -666,12 +774,19 @@ def _align_custom_series(
     return (aligned, None)
 
 
-def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
+def custom_violations(
+    rule: Custom,
+    df: pd.DataFrame,
+    *,
+    frame_cache: ValidationFrameCache | None = None,
+) -> tuple[Violation, ...]:
     """Build custom-predicate violations for one configured rule.
 
     Args:
         rule: The custom rule whose predicate is evaluated.
         df: The DataFrame to check against; it is never modified.
+        frame_cache: Optional per-validation cache for column lookups and
+            missing masks.
 
     Returns:
         Missing/ambiguous column violations when any target cannot be resolved
@@ -689,7 +804,9 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         marks false produce one violation using ``rule.reason`` with ascending
         positions mapped back to the full frame positionally.
     """
-    column_positions, resolution_violations = _resolve_multi_columns(df, rule.columns)
+    column_positions, resolution_violations = _resolve_multi_columns(
+        df, rule.columns, frame_cache
+    )
     if resolution_violations:
         return resolution_violations
 
@@ -714,23 +831,32 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
         )
         return tuple(violations)
 
-    missing_mask = any_missing_mask(df, column_positions)
-    missing_positions = tuple(int(position) for position in missing_mask.nonzero()[0])
-    if rule.missing_policy == "fail" and missing_positions:
+    missing_mask = any_missing_mask(df, column_positions, frame_cache=frame_cache)
+    has_missing = bool(missing_mask.any())
+    if rule.missing_policy == "fail" and has_missing:
+        missing_arr = missing_mask.nonzero()[0]
         violations.append(
-            Violation._from_trusted_positions(
+            Violation._from_position_array(
                 "missing_value",
                 rule.columns,
-                missing_positions,
-                describe_missing(rule.columns, missing_positions),
+                missing_arr,
+                describe_missing(rule.columns, missing_arr),
             )
         )
 
-    valid_positions = tuple(int(position) for position in (~missing_mask).nonzero()[0])
-    if not valid_positions:
-        return tuple(violations)
+    if not has_missing:
+        valid_positions_arr: np.ndarray | None = None
+        expected_len = len(df)
+        if expected_len == 0:
+            return tuple(violations)
+        subset = df.iloc[:, list(column_positions)]
+    else:
+        valid_positions_arr = (~missing_mask).nonzero()[0]
+        expected_len = int(valid_positions_arr.size)
+        if expected_len == 0:
+            return tuple(violations)
+        subset = df.iloc[valid_positions_arr, list(column_positions)]
 
-    subset = df.iloc[list(valid_positions), list(column_positions)]
     function_argument = subset.iloc[:, 0] if len(rule.columns) == 1 else subset
     try:
         result = cast(
@@ -739,6 +865,8 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
     except Exception as exc:
         return _custom_error(f"{type(exc).__name__}: {exc}")
 
+    bool_fast_arr: np.ndarray | None = None
+    values: np.ndarray | list[object] = []
     if isinstance(result, pd.Series):
         aligned, alignment_error = _align_custom_series(
             result, function_argument.index
@@ -748,30 +876,68 @@ def custom_violations(rule: Custom, df: pd.DataFrame) -> tuple[Violation, ...]:
                 alignment_error
                 or "func returned a Series whose index does not match the input index"
             )
-        values: np.ndarray | list[object] = aligned.to_numpy(dtype=object)
+        if aligned.dtype == np.bool_:
+            bool_fast_arr = aligned.to_numpy(dtype=bool, copy=False)
+        elif isinstance(aligned.dtype, pd.BooleanDtype) and not aligned.isna().any():
+            bool_fast_arr = aligned.to_numpy(dtype=bool, na_value=False)
+        else:
+            values = aligned.to_numpy(dtype=object)
     elif isinstance(result, np.ndarray):
-        values = result
+        if result.ndim == 1 and result.dtype == np.bool_:
+            bool_fast_arr = result
+        else:
+            values = result
     elif isinstance(result, (list, tuple)):
         values = list(result)
     else:
         return _custom_error("func must return a boolean Series or array")
+
+    if bool_fast_arr is not None:
+        if bool_fast_arr.size != expected_len:
+            return _custom_error(
+                f"func returned {bool_fast_arr.size} values, expected {expected_len}"
+            )
+        failed_local = (~bool_fast_arr).nonzero()[0]
+        if failed_local.size > 0:
+            failed_arr = (
+                failed_local
+                if valid_positions_arr is None
+                else valid_positions_arr[failed_local]
+            )
+            violations.append(
+                Violation._from_position_array(
+                    rule.reason,
+                    rule.columns,
+                    failed_arr,
+                    describe_custom_failed(rule.reason, failed_arr),
+                    allow_custom_reason=True,
+                )
+            )
+        return tuple(violations)
 
     try:
         length = len(values)
     except TypeError:
         return _custom_error("func must return a boolean Series or array")
 
-    if length != len(valid_positions):
+    if length != expected_len:
         return _custom_error(
-            f"func returned {length} values, expected {len(valid_positions)}"
+            f"func returned {length} values, expected {expected_len}"
         )
 
     if not all(isinstance(value, (bool, np.bool_)) for value in values):
         return _custom_error("func returned non-boolean values (NaN or other types)")
 
-    failed_positions = [
-        valid_positions[index] for index, value in enumerate(values) if not bool(value)
-    ]
+    if valid_positions_arr is None:
+        failed_positions = [
+            index for index, value in enumerate(values) if not bool(value)
+        ]
+    else:
+        failed_positions = [
+            int(valid_positions_arr[index])
+            for index, value in enumerate(values)
+            if not bool(value)
+        ]
     if failed_positions:
         violations.append(
             Violation._trusted(
@@ -835,6 +1001,56 @@ def _is_above(value: Real, rule: NumericRange) -> bool:
     return bool(value >= maximum)
 
 
+_EXACT_FLOAT64_INT_LIMIT = 1 << 53
+
+
+def _try_native_numeric_range_scan(
+    series: pd.Series,
+    missing_mask: np.ndarray,
+    rule: NumericRange,
+) -> tuple[bool, bool, np.ndarray] | None:
+    """Attempt single-pass native range scanning when float64 conversion is exact.
+
+    Args:
+        series: Single real-numeric DataFrame column.
+        missing_mask: Boolean mask of missing rows aligned with ``series``.
+        rule: Configured numeric-range rule.
+
+    Returns:
+        ``(has_below, has_above, out_of_range_positions)`` when handled by the
+        native kernel, otherwise ``None`` to use the NumPy/object fallback.
+    """
+    if isinstance(series.dtype, pd.api.extensions.ExtensionDtype):
+        return None
+    if not (_is_fast_bound(rule.minimum) and _is_fast_bound(rule.maximum)):
+        return None
+    if rule.minimum is not None and abs(float(rule.minimum)) >= _EXACT_FLOAT64_INT_LIMIT:
+        return None
+    if rule.maximum is not None and abs(float(rule.maximum)) >= _EXACT_FLOAT64_INT_LIMIT:
+        return None
+    if pd.api.types.is_integer_dtype(series.dtype):
+        if series.dtype.itemsize > 4:
+            raw = series.to_numpy(copy=False)
+            if raw.size > 0 and (
+                int(raw.min()) <= -_EXACT_FLOAT64_INT_LIMIT
+                or int(raw.max()) >= _EXACT_FLOAT64_INT_LIMIT
+            ):
+                return None
+    elif not pd.api.types.is_float_dtype(series.dtype):
+        return None
+    values = series.to_numpy(dtype=np.float64, na_value=np.nan, copy=False)
+    min_val = None if rule.minimum is None else float(rule.minimum)
+    max_val = None if rule.maximum is None else float(rule.maximum)
+    return native_numeric_range_scan(
+        values,
+        missing_mask,
+        min_val,
+        rule.inclusive_minimum,
+        max_val,
+        rule.inclusive_maximum,
+    )
+
+
 def _numeric_range_masks(
     series: pd.Series,
     missing_mask: np.ndarray,
@@ -896,7 +1112,7 @@ def _out_of_range_detail(
     rule: NumericRange,
     df: pd.DataFrame,
     column_position: int,
-    row_positions: tuple[int, ...],
+    row_positions: tuple[int, ...] | np.ndarray,
     *,
     has_below: bool,
     has_above: bool,
@@ -948,7 +1164,7 @@ def _not_allowed_detail(
     rule: AllowedValues,
     df: pd.DataFrame,
     column_position: int,
-    row_positions: tuple[int, ...],
+    row_positions: tuple[int, ...] | np.ndarray,
     *,
     options: ExampleOptions,
 ) -> str:

@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from bynat._internal import native_grouped_iqr_outliers
+
 __all__ = [
     "HIERARCHICAL_STATS_COLUMNS",
     "hierarchical_outlier_masks",
@@ -94,7 +96,24 @@ def hierarchical_outlier_masks(
                 sort = False,
             )
 
-            group_ids = grouped.ngroup().to_numpy()
+            group_ids = grouped.ngroup().to_numpy(dtype = np.int64, copy = False)
+            numeric = values.to_numpy(dtype = float, na_value = np.nan)
+            num_groups = int(group_ids.max()) + 1 if group_ids.size > 0 else 0
+            native_result = native_grouped_iqr_outliers(
+                group_ids,
+                numeric,
+                unprocessed,
+                num_groups,
+                min_samples,
+            )
+            if native_result is not None:
+                valid, outliers = native_result
+                if valid.any():
+                    yield target_col, outliers
+                processed |= valid
+                current_hierarchy.pop()
+                continue
+
             valid = grouped.count().to_numpy()[group_ids] >= min_samples
 
             if valid.any():
@@ -105,7 +124,6 @@ def hierarchical_outlier_masks(
 
                 lower_bound = q1 - 1.5 * iqr
                 upper_bound = q3 + 1.5 * iqr
-                numeric = values.to_numpy(dtype = float, na_value = np.nan)
 
                 with np.errstate(invalid = 'ignore'):
                     outliers = (

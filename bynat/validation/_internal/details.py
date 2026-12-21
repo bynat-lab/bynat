@@ -188,22 +188,23 @@ def sample_cell_values(
     if n_rows > 64:
         if len(column_positions) == 1:
             series = df.iloc[:, column_positions[0]]
-            tail = series.iloc[np.asarray(row_positions[64:], dtype=np.intp)]
-            candidates: list[object] | None
-            try:
-                candidates = tail.drop_duplicates().tolist()
-            except TypeError:
-                candidates = None
-            if candidates is not None:
-                for value in candidates:
-                    key, text = _example_parts(value)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    examples.append(text)
-                    if len(examples) == limit:
-                        break
-                return examples
+            if series.dtype != object and not pd.api.types.is_float_dtype(series.dtype):
+                tail = series.iloc[np.asarray(row_positions[64:], dtype=np.intp)]
+                candidates: list[object] | None
+                try:
+                    candidates = tail.drop_duplicates().tolist()
+                except TypeError:
+                    candidates = None
+                if candidates is not None:
+                    for value in candidates:
+                        key, text = _example_parts(value)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        examples.append(text)
+                        if len(examples) == limit:
+                            break
+                    return examples
         tail_iter = (
             row_positions[64:].tolist()
             if isinstance(row_positions, np.ndarray)

@@ -1,18 +1,44 @@
 """Optional loader and typed wrappers for native C++20 accelerator kernels."""
 
 import importlib
+import logging
 from types import ModuleType
 from typing import Any
 
 import numpy as np
 
-_native_ext: ModuleType | None
-try:
-    _loaded_native_ext = importlib.import_module("bynat._internal._native_ext")
-except ImportError:
-    _native_ext = None
-else:
-    _native_ext = _loaded_native_ext
+logger = logging.getLogger(__name__)
+
+
+def _load_native_ext() -> ModuleType | None:
+    """Import the optional compiled extension or fall back cleanly.
+
+    Returns:
+        The loaded ``bynat._internal._native_ext`` module when available, or
+        ``None`` when the extension is absent or cannot be loaded due to an
+        import or shared-library error.
+    """
+    try:
+        return importlib.import_module("bynat._internal._native_ext")
+    except ModuleNotFoundError as exc:
+        if exc.name == "bynat._internal._native_ext":
+            return None
+        logger.warning(
+            "Native extension bynat._internal._native_ext could not be loaded (%s); "
+            "falling back to pure-Python implementation.",
+            exc,
+        )
+        return None
+    except (ImportError, OSError) as exc:
+        logger.warning(
+            "Native extension bynat._internal._native_ext could not be loaded (%s); "
+            "falling back to pure-Python implementation.",
+            exc,
+        )
+        return None
+
+
+_native_ext: ModuleType | None = _load_native_ext()
 
 NATIVE_AVAILABLE: bool = _native_ext is not None
 

@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -269,7 +270,7 @@ def _wheel_requires(wheel: Path) -> set[str]:
         metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
         text = archive.read(metadata_name).decode("utf-8")
     return {
-        line.split(":", 1)[1].split(";")[0].strip().lower()
+        re.split(r"[<>=!~;\s\[]", line.split(":", 1)[1].strip(), maxsplit=1)[0].lower()
         for line in text.splitlines()
         if line.startswith("Requires-Dist:")
     }

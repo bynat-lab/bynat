@@ -9,8 +9,8 @@ description = "A Python toolkit for simplifying data workflows."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "numpy",
-    "pandas",
+    "numpy>=1.26",
+    "pandas>=2.2",
 ]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -37,12 +37,14 @@ keywords = [
 classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "Operating System :: OS Independent",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
@@ -106,6 +108,37 @@ cmake.source-dir = "bynat/_internal/_native"
 wheel.packages = ["bynat"]
 wheel.exclude = ["bynat/_internal/_native/**"]
 sdist.include = ["bynat/_internal/_native/**"]
+sdist.exclude = [
+    ".agents/**",
+    ".github/**",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "Settings/**",
+    "TRADEMARKS.md",
+    "assets/**",
+    "audit/**",
+    "benchmarks/**",
+    "cosmic-ray.toml",
+    "docs/**",
+    "graphify-out/**",
+    "tests/**",
+    "tools/**",
+]
+
+[[tool.scikit-build.overrides]]
+if.failed = true
+if.env.BYNAT_REQUIRE_NATIVE = false
+wheel.cmake = false
+wheel.platlib = false
+
+[tool.cibuildwheel]
+build = "cp311-* cp312-* cp313-* cp314-*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_*"
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
+test-requires = ["pytest"]
+test-command = "python -c \"import bynat; from bynat._internal import native_kernels as nk; assert nk.NATIVE_AVAILABLE\" && pytest {project}/tests/unit/test_audit_regressions.py"
 
 [tool.ruff]
 target-version = "py311"

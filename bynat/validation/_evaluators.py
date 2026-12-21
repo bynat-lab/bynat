@@ -855,7 +855,10 @@ def custom_violations(
         expected_len = int(valid_positions_arr.size)
         if expected_len == 0:
             return tuple(violations)
-        subset = df.iloc[valid_positions_arr, list(column_positions)]
+        subset = cast(
+            pd.DataFrame,
+            df.iloc[valid_positions_arr, list(column_positions)],
+        )
 
     function_argument = subset.iloc[:, 0] if len(rule.columns) == 1 else subset
     try:
@@ -1075,23 +1078,45 @@ def _numeric_range_masks(
                 arr = series.to_numpy(dtype=np.float64, na_value=np.nan)
         else:
             arr = series.to_numpy()
-        try:
-            non_missing = ~missing_mask
-            if rule.minimum is None:
-                below_mask = np.zeros(len(series), dtype=bool)
-            elif rule.inclusive_minimum:
-                below_mask = non_missing & (arr < rule.minimum)
-            else:
-                below_mask = non_missing & (arr <= rule.minimum)
-            if rule.maximum is None:
-                above_mask = np.zeros(len(series), dtype=bool)
-            elif rule.inclusive_maximum:
-                above_mask = non_missing & (arr > rule.maximum)
-            else:
-                above_mask = non_missing & (arr >= rule.maximum)
-            return below_mask, above_mask
-        except (TypeError, OverflowError):
-            pass
+        has_float_bound = isinstance(rule.minimum, (float, np.floating)) or isinstance(
+            rule.maximum, (float, np.floating)
+        )
+        unsafe_large_int = False
+        if np.issubdtype(arr.dtype, np.integer) and arr.dtype.itemsize > 4 and has_float_bound:
+            if arr.size > 0 and (
+                (
+                    np.issubdtype(arr.dtype, np.signedinteger)
+                    and (
+                        int(arr.min()) <= -_EXACT_FLOAT64_INT_LIMIT
+                        or int(arr.max()) >= _EXACT_FLOAT64_INT_LIMIT
+                    )
+                )
+                or (
+                    np.issubdtype(arr.dtype, np.unsignedinteger)
+                    and int(arr.max()) >= _EXACT_FLOAT64_INT_LIMIT
+                )
+            ):
+                unsafe_large_int = True
+        elif has_float_bound and arr.dtype == np.float32:
+            arr = arr.astype(np.float64)
+        if not unsafe_large_int:
+            try:
+                non_missing = ~missing_mask
+                if rule.minimum is None:
+                    below_mask = np.zeros(len(series), dtype=bool)
+                elif rule.inclusive_minimum:
+                    below_mask = non_missing & (arr < rule.minimum)
+                else:
+                    below_mask = non_missing & (arr <= rule.minimum)
+                if rule.maximum is None:
+                    above_mask = np.zeros(len(series), dtype=bool)
+                elif rule.inclusive_maximum:
+                    above_mask = non_missing & (arr > rule.maximum)
+                else:
+                    above_mask = non_missing & (arr >= rule.maximum)
+                return below_mask, above_mask
+            except (TypeError, OverflowError):
+                pass
 
     values = series.to_numpy(dtype=object)
     n = len(values)

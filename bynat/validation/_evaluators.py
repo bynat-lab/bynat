@@ -855,10 +855,9 @@ def custom_violations(
         expected_len = int(valid_positions_arr.size)
         if expected_len == 0:
             return tuple(violations)
-        subset = cast(
-            pd.DataFrame,
-            df.iloc[valid_positions_arr, list(column_positions)],
-        )
+        sliced = df.iloc[valid_positions_arr, list(column_positions)]
+        assert isinstance(sliced, pd.DataFrame)
+        subset = sliced
 
     function_argument = subset.iloc[:, 0] if len(rule.columns) == 1 else subset
     try:

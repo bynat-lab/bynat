@@ -102,8 +102,10 @@ Changelog = "https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md"
 minimum-version = "build-system.requires"
 cmake.version = ">=3.25"
 cmake.build-type = "Release"
+cmake.source-dir = "bynat/_internal/_native"
 wheel.packages = ["bynat"]
-sdist.include = ["CMakeLists.txt", "native/**"]
+wheel.exclude = ["bynat/_internal/_native/**"]
+sdist.include = ["bynat/_internal/_native/**"]
 
 [tool.ruff]
 target-version = "py311"

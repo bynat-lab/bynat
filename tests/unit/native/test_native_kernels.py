@@ -1,3 +1,6 @@
+import os
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -15,9 +18,48 @@ from bynat.validation import NumericRange, validate
 pytestmark = pytest.mark.unit
 
 
-def test_native_extension_is_built_and_loaded():
-    assert NATIVE_AVAILABLE is True
-    assert native_kernels._native_ext is not None
+def test_native_extension_flag_matches_loaded_state():
+    assert isinstance(NATIVE_AVAILABLE, bool)
+    assert (native_kernels._native_ext is not None) is NATIVE_AVAILABLE
+    if os.environ.get("BYNAT_VERIFY_SITE_PACKAGES"):
+        assert NATIVE_AVAILABLE is True
+
+
+def test_native_wrappers_return_none_when_extension_unavailable(monkeypatch):
+    monkeypatch.setattr(native_kernels, "_native_ext", None)
+    assert native_kernels.native_numeric_stats(np.array([1.0, 2.0])) is None
+    assert (
+        native_kernels.native_grouped_iqr_outliers(
+            np.array([0, 0], dtype=np.int64),
+            np.array([1.0, 2.0]),
+            np.array([True, True]),
+            1,
+            1,
+        )
+        is None
+    )
+    assert native_kernels.native_first_literal_matches(["abc"], ["abc"]) is None
+    assert native_kernels.native_remove_literal_keywords(["abc"], [["abc"]]) is None
+    assert (
+        native_kernels.native_hierarchical_modes(
+            np.array([[0], [0]], dtype=np.int64),
+            np.array([0, 0], dtype=np.int64),
+            1,
+            False,
+        )
+        is None
+    )
+    assert (
+        native_kernels.native_numeric_range_scan(
+            np.array([1.0, 2.0]),
+            np.array([False, False]),
+            0.0,
+            True,
+            5.0,
+            True,
+        )
+        is None
+    )
 
 
 def test_compute_numeric_stats_matches_fallback(monkeypatch):
@@ -29,10 +71,12 @@ def test_compute_numeric_stats_matches_fallback(monkeypatch):
         pd.Series([np.nan, np.nan], dtype=np.float64),
     ]
     for series in frames:
-        native_stats = compute_numeric_stats(series)
-        with monkeypatch.context() as patch:
-            patch.setattr(native_kernels, "_native_ext", None)
-            py_stats = compute_numeric_stats(series)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            native_stats = compute_numeric_stats(series)
+            with monkeypatch.context() as patch:
+                patch.setattr(native_kernels, "_native_ext", None)
+                py_stats = compute_numeric_stats(series)
         assert set(native_stats.keys()) == set(py_stats.keys())
         for key in native_stats:
             n_val = native_stats[key]

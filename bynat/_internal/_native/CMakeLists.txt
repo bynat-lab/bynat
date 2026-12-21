@@ -24,7 +24,7 @@ endif()
 
 find_package(nanobind CONFIG REQUIRED)
 
-nanobind_add_module(_native_ext NB_STATIC native/module.cpp)
+nanobind_add_module(_native_ext NB_STATIC module.cpp)
 
 if(MSVC)
     target_compile_options(_native_ext PRIVATE $<$<NOT:$<CONFIG:Debug>>:/O2> /EHsc)

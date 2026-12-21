@@ -249,6 +249,8 @@ def _source_package_files(base: Path) -> set[str]:
     for path in package_dir.rglob("*"):
         if not path.is_file() or "__pycache__" in path.parts:
             continue
+        if "_native" in path.parts:
+            continue
         if path.suffix in {".pyc", ".pyo", ".pyd", ".so"}:
             continue
         files.add(path.relative_to(base).as_posix())

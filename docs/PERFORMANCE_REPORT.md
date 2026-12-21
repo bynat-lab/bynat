@@ -139,11 +139,11 @@ Phase 3 has been implemented and compiled on branch `perf/performance-enhancemen
 
 ### 6.1 Build & Architecture Integration
 - **Build system:** `scikit-build-core` + CMake (`CMAKE_CXX_STANDARD=20`), keeping `[project.dependencies]` unchanged at `["numpy", "pandas"]`.
-- **Module layout:** C++20 headers and binding source live under top-level `native/`; the compiled binary installs as `bynat/_internal/_native_ext.<ext>` alongside `bynat/_internal/_native_ext.pyi`.
+- **Module layout:** C++20 headers, binding source, and `CMakeLists.txt` live inside `bynat/_internal/_native/`; the compiled binary installs as `bynat/_internal/_native_ext.<ext>` alongside `bynat/_internal/_native_ext.pyi` (C++ source files are excluded from binary wheels via `wheel.exclude` and included in sdists via `sdist.include`).
 - **Graceful fallback:** `bynat/_internal/native_kernels.py` loads `bynat._internal._native_ext` via `importlib.import_module(...)` and exposes `NATIVE_AVAILABLE`. Every call site falls back cleanly to the Phase 1+2 pure-Python implementation when the native binary is absent.
 - **Note on MSVC Release builds:** In single-config `NMake Makefiles` builds on Windows, `set(CMAKE_BUILD_TYPE Release ...)` must appear *before* `project(...)` so CMake does not default to `Debug` (`/Od /RTC1`, `1.84 MB` `.pyd`).
 
-### 6.2 Implemented Native Kernels (`native/`)
+### 6.2 Implemented Native Kernels (`bynat/_internal/_native/`)
 1. **`numeric_stats.hpp` — `numeric_stats`:** Single-pass non-NaN scan (`min`, `max`, `mean`, `std`, `zeros_count`), `std::unique_ptr<double[]>` buffer, partitioned `std::nth_element` quartiles (`q25`, `median`, `q75`, with exact NumPy `inf` parity), and 1.5×IQR outlier count with GIL released. Wired into `bynat/_internal/column_stats.py` (preserving exact integer `min`/`max` types).
 2. **`numeric_stats.hpp` — `grouped_iqr_outliers`:** CSR-bucketed per-group `std::nth_element` quartiles and outlier mask generation in C++20, replacing `grouped.count()` and `grouped.quantile([0.25, 0.75])` in `bynat/cleaning/_internal/hierarchy.py`.
 3. **`aho_corasick.hpp` — `first_literal_matches` & `remove_literal_keywords`:** Flat 128-entry ASCII case-insensitive Aho-Corasick automaton with whole-word boundary checks and leftmost-priority semantics, releasing the GIL across unique strings and falling back per-string for non-ASCII inputs. Wired into `bynat/cleaning/_internal/matching.py` and `bynat/cleaning/_text.py`.
@@ -205,5 +205,5 @@ Executed on branch `perf/performance-enhancements` with `.venv\Scripts\python.ex
 - `ruff check bynat tests tools`: exit `0` (all checks passed)
 - `mypy`: exit `0` (0 issues across 291 source files)
 - `compileall -q bynat`: exit `0`
-- `pytest -q`: exit `0` (`1487 passed, 29 deselected, 16 xfailed, 6 warnings in 32.52s`)
-- `tools/verify_installed_wheel.py --python .venv\Scripts\python.exe`: exit `0` (`RESULT: PASS`, `bynat-0.7.0-cp314-cp314-win_amd64.whl`, `87` public package files, `native_available=True`, `1487 passed, 16 xfailed, 0 failed`, `126 passed` phase3, `3 passed` smoke)
+- `pytest -q`: exit `0` (`1488 passed, 29 deselected, 16 xfailed, 4 warnings in 42.09s`)
+- `tools/verify_installed_wheel.py --python .venv\Scripts\python.exe`: exit `0` (`RESULT: PASS`, `bynat-0.7.0-cp314-cp314-win_amd64.whl`, `87` public package files, `native_available=True`, `1488 passed, 16 xfailed, 0 failed`, `126 passed` phase3, `3 passed` smoke)

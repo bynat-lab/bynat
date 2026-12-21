@@ -49,7 +49,7 @@ inline std::tuple<double, double, double> quartiles_in_place(double* buf, std::s
     const std::size_t q50_hi = static_cast<std::size_t>(std::ceil(q50_idx));
     std::nth_element(buf, buf + q50_lo, buf + n);
     double median = buf[q50_lo];
-    if (q50_lo != q50_hi || (has_inf && q50_lo + 1 < n)) {
+    if (q50_lo != q50_hi) {
         const double q50_hi_val = *std::min_element(buf + q50_lo + 1, buf + n);
         median = buf[q50_lo] + (q50_idx - static_cast<double>(q50_lo)) * (q50_hi_val - buf[q50_lo]);
     }

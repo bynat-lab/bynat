@@ -196,6 +196,8 @@ def compute_numeric_stats(
 
     try:
         q25_raw, median_raw, q75_raw = np.quantile(arr, [0.25, 0.5, 0.75])
+        if not np.isfinite(arr).all():
+            median_raw = np.median(arr)
         median_val = clean_scalar(median_raw)
         q25_val = clean_scalar(q25_raw)
         q75_val = clean_scalar(q75_raw)

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 INTERNAL_DIR = Path(internal.__file__).resolve().parent
 
-ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib", "pandas", "datetime", "math", "importlib", "types", "logging"}
+ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib", "pandas", "datetime", "math", "importlib", "types", "logging", "pathlib", "warnings"}
 
 
 PACKAGE_ROOT = INTERNAL_DIR.parent

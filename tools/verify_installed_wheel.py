@@ -142,6 +142,8 @@ info = {
     "dist_version": importlib.metadata.version("bynat"),
     "site_packages": sysconfig.get_paths()["platlib"],
     "native_available": bool(bynat_internal.NATIVE_AVAILABLE),
+    "native_load_status": bynat_internal.NATIVE_LOAD_STATUS,
+    "native_load_error": bynat_internal.NATIVE_LOAD_ERROR,
     "installed_files": sorted(
         str(item)
         for item in distribution.files or []
@@ -265,14 +267,21 @@ def _wheel_record_files(wheel: Path) -> set[str]:
     return {line.split(",", 1)[0] for line in lines}
 
 
-def _wheel_requires(wheel: Path) -> set[str]:
+def _wheel_requires_raw(wheel: Path) -> set[str]:
     with zipfile.ZipFile(wheel) as archive:
         metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
         text = archive.read(metadata_name).decode("utf-8")
     return {
-        re.split(r"[<>=!~;\s\[]", line.split(":", 1)[1].strip(), maxsplit=1)[0].lower()
+        line.split(":", 1)[1].strip()
         for line in text.splitlines()
         if line.startswith("Requires-Dist:")
+    }
+
+
+def _wheel_requires(wheel: Path) -> set[str]:
+    return {
+        re.split(r"[<>=!~;\s\[]", spec, maxsplit=1)[0].lower()
+        for spec in _wheel_requires_raw(wheel)
     }
 
 
@@ -319,10 +328,16 @@ def _build_python(host_python: str, scratch: Path) -> str:
     return host_python
 
 
-def _build_wheel(scratch: Path, build_python: str) -> tuple[Path, str]:
+def _build_wheel(scratch: Path, build_python: str, *, fallback: bool = False) -> tuple[Path, str]:
     dist = scratch / "dist"
     dist.mkdir()
     source = scratch / "source"
+    build_env = _clean_env()
+    if fallback:
+        build_env["BYNAT_REQUIRE_NATIVE"] = "0"
+        build_env["SKBUILD_CMAKE_ARGS"] = "-DCMAKE_CXX_COMPILER=nonexistent_bynat_cxx_compiler"
+    else:
+        build_env["BYNAT_REQUIRE_NATIVE"] = "1"
     candidates = [
         (
             [
@@ -356,7 +371,7 @@ def _build_wheel(scratch: Path, build_python: str) -> tuple[Path, str]:
     for command, label in candidates:
         for stale in dist.glob("*.whl"):
             stale.unlink()
-        result = _run(command, cwd=source, env=_clean_env())
+        result = _run(command, cwd=source, env=build_env)
         if result.returncode != 0:
             errors.append(f"{label}: exit {result.returncode}: {result.stderr.strip()[-400:]}")
             continue
@@ -453,6 +468,8 @@ def _verify_installed(
     expected_version: str,
     probe: dict[str, object],
     source_root: Path,
+    *,
+    fallback: bool = False,
 ) -> dict[str, object]:
     site_packages = Path(str(probe["site_packages"])).resolve()
     bynat_file = Path(str(probe["bynat_file"])).resolve()
@@ -513,10 +530,41 @@ def _verify_installed(
             "unexpected extra files in installed distribution: "
             f"extra={sorted(unexpected_extras)}"
         )
-    if not native_extras:
-        failures.append("compiled _native_ext binary missing from installed distribution")
-    if not bool(probe.get("native_available", False)):
-        failures.append("bynat._internal.NATIVE_AVAILABLE is False in installed distribution")
+    if fallback:
+        if not wheel.name.endswith("-py3-none-any.whl"):
+            failures.append(f"fallback mode expected a py3-none-any wheel, got {wheel.name}")
+        if native_extras:
+            failures.append(f"fallback wheel unexpectedly contains native binaries: {sorted(native_extras)}")
+        if bool(probe.get("native_available", False)):
+            failures.append("bynat._internal.NATIVE_AVAILABLE is True in fallback distribution")
+        if probe.get("native_load_status") != "unavailable":
+            failures.append(
+                f"expected native_load_status='unavailable' in fallback, got {probe.get('native_load_status')!r}"
+            )
+        if probe.get("native_load_error") is not None:
+            failures.append(
+                f"expected native_load_error=None in fallback, got {probe.get('native_load_error')!r}"
+            )
+    else:
+        if wheel.name.endswith("-py3-none-any.whl"):
+            failures.append(f"native mode unexpectedly produced a pure-Python wheel: {wheel.name}")
+        if not native_extras:
+            failures.append("compiled _native_ext binary missing from installed distribution")
+        if not bool(probe.get("native_available", False)):
+            failures.append("bynat._internal.NATIVE_AVAILABLE is False in installed distribution")
+        if probe.get("native_load_status") != "loaded":
+            failures.append(
+                f"expected native_load_status='loaded' in native distribution, got {probe.get('native_load_status')!r}"
+            )
+        if probe.get("native_load_error") is not None:
+            failures.append(
+                f"expected native_load_error=None in native distribution, got {probe.get('native_load_error')!r}"
+            )
+    requires_raw = _wheel_requires_raw(wheel)
+    if not {"numpy>=1.26", "pandas>=2.2"} <= requires_raw:
+        failures.append(
+            f"wheel metadata does not declare numpy>=1.26 and pandas>=2.2: {sorted(requires_raw)}"
+        )
     requires = _wheel_requires(wheel)
     if not {"numpy", "pandas"} <= requires:
         failures.append(f"wheel metadata does not declare numpy and pandas: {sorted(requires)}")
@@ -712,6 +760,11 @@ def main() -> int:
         action="store_true",
         help="keep the scratch directory instead of removing it",
     )
+    parser.add_argument(
+        "--fallback",
+        action="store_true",
+        help="force compiler-free pure-Python fallback wheel build and verify fallback behavior",
+    )
     args = parser.parse_args()
 
     missing = [relative for relative in PHASE3_TESTS if not (ROOT / relative).exists()]
@@ -727,13 +780,19 @@ def main() -> int:
         before = _snapshot_build_artifacts()
         source_root = _copy_source(scratch)
         build_python = _build_python(args.python, scratch)
-        wheel, build_method = _build_wheel(scratch, build_python)
+        wheel, build_method = _build_wheel(scratch, build_python, fallback=args.fallback)
         venv_dir = _create_venv(scratch, args.python)
         venv_python = _venv_python(venv_dir)
         host_site = _link_host_packages(scratch, venv_python, args.python)
         _install_wheel(scratch, venv_python, wheel)
         probe = _probe(scratch, venv_python)
-        installed = _verify_installed(wheel, expected_version, probe, source_root)
+        installed = _verify_installed(
+            wheel,
+            expected_version,
+            probe,
+            source_root,
+            fallback=args.fallback,
+        )
 
         testroot = _prepare_test_root(scratch, source_root)
         env = _clean_env()
@@ -741,6 +800,8 @@ def main() -> int:
         env["BYNAT_VERIFY_SOURCE_ROOT"] = str(source_root)
         env["BYNAT_VERIFY_SITE_PACKAGES"] = str(installed["site_packages"])
         env["BYNAT_VERIFY_VERSION"] = str(installed["version"])
+        if args.fallback:
+            env["BYNAT_VERIFY_FALLBACK"] = "1"
 
         tests_dir = testroot / "tests"
         phase3_targets = [testroot / relative for relative in PHASE3_TESTS]

@@ -1,23 +1,21 @@
-
 name: Publish to PyPI
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify all artifacts without publishing to PyPI
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-
-    environment:
-      name: pypi
-      url: https://pypi.org/project/bynat/
-
-    permissions:
-      id-token: write
-
+  build_sdist:
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -25,13 +23,199 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
 
-      - name: Install build tools
+      - name: Install build
         run: python -m pip install --upgrade build
 
-      - name: Build package
-        run: python -m build
+      - name: Build source distribution
+        run: python -m build --sdist --outdir dist
+
+      - name: Verify source distribution contents and metadata
+        run: |
+          python - <<'PY'
+          import tarfile
+          from pathlib import Path
+
+          sdists = sorted(Path("dist").glob("*.tar.gz"))
+          assert len(sdists) == 1, f"expected 1 sdist, found {sdists}"
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              names = tf.getnames()
+              root = names[0].split("/", 1)[0]
+              rel = {n.split("/", 1)[1] for n in names if "/" in n}
+              required = {
+                  "pyproject.toml",
+                  "README.md",
+                  "LICENSE",
+                  "PKG-INFO",
+                  "bynat/_internal/_native/CMakeLists.txt",
+                  "bynat/_internal/_native/module.cpp",
+                  "bynat/_internal/_native/aho_corasick.hpp",
+                  "bynat/_internal/_native/hierarchical_mode.hpp",
+                  "bynat/_internal/_native/numeric_stats.hpp",
+                  "bynat/_internal/_native/validation_scan.hpp",
+              }
+              missing = sorted(required - rel)
+              assert not missing, f"missing sdist files: {missing}"
+              forbidden_prefixes = ("tests/", "docs/", ".github/", "tools/", "benchmarks/", "audit/")
+              forbidden = sorted(n for n in rel if n.startswith(forbidden_prefixes))
+              assert not forbidden, f"forbidden sdist files: {forbidden}"
+              pkg_info = tf.extractfile(f"{root}/PKG-INFO").read().decode("utf-8")
+              assert "Requires-Dist: numpy>=1.26" in pkg_info, pkg_info
+              assert "Requires-Dist: pandas>=2.2" in pkg_info, pkg_info
+              assert "Classifier: Operating System :: OS Independent" in pkg_info, pkg_info
+          print(f"Verified sdist: {sdists[0].name} ({len(rel)} files)")
+          PY
+
+      - name: Upload sdist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-sdist
+          path: dist/*.tar.gz
+
+  build_wheels:
+    name: Build wheels (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            slug: linux-x86_64
+            os: ubuntu-24.04
+            archs_env: CIBW_ARCHS_LINUX
+            archs_val: x86_64
+          - name: Linux ARM64
+            slug: linux-arm64
+            os: ubuntu-24.04-arm
+            archs_env: CIBW_ARCHS_LINUX
+            archs_val: aarch64
+          - name: macOS ARM64
+            slug: macos-arm64
+            os: macos-15
+            archs_env: CIBW_ARCHS_MACOS
+            archs_val: arm64
+          - name: macOS x86_64
+            slug: macos-x86_64
+            os: macos-15-intel
+            archs_env: CIBW_ARCHS_MACOS
+            archs_val: x86_64
+          - name: Windows x86_64
+            slug: windows-amd64
+            os: windows-latest
+            archs_env: CIBW_ARCHS_WINDOWS
+            archs_val: AMD64
+          - name: Windows ARM64
+            slug: windows-arm64
+            os: windows-11-arm
+            archs_env: CIBW_ARCHS_WINDOWS
+            archs_val: ARM64
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build native wheels with cibuildwheel
+        uses: pypa/cibuildwheel@v3
+        env:
+          BYNAT_REQUIRE_NATIVE: "1"
+          ${{ matrix.archs_env }}: ${{ matrix.archs_val }}
+        with:
+          output-dir: wheelhouse
+
+      - name: Upload wheel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.slug }}
+          path: wheelhouse/*.whl
+
+  verify_artifacts:
+    needs: [build_sdist, build_wheels]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install twine
+        run: python -m pip install --upgrade twine
+
+      - name: Check distribution metadata with twine
+        run: python -m twine check --strict dist/*
+
+      - name: Verify full native wheel matrix and metadata
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          dist = Path("dist")
+          sdists = sorted(dist.glob("*.tar.gz"))
+          wheels = sorted(dist.glob("*.whl"))
+          assert len(sdists) == 1, f"expected 1 sdist, found {sdists}"
+
+          py_tags = ("cp311", "cp312", "cp313", "cp314")
+          plat_tags = (
+              "win_amd64",
+              "win_arm64",
+              "manylinux_2_28_x86_64",
+              "manylinux_2_28_aarch64",
+              "macosx_11_0_arm64",
+              "macosx_11_0_x86_64",
+          )
+
+          found_names = {w.name for w in wheels}
+          assert not any("py3-none-any" in n for n in found_names), f"unexpected pure-Python wheel: {sorted(found_names)}"
+          assert not any(n.endswith(("-linux_x86_64.whl", "-linux_aarch64.whl")) for n in found_names), f"unrepaired linux wheel: {sorted(found_names)}"
+
+          for py_tag in py_tags:
+              for plat_tag in plat_tags:
+                  suffix = f"-{py_tag}-{py_tag}-{plat_tag}.whl"
+                  matches = [w for w in wheels if w.name.endswith(suffix)]
+                  assert len(matches) == 1, f"expected 1 wheel for {suffix}, found {matches}"
+
+          for wheel in wheels:
+              with zipfile.ZipFile(wheel) as zf:
+                  names = zf.namelist()
+                  native_bins = [
+                      n for n in names
+                      if n.startswith("bynat/_internal/_native_ext") and Path(n).suffix in {".pyd", ".so"}
+                  ]
+                  assert len(native_bins) == 1, f"{wheel.name}: expected 1 native binary, found {native_bins}"
+                  assert not any(n.startswith("bynat/_internal/_native/") for n in names), f"{wheel.name}: leaked _native/ sources"
+                  meta_name = next(n for n in names if n.endswith(".dist-info/METADATA"))
+                  meta = zf.read(meta_name).decode("utf-8")
+                  assert "Requires-Dist: numpy>=1.26" in meta, f"{wheel.name}: missing numpy>=1.26"
+                  assert "Requires-Dist: pandas>=2.2" in meta, f"{wheel.name}: missing pandas>=2.2"
+                  assert "Classifier: Operating System :: OS Independent" in meta, f"{wheel.name}: missing OS Independent classifier"
+
+          print(f"Verified {len(sdists)} sdist and {len(wheels)} native wheels.")
+          PY
+
+  publish:
+    needs: [verify_artifacts]
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bynat/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

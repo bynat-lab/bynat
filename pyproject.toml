@@ -37,8 +37,7 @@ keywords = [
 classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "Operating System :: Microsoft :: Windows",
-    "Operating System :: POSIX :: Linux",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
@@ -135,10 +134,20 @@ wheel.platlib = false
 
 [tool.cibuildwheel]
 build = "cp311-* cp312-* cp313-* cp314-*"
-skip = "*-win32 *-manylinux_i686 *-musllinux_*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_* cp313t-* cp314t-*"
 environment = { BYNAT_REQUIRE_NATIVE = "1" }
 test-requires = ["pytest"]
-test-command = "python -c \"import bynat; from bynat._internal import native_kernels as nk; assert nk.NATIVE_AVAILABLE\" && pytest {project}/tests/unit/test_audit_regressions.py"
+test-command = "python -c \"import bynat, numpy, pandas; from bynat._internal import native_kernels as nk; assert 'site-packages' in bynat.__file__; assert nk.NATIVE_AVAILABLE is True; assert nk.NATIVE_LOAD_STATUS == 'loaded'; assert nk.NATIVE_LOAD_ERROR is None\" && pytest --import-mode=importlib {project}/tests/unit/test_native_kernels.py {project}/tests/unit/native/test_native_kernels.py {project}/tests/unit/test_audit_regressions.py"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { BYNAT_REQUIRE_NATIVE = "1", MACOSX_DEPLOYMENT_TARGET = "11.0" }
+
+[tool.cibuildwheel.windows]
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
 
 [tool.ruff]
 target-version = "py311"

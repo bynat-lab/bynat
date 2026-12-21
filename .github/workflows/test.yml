@@ -26,7 +26,6 @@ jobs:
       - name: Lint library, tests, and benchmarks
         run: ruff check bynat tests benchmarks
 
-      # Repository tooling is checked separately; tools/ is not library package source.
       - name: Lint repository tools
         run: ruff check tools
 
@@ -72,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
         python-version: ["3.11", "3.13"]
     steps:
       - name: Check out repository
@@ -84,9 +83,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package and test tooling
+        env:
+          BYNAT_REQUIRE_NATIVE: "1"
         run: python -m pip install . pytest pytest-cov hypothesis build scikit-build-core nanobind
 
       - name: Build wheel and source distribution
+        env:
+          BYNAT_REQUIRE_NATIVE: "1"
         run: python -m build
 
       - name: Compile package and tests
@@ -97,6 +100,7 @@ jobs:
         run: |
           python -m pytest --cov=bynat --cov-branch --cov-report=term-missing --cov-report=xml
           python tools/verify_installed_wheel.py
+          python tools/verify_installed_wheel.py --fallback
 
       - name: Run test suite (matrix leg)
         if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.11'

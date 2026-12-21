@@ -2,48 +2,74 @@
 
 import importlib
 import logging
+import warnings
+from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
+
+NativeLoadStatus = Literal["loaded", "unavailable", "failed"]
 
 logger = logging.getLogger(__name__)
 
 
-def _load_native_ext() -> ModuleType | None:
-    """Import the optional compiled extension or fall back cleanly.
+def _has_native_binary() -> bool:
+    """Return whether a compiled ``_native_ext`` binary sits next to this module.
 
     Returns:
-        The loaded ``bynat._internal._native_ext`` module when available, or
-        ``None`` when the extension is absent or cannot be loaded due to an
-        import or shared-library error.
+        ``True`` if a ``_native_ext*.pyd`` or ``_native_ext*.so`` file exists
+        in ``bynat/_internal/``, otherwise ``False``.
+    """
+    package_dir = Path(__file__).resolve().parent
+    return any(package_dir.glob("_native_ext*.pyd")) or any(
+        package_dir.glob("_native_ext*.so")
+    )
+
+
+def _load_native_ext() -> tuple[ModuleType | None, NativeLoadStatus, str | None]:
+    """Import the optional compiled extension and classify its load state.
+
+    Returns:
+        A tuple ``(module, status, error)`` where ``status`` is ``"loaded"``
+        when the binary imported cleanly, ``"unavailable"`` when no compiled
+        binary is installed, and ``"failed"`` when a binary is present or a
+        transitive import/shared-library error occurred.
     """
     try:
-        return importlib.import_module("bynat._internal._native_ext")
+        return importlib.import_module("bynat._internal._native_ext"), "loaded", None
     except ModuleNotFoundError as exc:
-        if exc.name == "bynat._internal._native_ext":
-            return None
-        logger.warning(
-            "Native extension bynat._internal._native_ext could not be loaded (%s); "
-            "falling back to pure-Python implementation.",
-            exc,
+        if exc.name == "bynat._internal._native_ext" and not _has_native_binary():
+            return None, "unavailable", None
+        message = (
+            f"Native extension bynat._internal._native_ext could not be loaded ({exc}); "
+            "falling back to pure-Python implementation."
         )
-        return None
+        logger.warning("%s", message)
+        warnings.warn(message, RuntimeWarning, stacklevel=2)
+        return None, "failed", str(exc)
     except (ImportError, OSError) as exc:
-        logger.warning(
-            "Native extension bynat._internal._native_ext could not be loaded (%s); "
-            "falling back to pure-Python implementation.",
-            exc,
+        message = (
+            f"Native extension bynat._internal._native_ext could not be loaded ({exc}); "
+            "falling back to pure-Python implementation."
         )
-        return None
+        logger.warning("%s", message)
+        warnings.warn(message, RuntimeWarning, stacklevel=2)
+        return None, "failed", str(exc)
 
 
-_native_ext: ModuleType | None = _load_native_ext()
+_native_ext: ModuleType | None
+NATIVE_LOAD_STATUS: NativeLoadStatus
+NATIVE_LOAD_ERROR: str | None
+_native_ext, NATIVE_LOAD_STATUS, NATIVE_LOAD_ERROR = _load_native_ext()
 
 NATIVE_AVAILABLE: bool = _native_ext is not None
 
 __all__ = [
     "NATIVE_AVAILABLE",
+    "NATIVE_LOAD_ERROR",
+    "NATIVE_LOAD_STATUS",
+    "NativeLoadStatus",
     "native_first_literal_matches",
     "native_grouped_iqr_outliers",
     "native_hierarchical_modes",

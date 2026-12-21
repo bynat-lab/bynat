@@ -21,8 +21,15 @@ pytestmark = pytest.mark.unit
 def test_native_extension_flag_matches_loaded_state():
     assert isinstance(NATIVE_AVAILABLE, bool)
     assert (native_kernels._native_ext is not None) is NATIVE_AVAILABLE
-    if os.environ.get("BYNAT_VERIFY_SITE_PACKAGES"):
+    expected_status = "loaded" if NATIVE_AVAILABLE else "unavailable"
+    assert native_kernels.NATIVE_LOAD_STATUS == expected_status
+    assert native_kernels.NATIVE_LOAD_ERROR is None
+    if os.environ.get("BYNAT_VERIFY_FALLBACK") == "1":
+        assert NATIVE_AVAILABLE is False
+        assert native_kernels.NATIVE_LOAD_STATUS == "unavailable"
+    elif os.environ.get("BYNAT_VERIFY_SITE_PACKAGES"):
         assert NATIVE_AVAILABLE is True
+        assert native_kernels.NATIVE_LOAD_STATUS == "loaded"
 
 
 def test_native_wrappers_return_none_when_extension_unavailable(monkeypatch):

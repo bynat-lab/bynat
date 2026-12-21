@@ -14,6 +14,8 @@ from .column_stats import (
 from .keys import cache_has_value, cache_lookup_value, cache_value_key, dedupe_key
 from .native_kernels import (
     NATIVE_AVAILABLE,
+    NATIVE_LOAD_ERROR,
+    NATIVE_LOAD_STATUS,
     native_first_literal_matches,
     native_grouped_iqr_outliers,
     native_hierarchical_modes,
@@ -26,6 +28,8 @@ from .types import is_named_type_from_module
 
 __all__ = [
     'NATIVE_AVAILABLE',
+    'NATIVE_LOAD_ERROR',
+    'NATIVE_LOAD_STATUS',
     'cache_has_value',
     'cache_lookup_value',
     'cache_value_key',

@@ -46,8 +46,7 @@ numeric_range_scan_kernel(
             const bool above = has_max && (max_inclusive ? (v > max_val) : (v >= max_val));
             if (below) {
                 has_below = true;
-            }
-            if (above) {
+            } else if (above) {
                 has_above = true;
             }
             if (below || above) {

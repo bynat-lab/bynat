@@ -65,6 +65,44 @@ def _validate_tie_breaker(tie_breaker: object) -> ModeTieBreaker:
     return cast(ModeTieBreaker, tie_breaker)
 
 
+def _take_codes_with_na(
+    index: pd.Index,
+    codes: np.ndarray,
+    target_dtype: Any,
+) -> pd.Series:
+    """Take values from ``index`` by integer codes, mapping ``-1`` to NA across pandas versions.
+
+    Args:
+        index: Unique values indexed by non-negative integer codes.
+        codes: Integer code array where ``-1`` denotes a missing value.
+        target_dtype: Desired dtype of the resulting Series.
+
+    Returns:
+        pd.Series: Series populated from ``index`` with ``-1`` mapped to NA.
+    """
+    if codes.size == 0 or not bool((codes < 0).any()):
+        return pd.Series(index.take(codes), dtype=target_dtype)
+    dtype = index.dtype
+    if (
+        pd.api.types.is_datetime64_any_dtype(dtype)
+        or pd.api.types.is_timedelta64_dtype(dtype)
+        or isinstance(dtype, pd.PeriodDtype)
+    ):
+        fill_value: Any = pd.NaT
+    elif isinstance(dtype, pd.api.extensions.ExtensionDtype) and not isinstance(
+        dtype, pd.CategoricalDtype
+    ):
+        fill_value = pd.NA
+    else:
+        fill_value = np.nan
+        if pd.api.types.is_integer_dtype(dtype):
+            index = index.astype(np.float64)
+    return pd.Series(
+        index.take(codes, allow_fill=True, fill_value=fill_value),
+        dtype=target_dtype if not (fill_value is np.nan and pd.api.types.is_integer_dtype(target_dtype)) else np.float64,
+    )
+
+
 def _iter_hierarchical_modes(
     source_df: pd.DataFrame,
     valid_group: list[Any],
@@ -137,10 +175,16 @@ def _iter_hierarchical_modes(
                 continue
             data: dict[Any, Any] = {}
             for col_idx, col in enumerate(level_cols):
-                col_values = group_uniques[col_idx].take(out_g_codes[:, col_idx], allow_fill=True)
-                data[col] = pd.Series(col_values, dtype=non_null[col].dtype)
-            val_values = val_uniques_idx.take(out_v_codes, allow_fill=True)
-            data[value_col] = pd.Series(val_values, dtype=non_null[value_col].dtype)
+                data[col] = _take_codes_with_na(
+                    group_uniques[col_idx],
+                    out_g_codes[:, col_idx],
+                    non_null[col].dtype,
+                )
+            data[value_col] = _take_codes_with_na(
+                val_uniques_idx,
+                out_v_codes,
+                non_null[value_col].dtype,
+            )
             yield level_cols.copy(), pd.DataFrame(data)
         return
 

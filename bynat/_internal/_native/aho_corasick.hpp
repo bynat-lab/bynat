@@ -246,7 +246,8 @@ remove_literal_keywords_kernel(
                     continue;
                 }
                 current = orig;
-                for (const auto& ac : automata) {
+                for (std::size_t g = 0; g < automata.size(); ++g) {
+                    const auto& ac = automata[g];
                     const std::size_t len = current.size();
                     if (len == 0) {
                         break;
@@ -276,22 +277,23 @@ remove_literal_keywords_kernel(
                         }
                     }
 
-                    if (!any_hit) {
-                        continue;
-                    }
-
-                    next_buf.clear();
-                    next_buf.reserve(len);
-                    std::size_t pos = 0;
-                    while (pos < len) {
-                        if (best_prio[pos] != kNoMatch) {
-                            pos += std::max<std::size_t>(best_len[pos], 1);
-                        } else {
-                            next_buf.push_back(current[pos]);
-                            ++pos;
+                    if (any_hit) {
+                        next_buf.clear();
+                        next_buf.reserve(len);
+                        std::size_t pos = 0;
+                        while (pos < len) {
+                            if (best_prio[pos] != kNoMatch) {
+                                pos += std::max<std::size_t>(best_len[pos], 1);
+                            } else {
+                                next_buf.push_back(current[pos]);
+                                ++pos;
+                            }
                         }
+                        current.swap(next_buf);
                     }
-                    current.swap(next_buf);
+                    if (g + 1 < automata.size()) {
+                        current = collapse_and_strip_ascii(current);
+                    }
                 }
                 results[i] = collapse_and_strip_ascii(current);
             }

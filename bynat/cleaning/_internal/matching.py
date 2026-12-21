@@ -173,8 +173,10 @@ def apply_removal_patterns(series: pd.Series, patterns: Sequence[re.Pattern]) ->
     for value in uniques:
         stripped = value
 
-        for compiled in patterns:
+        for idx, compiled in enumerate(patterns):
             stripped = compiled.sub('', stripped)
+            if idx + 1 < len(patterns):
+                stripped = _WHITESPACE.sub(' ', stripped).strip()
 
         cleaned[value] = _WHITESPACE.sub(' ', stripped).strip()
 
@@ -221,8 +223,10 @@ def apply_literal_removals(
                 ]
                 for idx in fallback_indices:
                     stripped = unique_list[idx]
-                    for compiled in compiled_patterns:
+                    for g_idx, compiled in enumerate(compiled_patterns):
                         stripped = compiled.sub('', stripped)
+                        if g_idx + 1 < len(compiled_patterns):
+                            stripped = _WHITESPACE.sub(' ', stripped).strip()
                     cleaned_list[idx] = _WHITESPACE.sub(' ', stripped).strip()
             return text.map(dict(zip(uniques, cleaned_list)))
 

@@ -47,6 +47,7 @@
   - Pass `unique_examples=False` if you want repeated values to show up.
   - `max_examples` sets how many examples each violation shows. The default is 3.
 - **Install all optional extras at once.** Added the `all` optional dependency group (`pip install "bynat[all]"`), which combines the dependencies of `translation`, `geocoding`, `currency`, `categorization`, `nlp`, and `sql`.
+- **Configurable mode tie-breaking.** Added `tie_breaker` (`"sorted"` default matching pandas' sorted mode output, or `"first"` selecting the earliest occurring tied value in the original data) to `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from` across the shared functions, `BaseData`, and `df.bynat`.
 
 ### Changed
 

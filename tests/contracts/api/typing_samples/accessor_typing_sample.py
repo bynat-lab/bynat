@@ -52,7 +52,15 @@ frame.bynat.drop_by_substring("unused", bogus=True)  # type: ignore[call-overloa
 
 # --- Fixed-choice literals and inplace on the accessor surface ---
 assert_type(frame.bynat.fill_missing("value", strategy="mean"), pd.DataFrame)
-assert_type(frame.bynat.fill_missing("value", strategy="mod", inplace=True), None)
+assert_type(frame.bynat.fill_missing("value", strategy="mod", tie_breaker="first", inplace=True), None)
+assert_type(
+    frame.bynat.get_hierarchical_stats("value", strategy="mode", tie_breaker="sorted"),
+    pd.DataFrame,
+)
+assert_type(
+    frame.bynat.get_hierarchical_stats("value", strategy="mode", tie_breaker="first"),
+    pd.DataFrame,
+)
 assert_type(
     frame.bynat.move_column("value", "country", position="before"), pd.DataFrame
 )
@@ -68,6 +76,8 @@ from bynat.cleaning import BaseData  # noqa: E402
 base = BaseData(frame)
 assert_type(base.fill_missing("value", strategy="mean"), BaseData)
 assert_type(base.fill_missing("value", strategy="mean", inplace=True), None)
+assert_type(base.fill_missing("value", strategy="mode", tie_breaker="first"), BaseData)
+assert_type(base.get_hierarchical_stats("value", strategy="mode", tie_breaker="first"), pd.DataFrame)
 assert_type(base.move_column("value", "country", position="after"), BaseData)
 assert_type(base.drop_by_substring("unused", False), BaseData)
 assert_type(base.drop_by_substring("unused", True), None)
@@ -76,6 +86,8 @@ assert_type(base.drop_by_substring("unused", True), None)
 from bynat.cleaning import _stats  # noqa: E402
 
 assert_type(_stats.fill_missing(frame, "value", strategy="median"), DataFrame)
+assert_type(_stats.fill_missing(frame, "value", strategy="mode", tie_breaker="first"), DataFrame)
+assert_type(_stats.get_hierarchical_stats(frame, "value", strategy="mode", tie_breaker="sorted"), pd.DataFrame)
 
 
 # --- Validation facades return a ValidationReport, not a frame ---

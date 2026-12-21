@@ -978,8 +978,17 @@ Details:
 - `group_key` is always a tuple with one value per hierarchy column, including single-column levels such as `("EG",)`.
 - Null group keys are kept.
 - `mean` and `median` need numeric targets and raise pandas' `TypeError` otherwise.
-- `mode` works for any hashable values and breaks ties by first occurrence.
+- `mode` works for any hashable values. Ties default to pandas-compatible sorted mode output (`tie_breaker="sorted"`); pass `tie_breaker="first"` to select the tied value that appears earliest in the original data.
 - Target columns cannot also be hierarchy columns.
+
+```python
+first_mode = salaries.bynat.get_hierarchical_stats(
+    "title",
+    strategy="mode",
+    hierarchy_cols=["country"],
+    tie_breaker="first",
+)
+```
 
 #### Choosing the output type
 
@@ -1151,14 +1160,15 @@ Translation, geocoding, currency conversion, and NLP. See [Enrichment with exter
 | --- | --- | --- |
 | `handle_outliers` | `*target_cols`, keyword-only `hierarchy_cols`, `min_samples=5`, `get_hierarchical_stats=False` | Replaces hierarchical-IQR outliers with `NaN`, relaxing the grouping hierarchy step by step. |
 | `drop_outliers` | `*target_cols`, keyword-only `hierarchy_cols`, `min_samples=5`, `get_hierarchical_stats=False` | Drops rows that contain hierarchical-IQR outliers. Rows are dropped by position, so duplicated index labels are safe. |
-| `fill_missing` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `get_hierarchical_stats=False` | Fills missing values step by step through a grouping hierarchy, using `median`, `mean`, `mode`, or the alias `mod`. |
-| `fill_missing_from` | `dataset`, `*target_cols`, `match_cols=None`, `targets=None`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `get_hierarchical_stats=False` | Imputes missing values using statistics calculated exclusively from a reference DataFrame. |
-| `get_hierarchical_stats` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `output_type=None` | Returns one statistic row per group, hierarchy level, target, and strategy. See [Hierarchical statistics](#hierarchical-statistics) for the output schema and `output_type` values. |
+| `fill_missing` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"`, `get_hierarchical_stats=False` | Fills missing values step by step through a grouping hierarchy, using `median`, `mean`, `mode`, or the alias `mod`. |
+| `fill_missing_from` | `dataset`, `*target_cols`, `match_cols=None`, `targets=None`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"`, `get_hierarchical_stats=False` | Imputes missing values using statistics calculated exclusively from a reference DataFrame. |
+| `get_hierarchical_stats` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `tie_breaker="sorted"`, `output_type=None` | Returns one statistic row per group, hierarchy level, target, and strategy. See [Hierarchical statistics](#hierarchical-statistics) for the output schema and `output_type` values. |
 
 #### Hierarchical missing value imputation
 
 - `min_samples=1`: a group only supplies an imputation statistic if it has at least this many non-null observations; otherwise missing rows fall through to the next (coarser) hierarchy level.
 - `fallback_global=False`: when `True`, any missing values that remain after the hierarchy is exhausted are filled using the column-wide statistic (same strategy).
+- `tie_breaker="sorted"`: for `strategy="mode"` (and `"mod"`), `"sorted"` (default) matches pandas' sorted mode output, while `"first"` selects the tied value that appears earliest in the original data (or in the reference `dataset` for `fill_missing_from`).
 - Calling `fill_missing` with `hierarchy_cols=None` and `fallback_global=True` performs plain column-wide imputation.
 - Unfilled values remain `NaN` by default.
 

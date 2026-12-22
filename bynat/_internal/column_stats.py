@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .keys import dedupe_key
+from .keys import dedupe_key, equality_key
 from .native_kernels import native_numeric_stats
 from .scalars import clean_scalar
 
@@ -552,14 +552,66 @@ def compute_distinct_count(
         return int(non_null.map(dedupe_key).nunique(dropna=True))
 
 
+def _unhashable_object_positions(
+    df: pd.DataFrame, positions: list[int]
+) -> list[int]:
+    """Return the positions of the given columns that hold an unhashable value.
+
+    Hashing a tuple of the column's values calls ``hash`` on every cell in a
+    single C-level pass and raises ``TypeError`` at the first value that cannot
+    be hashed, which is the same test pandas applies when it builds the hashtable
+    behind ``DataFrame.duplicated``.
+
+    Args:
+        df (pd.DataFrame): The DataFrame to probe.
+        positions (list[int]): Positional indices of the columns to probe.
+
+    Returns:
+        list[int]: The positions whose column holds at least one unhashable cell.
+    """
+    unhashable: list[int] = []
+    for position in positions:
+        try:
+            hash(tuple(df.iloc[:, position].to_numpy(dtype=object)))
+        except TypeError:
+            unhashable.append(position)
+    return unhashable
+
+
+def _canonicalise_object_columns(
+    df: pd.DataFrame, positions: list[int]
+) -> pd.DataFrame:
+    """Return a shallow copy of ``df`` with selected columns keyed by :func:`equality_key`.
+
+    Args:
+        df (pd.DataFrame): The DataFrame to copy.
+        positions (list[int]): Positional indices of the columns to normalise.
+
+    Returns:
+        pd.DataFrame: A new frame whose selected columns hold hashable keys.
+    """
+    deduped_df = df.copy(deep=False)
+    for position in positions:
+        deduped_df.isetitem(
+            position,
+            deduped_df.iloc[:, position].map(equality_key).to_numpy(dtype=object),
+        )
+    return deduped_df
+
+
 def compute_duplicate_rows(df: pd.DataFrame) -> int:
     """Count duplicate rows in a DataFrame using ``keep='first'`` semantics.
 
     The first occurrence of each unique row is treated as canonical and not
-    counted; every subsequent identical row is counted as a duplicate. If the
-    DataFrame contains unhashable cell values (e.g., ``list`` or ``dict``),
-    only object columns are normalized via :func:`_dedupe_key` before checking
-    for duplicates.
+    counted; every subsequent identical row is counted as a duplicate.
+
+    Rows are duplicates when their values compare equal under Python ``==``,
+    with ``NaN`` treated as equal to ``NaN``. Cells that cannot be hashed
+    (e.g. ``list``, ``dict`` or ``set``) are first replaced by
+    :func:`equality_key`, which keeps those comparison rules and makes the cells
+    hashable. The result therefore does not depend on how many columns the frame
+    has, and ``[1]``, ``[1.0]`` and ``[True]`` count as one value. Frames with no
+    unhashable cell are compared by pandas directly.
 
     Args:
         df (pd.DataFrame): The DataFrame to inspect for duplicate rows.
@@ -569,14 +621,17 @@ def compute_duplicate_rows(df: pd.DataFrame) -> int:
     """
     if df.empty or len(df.columns) == 0:
         return 0
+    if len(df.columns) == 1:
+        return int(df.iloc[:, 0].duplicated(keep="first").sum())
     try:
         return int(df.duplicated(keep="first").sum())
     except TypeError:
-        deduped_df = df.copy(deep=False)
-        for position in range(len(deduped_df.columns)):
-            col_series = deduped_df.iloc[:, position]
-            if col_series.dtype == object:
-                deduped_df.isetitem(
-                    position, col_series.map(dedupe_key).to_numpy(dtype=object)
-                )
+        object_positions = [
+            position
+            for position, dtype in enumerate(df.dtypes)
+            if pd.api.types.is_object_dtype(dtype)
+        ]
+        unhashable_positions = _unhashable_object_positions(df, object_positions)
+        positions = unhashable_positions or object_positions
+        deduped_df = _canonicalise_object_columns(df, positions)
         return int(deduped_df.duplicated(keep="first").sum())

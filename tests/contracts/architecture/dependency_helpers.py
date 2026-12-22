@@ -110,7 +110,6 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
         "_suggestions"
     }),
     ("bynat.validation._suggestions", "bynat._internal"): frozenset({
-        "compute_distinct_count",
         "compute_numeric_stats",
         "clean_scalar",
     }),

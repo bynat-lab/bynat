@@ -101,6 +101,31 @@ def test_suggest_rules_unique_float_exception_and_minimum_size():
     assert "unique" in suggest_rules(with_missing)["value"]
 
 
+def test_suggest_rules_unique_unhashable_values_are_not_unique():
+    df = pd.DataFrame({"value": [[1], [2], [3]]})
+
+    assert "unique" not in suggest_rules(df)["value"]
+
+
+def test_suggest_rules_defers_cleaning_high_cardinality_object_values(monkeypatch):
+    from bynat.validation._internal import inference
+
+    df = pd.DataFrame({"value": pd.Series([f"value-{index}" for index in range(100)], dtype=object)})
+
+    def fail_cleaning(value):
+        raise AssertionError(f"clean_scalar called for {value!r}")
+
+    monkeypatch.setattr(inference, "clean_scalar", fail_cleaning)
+    assert suggest_rules(df, max_allowed_values=10) == {
+        "value": {
+            "required": True,
+            "dtype": "string",
+            "not_null": True,
+            "unique": True,
+        }
+    }
+
+
 def test_suggest_rules_range_numeric_non_bool():
     df = pd.DataFrame({
         "integer": [1, 2, 3],

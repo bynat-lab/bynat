@@ -27,6 +27,7 @@ from .details import (
 from .dtypes import is_real_numeric_dtype, matches_dtype_kind
 from .inference import (
     collect_distinct_values,
+    count_distinct_if_hashable,
     has_unrepresentable_values,
     infer_dtype_rule,
     is_hashable_series,
@@ -52,6 +53,7 @@ __all__ = [
     "append_examples",
     "collapse_whitespace",
     "collect_distinct_values",
+    "count_distinct_if_hashable",
     "describe_ambiguous_column",
     "describe_custom_error",
     "describe_custom_failed",

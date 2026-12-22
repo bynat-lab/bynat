@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .keys import dedupe_key, equality_key
+from .keys import dedupe_key, equality_key, missing_kind
 from .native_kernels import native_numeric_stats
 from .scalars import clean_scalar
 
@@ -552,51 +552,45 @@ def compute_distinct_count(
         return int(non_null.map(dedupe_key).nunique(dropna=True))
 
 
-def _unhashable_object_positions(
-    df: pd.DataFrame, positions: list[int]
-) -> list[int]:
-    """Return the positions of the given columns that hold an unhashable value.
+def _column_needs_key(series: pd.Series) -> bool:
+    """Return whether an object column must be keyed before ``duplicated``.
 
-    Hashing a tuple of the column's values calls ``hash`` on every cell in a
-    single C-level pass and raises ``TypeError`` at the first value that cannot
-    be hashed, which is the same test pandas applies when it builds the hashtable
-    behind ``DataFrame.duplicated``.
+    A column needs the key when it holds an unhashable cell or when its missing
+    values are of more than one kind.
 
     Args:
-        df (pd.DataFrame): The DataFrame to probe.
-        positions (list[int]): Positional indices of the columns to probe.
+        series (pd.Series): An object-dtype column.
 
     Returns:
-        list[int]: The positions whose column holds at least one unhashable cell.
+        bool: True when the column must be canonicalised.
     """
-    unhashable: list[int] = []
-    for position in positions:
-        try:
-            hash(tuple(df.iloc[:, position].to_numpy(dtype=object)))
-        except TypeError:
-            unhashable.append(position)
-    return unhashable
+    try:
+        hash(tuple(series.to_numpy(dtype=object)))
+    except TypeError:
+        return True
+    null_mask = series.isna()
+    if not null_mask.any():
+        return False
+    return len({missing_kind(value) for value in series[null_mask]}) > 1
 
 
-def _canonicalise_object_columns(
-    df: pd.DataFrame, positions: list[int]
-) -> pd.DataFrame:
-    """Return a shallow copy of ``df`` with selected columns keyed by :func:`equality_key`.
+def _canonicalise_columns(df: pd.DataFrame, positions: list[int]) -> pd.DataFrame:
+    """Return a shallow copy with selected columns keyed by :func:`equality_key`.
 
     Args:
         df (pd.DataFrame): The DataFrame to copy.
-        positions (list[int]): Positional indices of the columns to normalise.
+        positions (list[int]): Positional indices of the columns to key.
 
     Returns:
         pd.DataFrame: A new frame whose selected columns hold hashable keys.
     """
-    deduped_df = df.copy(deep=False)
+    keyed_df = df.copy(deep=False)
     for position in positions:
-        deduped_df.isetitem(
+        keyed_df.isetitem(
             position,
-            deduped_df.iloc[:, position].map(equality_key).to_numpy(dtype=object),
+            keyed_df.iloc[:, position].map(equality_key).to_numpy(dtype=object),
         )
-    return deduped_df
+    return keyed_df
 
 
 def compute_duplicate_rows(df: pd.DataFrame) -> int:
@@ -605,13 +599,9 @@ def compute_duplicate_rows(df: pd.DataFrame) -> int:
     The first occurrence of each unique row is treated as canonical and not
     counted; every subsequent identical row is counted as a duplicate.
 
-    Rows are duplicates when their values compare equal under Python ``==``,
-    with ``NaN`` treated as equal to ``NaN``. Cells that cannot be hashed
-    (e.g. ``list``, ``dict`` or ``set``) are first replaced by
-    :func:`equality_key`, which keeps those comparison rules and makes the cells
-    hashable. The result therefore does not depend on how many columns the frame
-    has, and ``[1]``, ``[1.0]`` and ``[True]`` count as one value. Frames with no
-    unhashable cell are compared by pandas directly.
+    Rows are duplicates when their values compare equal under Python ``==``.
+    Object columns are keyed when unhashable cells or mixed missing-value kinds
+    would make pandas' result depend on frame width.
 
     Args:
         df (pd.DataFrame): The DataFrame to inspect for duplicate rows.
@@ -621,17 +611,19 @@ def compute_duplicate_rows(df: pd.DataFrame) -> int:
     """
     if df.empty or len(df.columns) == 0:
         return 0
-    if len(df.columns) == 1:
-        return int(df.iloc[:, 0].duplicated(keep="first").sum())
-    try:
-        return int(df.duplicated(keep="first").sum())
-    except TypeError:
-        object_positions = [
+    object_positions = [
+        position
+        for position, dtype in enumerate(df.dtypes)
+        if pd.api.types.is_object_dtype(dtype)
+    ]
+    if any(_column_needs_key(df.iloc[:, position]) for position in object_positions):
+        positions = [
             position
-            for position, dtype in enumerate(df.dtypes)
-            if pd.api.types.is_object_dtype(dtype)
+            for position in object_positions
+            if df.iloc[:, position].isna().any()
+            or _column_needs_key(df.iloc[:, position])
         ]
-        unhashable_positions = _unhashable_object_positions(df, object_positions)
-        positions = unhashable_positions or object_positions
-        deduped_df = _canonicalise_object_columns(df, positions)
-        return int(deduped_df.duplicated(keep="first").sum())
+        return int(
+            _canonicalise_columns(df, positions).duplicated(keep="first").sum()
+        )
+    return int(df.duplicated(keep="first").sum())

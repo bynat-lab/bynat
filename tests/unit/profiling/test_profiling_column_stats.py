@@ -469,15 +469,6 @@ def test_duplicate_rows_leaves_the_input_frame_unchanged():
     assert df["values"].tolist() == values
 
 
-def test_duplicate_rows_falls_back_when_the_probe_reports_hashable(monkeypatch):
-    from bynat._internal import column_stats
-
-    df = pd.DataFrame({"values": [[1], [1.0], [True]], "context": ["x"] * 3})
-    monkeypatch.setattr(column_stats, "_unhashable_object_positions", lambda *_: [])
-
-    assert compute_duplicate_rows(df) == 2
-
-
 def test_duplicate_rows_matches_single_column_profile_when_unhashable():
     df = pd.DataFrame({"tags": [[1], [1.0], [True]], "other": ["same"] * 3})
 

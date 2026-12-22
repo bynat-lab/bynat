@@ -10,6 +10,7 @@ import pandas as pd
 __all__ = [
     'dedupe_key',
     'equality_key',
+    'missing_kind',
     'cache_value_key',
     'cache_has_value',
     'cache_lookup_value',
@@ -42,65 +43,108 @@ def dedupe_key(value: Any) -> Any:
     return value
 
 
-_LIST_KEY = object()
-_TUPLE_KEY = object()
-_SET_KEY = object()
-_DICT_KEY = object()
+_IDENTITY_TAG = object()
+_LIST_TAG = object()
+_TUPLE_TAG = object()
+_SET_TAG = object()
+_FROZENSET_TAG = object()
+_DICT_TAG = object()
+_OPAQUE_TAG = object()
+_NONE_KEY = object()
 _NAN_KEY = object()
-_NAT_KEY = object()
 _NA_KEY = object()
-_OPAQUE_KEY = object()
+_NAT_KEY = object()
 
 
-def equality_key(value: Any) -> Any:
-    """Return a hashable stand-in that keeps the value's own ``==`` semantics.
+def missing_kind(value: Any) -> str | None:
+    """Return which kind of missing value ``value`` is, or ``None`` if not missing.
 
-    :func:`dedupe_key` serialises containers to JSON, so it treats ``[1]`` and
-    ``[1.0]`` as different values. This key does the opposite: it maps a value
-    to something hashable whose ``==`` agrees with Python's ``==`` on the
-    original values, so ``[1]``, ``[1.0]`` and ``[True]`` all produce one key.
-    Container kinds stay apart, so a list and a tuple with the same items remain
-    different values, as they are under ``==``.
+    Args:
+        value (Any): The value to classify.
 
-    Values that are not equal to themselves map to one sentinel per kind, so
-    ``NaN`` matches ``NaN``, ``NaT`` matches ``NaT`` and ``pd.NA`` matches
-    ``pd.NA``. Distinct kinds do not match each other.
+    Returns:
+        str | None: ``"none"``, ``"nan"``, ``"na"``, ``"nat"``, or ``None``.
+    """
+    if value is None:
+        return "none"
+    if value is pd.NA:
+        return "na"
+    if value is pd.NaT:
+        return "nat"
+    if isinstance(value, (float, np.floating)) and value != value:
+        return "nan"
+    if isinstance(value, (np.datetime64, np.timedelta64)) and np.isnat(value):
+        return "nat"
+    return None
+
+
+_MISSING_KEYS = {
+    "none": _NONE_KEY,
+    "nan": _NAN_KEY,
+    "na": _NA_KEY,
+    "nat": _NAT_KEY,
+}
+
+
+def equality_key(value: Any, *, nested: bool = False) -> Any:
+    """Return a hashable stand-in that keeps Python's ``==`` semantics.
+
+    A value that is not equal to itself (``NaN``, ``NaT``, ``pd.NA``) is keyed
+    by identity inside containers, because Python compares container elements
+    with an identity check before equality. At the top level it is keyed by
+    missing kind, so ``NaN`` matches ``NaN`` while other missing kinds stay
+    distinct. Container kinds have separate tags. An otherwise unhashable
+    opaque value falls back to its type name and ``repr``.
 
     Args:
         value (Any): Value to normalize.
+        nested (bool): Whether the value sits inside a container. Defaults to False.
 
     Returns:
-        Any: A hashable value that preserves ``==`` for duplicate detection.
+        Any: A hashable value whose ``==`` matches Python's ``==`` on the inputs.
     """
-    if isinstance(value, float):
-        return _NAN_KEY if value != value else value
-    if isinstance(value, np.floating):
-        return _NAN_KEY if value != value else value
-    if value is pd.NA:
-        return _NA_KEY
-    if value is pd.NaT:
-        return _NAT_KEY
-    if isinstance(value, (np.datetime64, np.timedelta64)):
-        return _NAT_KEY if np.isnat(value) else value
+    kind = missing_kind(value)
+    if kind is not None:
+        if nested:
+            return (_IDENTITY_TAG, id(value))
+        return _MISSING_KEYS[kind]
     if isinstance(value, np.ndarray):
-        return (_LIST_KEY, tuple(equality_key(item) for item in value.tolist()))
-    if isinstance(value, (list, tuple)):
-        kind = _LIST_KEY if isinstance(value, list) else _TUPLE_KEY
-        return (kind, tuple(equality_key(item) for item in value))
-    if isinstance(value, (set, frozenset)):
-        return (_SET_KEY, frozenset(equality_key(item) for item in value))
+        if value.ndim == 0:
+            return equality_key(value.item(), nested = nested)
+        return (
+            _LIST_TAG,
+            tuple(equality_key(item, nested = True) for item in value.tolist()),
+        )
+    if isinstance(value, list):
+        return (
+            _LIST_TAG,
+            tuple(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, tuple):
+        return (
+            _TUPLE_TAG,
+            tuple(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, set):
+        return (_SET_TAG, frozenset(equality_key(item, nested = True) for item in value))
+    if isinstance(value, frozenset):
+        return (
+            _FROZENSET_TAG,
+            frozenset(equality_key(item, nested = True) for item in value),
+        )
     if isinstance(value, dict):
         items = [
-            (equality_key(key), equality_key(item)) for key, item in value.items()
+            (equality_key(key, nested = True), equality_key(item, nested = True))
+            for key, item in value.items()
         ]
         try:
-            return (_DICT_KEY, frozenset(items))
+            return (_DICT_TAG, frozenset(items))
         except TypeError:
-            return (_DICT_KEY, tuple(sorted(items, key = repr)))
+            return (_DICT_TAG, tuple(sorted(items, key = repr)))
     try:
         hash(value)
     except TypeError:
-        return (_OPAQUE_KEY, type(value).__qualname__, repr(value))
+        return (_OPAQUE_TAG, type(value).__qualname__, repr(value))
     return value
 
 

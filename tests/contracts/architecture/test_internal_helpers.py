@@ -96,9 +96,11 @@ def test_equality_key_preserves_python_equality():
 def test_equality_key_matches_nan_and_keeps_missing_kinds_apart():
     keys_module = importlib.import_module("bynat._internal.keys")
 
-    assert keys_module.equality_key([float("nan")]) == keys_module.equality_key(
-        [np.nan]
-    )
+    first_nan = float("nan")
+    second_nan = float("nan")
+    assert keys_module.equality_key(first_nan) == keys_module.equality_key(second_nan)
+    assert keys_module.equality_key([first_nan]) == keys_module.equality_key([first_nan])
+    assert keys_module.equality_key([first_nan]) != keys_module.equality_key([second_nan])
     assert keys_module.equality_key(pd.NaT) == keys_module.equality_key(
         np.datetime64("NaT", "ns")
     )

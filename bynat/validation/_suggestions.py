@@ -4,7 +4,7 @@ This module owns the per-column logic behind :func:`bynat.validation.suggest_rul
 It is internal and is not part of the public API.
 """
 
-from typing import cast
+from typing import Any, cast
 
 import pandas as pd
 from pandas.api import types as ptypes
@@ -30,6 +30,30 @@ from ._types import (
 )
 
 __all__ = ["build_suggestion"]
+
+
+def _clean_distinct_values(values: list[Any]) -> list[Any] | None:
+    """Clean distinct values, returning ``None`` if a value cannot be converted.
+
+    Cleaning runs only when an ``allowed`` rule can still be emitted, so a
+    value that refuses conversion (for example an ``int`` subclass whose
+    ``__int__`` raises ``TypeError``) degrades to no ``allowed`` rule instead
+    of failing the whole suggestion. Only ``TypeError`` is treated as an
+    unrepresentable value; any other exception propagates.
+
+    Args:
+        values: Distinct non-null values, in first-seen order.
+
+    Returns:
+        The cleaned values, or ``None`` when a value raised ``TypeError``.
+    """
+    cleaned: list[Any] = []
+    for value in values:
+        try:
+            cleaned.append(clean_scalar(value))
+        except TypeError:
+            return None
+    return cleaned
 
 
 def build_suggestion(
@@ -103,11 +127,16 @@ def build_suggestion(
                 0 < len(distinct) <= max_allowed_values
                 and len(distinct) < len(non_null) / 2
             ):
-                values = sort_distinct_values(
-                    [clean_scalar(value) for value in distinct]
+                cleaned_values = _clean_distinct_values(distinct)
+                values = (
+                    sort_distinct_values(cleaned_values)
+                    if cleaned_values is not None
+                    else None
                 )
-                if not has_unrepresentable_values(series, non_null=non_null) and all(
-                    is_supported_allowed_value(value) for value in values
+                if (
+                    values is not None
+                    and not has_unrepresentable_values(series, non_null=non_null)
+                    and all(is_supported_allowed_value(value) for value in values)
                 ):
                     rules["allowed"] = cast(list[AllowedValue], values)
 

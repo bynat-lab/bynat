@@ -47,13 +47,17 @@
   - Pass `unique_examples=False` if you want repeated values to show up.
   - `max_examples` sets how many examples each violation shows. The default is 3.
 - **Install all optional extras at once.** Added the `all` optional dependency group (`pip install "bynat[all]"`), which combines the dependencies of `translation`, `geocoding`, `currency`, `categorization`, `nlp`, and `sql`.
+- **Configurable mode tie-breaking.** Added `tie_breaker` (`"sorted"` default matching pandas' sorted mode output, or `"first"` selecting the earliest occurring tied value in the original data) to `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from` across the shared functions, `BaseData`, and `df.bynat`.
+- **Native C++20 accelerator kernels (`bynat._internal._native_ext`).** Switched packaging to `scikit-build-core` + `nanobind` (keeping runtime dependencies at `numpy` and `pandas` only) with automatic pure-Python fallback for numeric profiling statistics, grouped IQR outlier detection, ASCII Aho-Corasick literal keyword extraction/removal, bottom-up hierarchical mode rollups, and single-pass `NumericRange` validation scans. See `docs/PERFORMANCE_REPORT.md` for Release benchmarks and head-to-head comparisons against pandas.
 
 ### Changed
 
 - **Faster profiling and saving.** `profile()` is quicker on text columns, and `save_to_json` is quicker at noticing that a file hasn't changed. The results are the same as before.
+- **Broad Phase 1 & Phase 2 performance improvements.** Added `Violation._from_position_array`, per-validation `ValidationFrameCache`, `O(1)` mixed-object `AllowedValues` probing, and a boolean fast path for `Custom` rules; replaced full-cache `deepcopy` checkpoints in `CacheManager` with incremental `O(delta)` baseline updates; fused numeric quantiles and reused `value_counts()` for `distinct_count` in `profile()` while scoping unhashable duplicate fallbacks to `object` columns; replaced repeated raw-row mode sorts with bottom-up count rollups and sparse missing-row merges in `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from`; deduplicated `truncate_after_substring`, combined `extract_keywords` removal passes, switched `split_list_objects` to single-pass extraction, and combined `apply_filters` predicates into a single mask.
 
 ### Fixed
 
+- **Duplicate-row counts follow cell values.** Profiling now treats all missing values as equal, including inside containers. Lists, tuples, dictionaries, and ndarrays remain distinct kinds; ndarray shape matters, while sets and frozensets count as the same kind.
 - **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
 - **Different values no longer share a cache entry.** The cache key format now tags non-string types so values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key and can't return another's result. Old entries stored under the legacy `str(value)` key format are read once on lookup while newly written entries use the new tagged format.
 - **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.

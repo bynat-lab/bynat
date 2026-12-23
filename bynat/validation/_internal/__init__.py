@@ -27,6 +27,7 @@ from .details import (
 from .dtypes import is_real_numeric_dtype, matches_dtype_kind
 from .inference import (
     collect_distinct_values,
+    count_distinct_if_hashable,
     has_unrepresentable_values,
     infer_dtype_rule,
     is_hashable_series,
@@ -34,18 +35,25 @@ from .inference import (
     supports_allowed_rule,
 )
 from .positions import (
+    ValidationFrameCache,
     any_missing_mask,
     locate_single_column,
     missing_value_positions,
 )
-from .unique_groups import unique_key_groups, unique_violation_positions
+from .unique_groups import (
+    unique_key_groups,
+    unique_violation_arrays,
+    unique_violation_positions,
+)
 
 __all__ = [
     "ExampleOptions",
+    "ValidationFrameCache",
     "any_missing_mask",
     "append_examples",
     "collapse_whitespace",
     "collect_distinct_values",
+    "count_distinct_if_hashable",
     "describe_ambiguous_column",
     "describe_custom_error",
     "describe_custom_failed",
@@ -72,6 +80,7 @@ __all__ = [
     "sort_distinct_values",
     "supports_allowed_rule",
     "unique_key_groups",
+    "unique_violation_arrays",
     "unique_violation_positions",
     "validate_frame_labels",
     "validate_missing_policy",

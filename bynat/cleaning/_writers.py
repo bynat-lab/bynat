@@ -47,10 +47,13 @@ def write_json(
     if not resolved_path:
         raise ValueError("file_path cannot be empty.")
 
-    export_df = df.copy()
-
-    for col in export_df.select_dtypes(include = ['datetime', 'datetimetz']).columns:
-        export_df[col] = export_df[col].dt.strftime('%Y-%m-%d %H:%M:%S')
+    datetime_cols = list(df.select_dtypes(include = ['datetime', 'datetimetz']).columns)
+    if append or datetime_cols:
+        export_df = df.copy()
+        for col in datetime_cols:
+            export_df[col] = export_df[col].dt.strftime('%Y-%m-%d %H:%M:%S')
+    else:
+        export_df = df
 
     is_append_successful = False
     new_rows_count = len(export_df)
@@ -62,7 +65,6 @@ def write_json(
             existing_df = pd.read_json(resolved_path, orient = orient)
 
         except ValueError as e:
-            # Overwriting here would silently destroy the existing file.
             raise ValueError(
                 f"Cannot append to '{resolved_path}': it is not readable as orient='{orient}' JSON."
             ) from e
@@ -75,11 +77,14 @@ def write_json(
             duplicate_mask = combined_df.duplicated()
 
         except TypeError:
-            # Lists and dicts are unhashable, so compare object columns by a JSON key.
             dedupe_view = combined_df.copy(deep = False)
 
-            for col in dedupe_view.select_dtypes(include = 'object').columns:
-                dedupe_view[col] = dedupe_view[col].map(dedupe_key)
+            for position in range(len(dedupe_view.columns)):
+                col_series = dedupe_view.iloc[:, position]
+                if col_series.dtype == object:
+                    dedupe_view.isetitem(
+                        position, col_series.map(dedupe_key).to_numpy(dtype=object)
+                    )
 
             duplicate_mask = dedupe_view.duplicated()
 
@@ -177,7 +182,6 @@ def write_sql(
 
     export_df = df.copy()
 
-    # Normalize timezone-aware datetimes for SQL drivers that do not accept timezone-aware pandas dtypes.
     for col in export_df.select_dtypes(include = ['datetimetz']).columns:
         export_df[col] = export_df[col].dt.tz_localize(None)
 

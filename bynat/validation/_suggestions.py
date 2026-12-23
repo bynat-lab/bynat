@@ -4,18 +4,18 @@ This module owns the per-column logic behind :func:`bynat.validation.suggest_rul
 It is internal and is not part of the public API.
 """
 
-from typing import cast
+from typing import Any, cast
 
 import pandas as pd
 from pandas.api import types as ptypes
 
-from bynat._internal import clean_scalar, compute_distinct_count, compute_numeric_stats
+from bynat._internal import clean_scalar, compute_numeric_stats
 
 from ._internal import (
     collect_distinct_values,
+    count_distinct_if_hashable,
     has_unrepresentable_values,
     infer_dtype_rule,
-    is_hashable_series,
     is_real_numeric_dtype,
     is_supported_allowed_value,
     normalize_column_label,
@@ -30,6 +30,30 @@ from ._types import (
 )
 
 __all__ = ["build_suggestion"]
+
+
+def _clean_distinct_values(values: list[Any]) -> list[Any] | None:
+    """Clean distinct values, returning ``None`` if a value cannot be converted.
+
+    Cleaning runs only when an ``allowed`` rule can still be emitted, so a
+    value that refuses conversion (for example an ``int`` subclass whose
+    ``__int__`` raises ``TypeError``) degrades to no ``allowed`` rule instead
+    of failing the whole suggestion. Only ``TypeError`` is treated as an
+    unrepresentable value; any other exception propagates.
+
+    Args:
+        values: Distinct non-null values, in first-seen order.
+
+    Returns:
+        The cleaned values, or ``None`` when a value raised ``TypeError``.
+    """
+    cleaned: list[Any] = []
+    for value in values:
+        try:
+            cleaned.append(clean_scalar(value))
+        except TypeError:
+            return None
+    return cleaned
 
 
 def build_suggestion(
@@ -69,24 +93,23 @@ def build_suggestion(
     for position, column in enumerate(normalized_columns):
         series = df.iloc[:, position]
         rules: SuggestionColumn = {"required": True}
-        dtype_rule = infer_dtype_rule(series)
+        na_mask = series.isna()
+        has_missing = bool(na_mask.any())
+        non_null = series[~na_mask] if has_missing else series
+        dtype_rule = infer_dtype_rule(series, non_null=non_null)
         if dtype_rule is not None:
             rules["dtype"] = dtype_rule
         if len(df) == 0:
             schema[column] = rules
             continue
 
-        if not bool(series.isna().any()):
+        if not has_missing:
             rules["not_null"] = True
 
-        non_null = series.dropna()
-        if (
-            len(non_null) >= 2
-            and not ptypes.is_float_dtype(series.dtype)
-            and is_hashable_series(non_null)
-            and compute_distinct_count(series) == len(non_null)
-        ):
-            rules["unique"] = True
+        if len(non_null) >= 2 and not ptypes.is_float_dtype(series.dtype):
+            distinct_count = count_distinct_if_hashable(non_null)
+            if distinct_count is not None and distinct_count == len(non_null):
+                rules["unique"] = True
 
         if is_real_numeric_dtype(series.dtype):
             stats = compute_numeric_stats(series)
@@ -99,14 +122,21 @@ def build_suggestion(
                 }
 
         if supports_allowed_rule(series.dtype):
-            distinct = collect_distinct_values(series)
+            distinct = collect_distinct_values(series, non_null=non_null, clean=False)
             if (
                 0 < len(distinct) <= max_allowed_values
                 and len(distinct) < len(non_null) / 2
             ):
-                values = sort_distinct_values(distinct)
-                if not has_unrepresentable_values(series) and all(
-                    is_supported_allowed_value(value) for value in values
+                cleaned_values = _clean_distinct_values(distinct)
+                values = (
+                    sort_distinct_values(cleaned_values)
+                    if cleaned_values is not None
+                    else None
+                )
+                if (
+                    values is not None
+                    and not has_unrepresentable_values(series, non_null=non_null)
+                    and all(is_supported_allowed_value(value) for value in values)
                 ):
                     rules["allowed"] = cast(list[AllowedValue], values)
 

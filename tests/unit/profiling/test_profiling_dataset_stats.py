@@ -59,3 +59,9 @@ def test_duplicate_rows_with_unhashable_cells():
     assert rep.dataset.duplicate_proportion == 1 / 3
     assert rep.columns["meta"].distinct_count == 2
     assert rep.columns["tags"].distinct_count == 2
+
+
+def test_duplicate_rows_for_a_lone_unhashable_column_matches_the_full_frame():
+    df = pd.DataFrame({"tags": [[1], [1.0], [True]], "other": ["same"] * 3})
+
+    assert df.bynat.profile("tags").dataset.duplicate_rows == df.bynat.profile().dataset.duplicate_rows

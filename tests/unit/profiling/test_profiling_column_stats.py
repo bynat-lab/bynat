@@ -4,7 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bynat._internal.column_stats import compute_categorical_stats
+from bynat._internal.column_stats import (
+    compute_categorical_stats,
+    compute_duplicate_rows,
+)
 from bynat.profiling import profile
 
 _SINGLE_TYPE_INFERRED_LABELS: set[str] = {
@@ -380,3 +383,93 @@ def test_categorical_memory_and_immutability_empty_frame():
     assert int(df.memory_usage(deep=True).sum()) == expected_total_memory
     assert int(df["cat"].memory_usage(deep=True)) == expected_col_memory
     pd.testing.assert_frame_equal(df, original)
+
+
+def test_duplicate_rows_is_independent_of_column_count():
+    values = [[1], [1.0], [1], [True]]
+    single_column = pd.DataFrame({"values": values})
+    with_constant_column = pd.DataFrame({"values": values, "context": ["x"] * 4})
+
+    assert compute_duplicate_rows(single_column) == 3
+    assert compute_duplicate_rows(with_constant_column) == 3
+    assert int(single_column.duplicated().sum()) == 3
+
+
+def test_duplicate_rows_treats_int_and_float_inside_lists_as_equal():
+    df = pd.DataFrame({"values": [[1], [1.0], [1], [True]]})
+
+    assert compute_duplicate_rows(df) == 3
+
+
+def test_duplicate_rows_keeps_lists_and_tuples_apart():
+    df = pd.DataFrame({"values": [[1], (1,), [1]]})
+
+    assert compute_duplicate_rows(df) == 1
+
+
+def test_duplicate_rows_counts_repeated_lists_and_dicts():
+    df = pd.DataFrame(
+        {
+            "values": [{"a": 1, "b": [2]}, {"b": [2.0], "a": 1.0}],
+            "context": ["same", "same"],
+        }
+    )
+
+    assert compute_duplicate_rows(df) == 1
+
+
+def test_duplicate_rows_treats_nan_inside_lists_as_equal():
+    df = pd.DataFrame({"values": [[1], [np.nan], [1], [np.nan]]})
+
+    assert compute_duplicate_rows(df) == 2
+
+
+def test_duplicate_rows_normalizes_nan_and_none_inside_lists():
+    df = pd.DataFrame({"values": [[np.nan], [None], [np.nan]]})
+
+    assert compute_duplicate_rows(df) == 2
+
+
+def test_duplicate_rows_handles_ndarray_cells():
+    df = pd.DataFrame({"values": [np.array([1]), np.array([1.0])]})
+
+    assert compute_duplicate_rows(df) == 1
+
+
+def test_duplicate_rows_handles_unhashable_cells_without_a_known_kind():
+    class UnhashableCell:
+        __hash__ = None
+
+        def __repr__(self) -> str:
+            return "same-cell"
+
+    df = pd.DataFrame(
+        {"values": [UnhashableCell(), UnhashableCell()], "context": ["x", "x"]}
+    )
+
+    assert compute_duplicate_rows(df) == 1
+
+
+def test_duplicate_rows_matches_pandas_for_hashable_frames():
+    df = pd.DataFrame(
+        {
+            "numbers": pd.Series([1, 1.0, True, 2], dtype=object),
+            "labels": ["same", "same", "same", "other"],
+        }
+    )
+
+    assert compute_duplicate_rows(df) == int(df.duplicated().sum())
+
+
+def test_duplicate_rows_leaves_the_input_frame_unchanged():
+    values = [[1], [1.0], [True]]
+    df = pd.DataFrame({"values": values, "context": ["x", "x", "x"]})
+
+    assert compute_duplicate_rows(df) == 2
+    assert df["values"].tolist() == values
+
+
+def test_duplicate_rows_matches_single_column_profile_when_unhashable():
+    df = pd.DataFrame({"tags": [[1], [1.0], [True]], "other": ["same"] * 3})
+
+    assert profile(df, ["tags"]).dataset.duplicate_rows == profile(df).dataset.duplicate_rows

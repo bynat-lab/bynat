@@ -18,12 +18,12 @@ import pandas as pd
 
 from bynat._internal import (
     compute_boolean_stats,
-    compute_categorical_stats,
+    compute_categorical_summary,
     compute_datetime_stats,
     compute_distinct_count,
     compute_duplicate_rows,
     compute_numeric_stats,
-    compute_other_stats,
+    compute_other_summary,
     detect_column_kind,
 )
 from bynat._internal.suggestions import suggest_closest
@@ -39,8 +39,6 @@ __all__ = [
 
 _STATS_BY_KIND: dict[str, Callable[..., dict[str, Any]]] = {
     "numeric": compute_numeric_stats,
-    "categorical": compute_categorical_stats,
-    "boolean": compute_boolean_stats,
     "datetime": compute_datetime_stats,
 }
 
@@ -100,13 +98,21 @@ def build_column_profile(series: pd.Series, name: Any, row_count: int) -> Column
         ColumnProfile: The populated profile for the column. Proportions are
         ``0.0`` when their denominator is zero.
     """
-    kind, inferred_type = detect_column_kind(series)
     missing_count = int(series.isna().sum())
     non_null_count = row_count - missing_count
     non_null = series if missing_count == 0 else series.dropna()
-    distinct_count = compute_distinct_count(series, non_null=non_null)
+    kind, inferred_type = detect_column_kind(series, non_null=non_null)
 
-    stats_fn = _STATS_BY_KIND.get(kind, compute_other_stats)
+    if kind == "categorical":
+        stats, distinct_count = compute_categorical_summary(series, non_null=non_null)
+    elif kind == "boolean":
+        stats = compute_boolean_stats(series, non_null=non_null)
+        distinct_count = int(stats["true_count"] > 0) + int(stats["false_count"] > 0)
+    elif kind in _STATS_BY_KIND:
+        distinct_count = compute_distinct_count(series, non_null=non_null)
+        stats = _STATS_BY_KIND[kind](series, non_null=non_null)
+    else:
+        stats, distinct_count = compute_other_summary(series, non_null=non_null)
 
     return ColumnProfile(
         name=name,
@@ -121,7 +127,7 @@ def build_column_profile(series: pd.Series, name: Any, row_count: int) -> Column
             float(distinct_count / non_null_count) if non_null_count > 0 else 0.0
         ),
         is_unique=bool(non_null_count > 0 and distinct_count == non_null_count),
-        stats=stats_fn(series, non_null=non_null),
+        stats=stats,
     )
 
 

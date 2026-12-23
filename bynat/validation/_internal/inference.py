@@ -13,6 +13,7 @@ from .._types import DTypeKind
 
 __all__ = [
     "collect_distinct_values",
+    "count_distinct_if_hashable",
     "has_unrepresentable_values",
     "infer_dtype_rule",
     "is_hashable_series",
@@ -21,11 +22,15 @@ __all__ = [
 ]
 
 
-def infer_dtype_rule(series: pd.Series) -> DTypeKind | None:
+def infer_dtype_rule(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> DTypeKind | None:
     """Return a dtype rule that matches the column's dtype, if one applies.
 
     Args:
         series: The column to inspect.
+        non_null: Optional precomputed non-null slice of ``series``. When
+            ``None``, ``series.dropna()`` is computed.
 
     Returns:
         ``"bool"``, ``"integer"``, ``"float"``, ``"string"``,
@@ -47,7 +52,7 @@ def infer_dtype_rule(series: pd.Series) -> DTypeKind | None:
     if ptypes.is_float_dtype(dtype):
         return "float"
     if ptypes.is_object_dtype(dtype):
-        non_null = series.dropna()
+        non_null = series.dropna() if non_null is None else non_null
         # An empty object column has no non-string values to contradict the
         # string kind, and a missing-only object column is safely typed as
         # string rather than left without a dtype.
@@ -94,13 +99,46 @@ def supports_allowed_rule(dtype: Any) -> bool:
     )
 
 
-def collect_distinct_values(series: pd.Series) -> list[Any]:
-    """Return distinct non-null values, or an empty list when unhashable."""
-    non_null = series.dropna()
+def count_distinct_if_hashable(non_null: pd.Series) -> int | None:
+    """Count distinct non-null values, or return ``None`` when unhashable.
+
+    Args:
+        non_null: The column with nulls already removed.
+
+    Returns:
+        The number of distinct values, or ``None`` when the values cannot be
+        hashed (for example ``list`` or ``dict`` cells).
+    """
     try:
-        return [clean_scalar(value) for value in non_null.unique()]
+        return int(non_null.nunique())
+    except TypeError:
+        return None
+
+
+def collect_distinct_values(
+    series: pd.Series, *, non_null: pd.Series | None = None, clean: bool = True
+) -> list[Any]:
+    """Return distinct non-null values, or an empty list when unhashable.
+
+    Args:
+        series: The column to inspect.
+        non_null: Optional precomputed non-null slice of ``series``. When
+            ``None``, ``series.dropna()`` is computed.
+        clean: Whether to pass each value through :func:`clean_scalar`.
+            Defaults to True.
+
+    Returns:
+        The distinct values in first-seen order, or ``[]`` when the column
+        holds unhashable values.
+    """
+    non_null = series.dropna() if non_null is None else non_null
+    try:
+        unique = non_null.unique()
     except TypeError:
         return []
+    if not clean:
+        return list(unique)
+    return [clean_scalar(value) for value in unique]
 
 
 def sort_distinct_values(values: list[Any]) -> list[Any]:
@@ -119,7 +157,9 @@ def sort_distinct_values(values: list[Any]) -> list[Any]:
         return sorted(values, key=lambda value: (type(value).__name__, repr(value)))
 
 
-def has_unrepresentable_values(series: pd.Series) -> bool:
+def has_unrepresentable_values(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> bool:
     """Return whether a column has values that an ``allowed`` rule cannot carry.
 
     Object columns can hold dates, times, timedeltas, and containers. Those
@@ -129,13 +169,21 @@ def has_unrepresentable_values(series: pd.Series) -> bool:
     scalar numbers are accepted because :func:`clean_scalar` turns them into
     plain Python numbers. Non-finite floats are rejected because ``NaN`` and
     ``inf`` cannot round-trip cleanly as ``allowed`` candidates.
+
+    Args:
+        series: The column to inspect.
+        non_null: Optional precomputed non-null slice of ``series``. When
+            ``None``, ``series.dropna()`` is computed.
+
+    Returns:
+        bool: True when at least one value cannot be carried by ``allowed``.
     """
     if isinstance(series.dtype, pd.StringDtype):
         return False
     candidates = (
         series.cat.categories
         if isinstance(series.dtype, pd.CategoricalDtype)
-        else series.dropna()
+        else (series.dropna() if non_null is None else non_null)
     )
     for value in candidates:
         if isinstance(value, (float, np.floating)) and not math.isfinite(float(value)):

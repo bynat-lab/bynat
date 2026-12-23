@@ -20,7 +20,7 @@ from ._evaluators import (
     numeric_range_violations,
     unique_violations,
 )
-from ._internal import ExampleOptions, validate_frame_labels
+from ._internal import ExampleOptions, ValidationFrameCache, validate_frame_labels
 from ._schema import compile_schema
 from ._types import DEFAULT_MAX_EXAMPLES, Schema, SuggestionSchema
 from .results import CheckResult, ValidationReport
@@ -144,9 +144,12 @@ def run_validation(
         unique_examples=unique_examples,
         max_examples=max_examples,
     )
+    frame_cache = ValidationFrameCache(df)
 
     checks = tuple(
-        _evaluate_rule(rule_index, rule, df, options=options)
+        _evaluate_rule(
+            rule_index, rule, df, options=options, frame_cache=frame_cache
+        )
         for rule_index, rule in enumerate(rule_tuple)
     )
     return ValidationReport(checks)
@@ -158,6 +161,7 @@ def _evaluate_rule(
     df: pd.DataFrame,
     *,
     options: ExampleOptions,
+    frame_cache: ValidationFrameCache,
 ) -> CheckResult:
     """Evaluate one rule and build its check result.
 
@@ -166,6 +170,8 @@ def _evaluate_rule(
         rule: The configured rule to evaluate.
         df: The DataFrame to check against; it is never modified.
         options: Bundled example-selection options.
+        frame_cache: Per-validation cache for column lookups, missing masks,
+            and inferred dtypes.
 
     Returns:
         A :class:`~bynat.validation.CheckResult` with violations ordered by
@@ -184,16 +190,21 @@ def _evaluate_rule(
         ``missing_value``, ``incompatible_value``, then ``not_allowed``.
     """
     if isinstance(rule, RequiredColumns):
-        violations = missing_column_violations(rule.columns, df)
+        violations = missing_column_violations(
+            rule.columns, df, frame_cache=frame_cache
+        )
         result_columns = rule.columns
     elif isinstance(rule, NotNull):
-        violations = missing_value_violations(rule.columns, df)
+        violations = missing_value_violations(
+            rule.columns, df, frame_cache=frame_cache
+        )
         result_columns = rule.columns
     elif isinstance(rule, Unique):
         violations = unique_violations(
             rule,
             df,
             options=options,
+            frame_cache=frame_cache,
         )
         result_columns = rule.columns
     elif isinstance(rule, NumericRange):
@@ -201,6 +212,7 @@ def _evaluate_rule(
             rule,
             df,
             options=options,
+            frame_cache=frame_cache,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, AllowedValues):
@@ -208,6 +220,7 @@ def _evaluate_rule(
             rule,
             df,
             options=options,
+            frame_cache=frame_cache,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, Matches):
@@ -215,16 +228,16 @@ def _evaluate_rule(
             rule,
             df,
             options=options,
+            frame_cache=frame_cache,
         )
         result_columns = (rule.column,)
     elif isinstance(rule, DType):
-        violations = dtype_violations(rule, df)
+        violations = dtype_violations(rule, df, frame_cache=frame_cache)
         result_columns = (rule.column,)
     elif isinstance(rule, Custom):
-        violations = custom_violations(rule, df)
+        violations = custom_violations(rule, df, frame_cache=frame_cache)
         result_columns = rule.columns
     else:
-        # Defensive: the rule-type preflight accepts only _RULE_TYPES.
         raise NotImplementedError(
             f"Rule evaluation for {type(rule).__name__} is not implemented."
         )

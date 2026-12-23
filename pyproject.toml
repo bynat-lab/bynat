@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "bynat"
@@ -9,8 +9,8 @@ description = "A Python toolkit for simplifying data workflows."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "numpy",
-    "pandas",
+    "numpy>=1.26",
+    "pandas>=2.2",
 ]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -43,6 +43,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
@@ -98,12 +99,55 @@ Repository = "https://github.com/bynat-lab/bynat"
 Issues = "https://github.com/bynat-lab/bynat/issues"
 Changelog = "https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md"
 
-[tool.setuptools.packages.find]
-include = ["bynat*"]
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.25"
+cmake.build-type = "Release"
+cmake.source-dir = "bynat/_internal/_native"
+wheel.packages = ["bynat"]
+wheel.exclude = ["bynat/_internal/_native/**"]
+sdist.include = ["bynat/_internal/_native/**"]
+sdist.exclude = [
+    ".agents/**",
+    ".github/**",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "Settings/**",
+    "TRADEMARKS.md",
+    "assets/**",
+    "audit/**",
+    "benchmarks/**",
+    "cosmic-ray.toml",
+    "docs/**",
+    "graphify-out/**",
+    "tests/**",
+    "tools/**",
+]
 
-[tool.setuptools.package-data]
-bynat = ["py.typed"]
-"bynat._accessors" = ["*.pyi"]
+[[tool.scikit-build.overrides]]
+if.failed = true
+if.env.BYNAT_REQUIRE_NATIVE = false
+wheel.cmake = false
+wheel.platlib = false
+
+[tool.cibuildwheel]
+build = "cp311-* cp312-* cp313-* cp314-*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_* cp313t-* cp314t-*"
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
+test-requires = ["pytest"]
+test-command = "python -c \"import bynat, numpy, pandas; from bynat._internal import native_kernels as nk; assert 'site-packages' in bynat.__file__; assert nk.NATIVE_AVAILABLE is True; assert nk.NATIVE_LOAD_STATUS == 'loaded'; assert nk.NATIVE_LOAD_ERROR is None\" && pytest --import-mode=importlib {project}/tests/unit/test_native_kernels.py {project}/tests/unit/native/test_native_kernels.py {project}/tests/unit/test_audit_regressions.py"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { BYNAT_REQUIRE_NATIVE = "1", MACOSX_DEPLOYMENT_TARGET = "11.0" }
+
+[tool.cibuildwheel.windows]
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
 
 [tool.ruff]
 target-version = "py311"
@@ -155,6 +199,7 @@ files = [
     "bynat/_internal/__init__.py",
     "bynat/_internal/column_stats.py",
     "bynat/_internal/keys.py",
+    "bynat/_internal/native_kernels.py",
     "bynat/_internal/scalars.py",
     "bynat/_internal/types.py",
     "bynat/analytics/__init__.py",

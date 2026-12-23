@@ -76,7 +76,9 @@ def clean_scalar(val: Any) -> Any:
     return val
 
 
-def detect_column_kind(series: pd.Series) -> tuple[str, str]:
+def detect_column_kind(
+    series: pd.Series, *, non_null: pd.Series | None = None
+) -> tuple[str, str]:
     """Classify a Series into a broad kind and a fine-grained type.
 
     Inspects both the declared pandas ``dtype`` and the non-null values (via
@@ -87,6 +89,8 @@ def detect_column_kind(series: pd.Series) -> tuple[str, str]:
 
     Args:
         series (pd.Series): The column Series to classify.
+        non_null (pd.Series | None): Optional precomputed non-null slice of
+            ``series``. When ``None``, ``series.dropna()`` is computed.
 
     Returns:
         tuple[str, str]: A 2-tuple ``(kind, inferred_type)`` where:
@@ -97,7 +101,7 @@ def detect_column_kind(series: pd.Series) -> tuple[str, str]:
               (e.g., ``'integer'``, ``'floating'``, ``'string'``, ``'boolean'``,
               ``'datetime64'``, ``'mixed'``, or ``'empty'``).
     """
-    non_null = series.dropna()
+    non_null = series.dropna() if non_null is None else non_null
     if non_null.empty:
         if pd.api.types.is_bool_dtype(series.dtype):
             return "boolean", "boolean"

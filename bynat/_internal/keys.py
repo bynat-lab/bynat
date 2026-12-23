@@ -1,5 +1,6 @@
 """Key normalization and lookup helpers shared across bynat packages."""
 
+import datetime
 import json
 import math
 from typing import Any
@@ -9,6 +10,8 @@ import pandas as pd
 
 __all__ = [
     'dedupe_key',
+    'equality_key',
+    'missing_kind',
     'cache_value_key',
     'cache_has_value',
     'cache_lookup_value',
@@ -38,6 +41,105 @@ def dedupe_key(value: Any) -> Any:
     if isinstance(value, (list, dict, tuple)):
         return json.dumps(value, sort_keys = True, default = str)
 
+    return value
+
+
+_LIST_TAG = object()
+_TUPLE_TAG = object()
+_SET_TAG = object()
+_DICT_TAG = object()
+_ARRAY_TAG = object()
+_OPAQUE_TAG = object()
+_MISSING_KEY = object()
+_SCALAR_TYPES = frozenset({str, bytes, bool, int, float, complex, datetime.datetime})
+
+
+def missing_kind(value: Any) -> str | None:
+    """Return which kind of missing value ``value`` is, or ``None`` if not missing.
+
+    Args:
+        value (Any): The value to classify.
+
+    Returns:
+        str | None: ``"none"``, ``"nan"``, ``"na"``, ``"nat"``, or ``None``.
+    """
+    if value is None:
+        return "none"
+    if value is pd.NA:
+        return "na"
+    if value is pd.NaT:
+        return "nat"
+    if isinstance(value, (float, np.floating)) and value != value:
+        return "nan"
+    if isinstance(value, (np.datetime64, np.timedelta64)) and np.isnat(value):
+        return "nat"
+    return None
+
+
+def equality_key(value: Any, *, nested: bool = False) -> Any:
+    """Return a hashable key preserving value and container-kind equality.
+
+    Missing values share one key, including when nested in containers. Lists,
+    tuples, dictionaries, and arrays retain distinct kinds; arrays also retain
+    their shape. Sets and frozensets share a kind because only mutability differs.
+    An otherwise unhashable opaque value falls back to its type name and ``repr``.
+
+    Args:
+        value (Any): Value to normalize.
+        nested (bool): Whether the value sits inside a container. Defaults to False.
+
+    Returns:
+        Any: A hashable value whose ``==`` matches Python's ``==`` on the inputs.
+    """
+    kind = missing_kind(value)
+    if kind is not None:
+        return _MISSING_KEY
+    if isinstance(value, np.ndarray):
+        return (
+            _ARRAY_TAG,
+            value.shape,
+            equality_key(value.tolist(), nested = True),
+        )
+    if isinstance(value, list):
+        return (
+            _LIST_TAG,
+            tuple(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, tuple):
+        return (
+            _TUPLE_TAG,
+            tuple(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, set):
+        return (
+            _SET_TAG,
+            frozenset(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, frozenset):
+        return (
+            _SET_TAG,
+            frozenset(equality_key(item, nested = True) for item in value),
+        )
+    if isinstance(value, dict):
+        items = [
+            (equality_key(key, nested = True), equality_key(item, nested = True))
+            for key, item in value.items()
+        ]
+        try:
+            return (_DICT_TAG, frozenset(items))
+        except TypeError:
+            return (_DICT_TAG, tuple(sorted(items, key = repr)))
+    if nested and type(value) not in _SCALAR_TYPES and not isinstance(value, np.generic):
+        try:
+            is_missing = pd.isna(value)
+        except (TypeError, ValueError):
+            is_missing = False
+        if isinstance(is_missing, (bool, np.bool_)) and is_missing:
+            return _MISSING_KEY
+    try:
+        hash(value)
+    except TypeError:
+        return (_OPAQUE_TAG, type(value).__qualname__, repr(value))
     return value
 
 

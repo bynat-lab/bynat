@@ -110,7 +110,6 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
         "_suggestions"
     }),
     ("bynat.validation._suggestions", "bynat._internal"): frozenset({
-        "compute_distinct_count",
         "compute_numeric_stats",
         "clean_scalar",
     }),
@@ -136,13 +135,26 @@ PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {
     }),
     ("bynat.profiling._builders", "bynat._internal"): frozenset({
         "compute_numeric_stats",
-        "compute_categorical_stats",
+        "compute_categorical_summary",
         "compute_boolean_stats",
         "compute_datetime_stats",
-        "compute_other_stats",
+        "compute_other_summary",
         "compute_distinct_count",
         "compute_duplicate_rows",
         "detect_column_kind",
+    }),
+    ("bynat.cleaning._internal.hierarchy", "bynat._internal"): frozenset({
+        "native_grouped_iqr_outliers"
+    }),
+    ("bynat.cleaning._internal.matching", "bynat._internal"): frozenset({
+        "native_first_literal_matches",
+        "native_remove_literal_keywords",
+    }),
+    ("bynat.cleaning._stats", "bynat._internal"): frozenset({
+        "native_hierarchical_modes"
+    }),
+    ("bynat.validation._evaluators", "bynat._internal"): frozenset({
+        "native_numeric_range_scan"
     }),
     ("bynat.cleaning._columns", "bynat._internal.suggestions"): frozenset({
         "suggest_closest"

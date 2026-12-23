@@ -781,7 +781,7 @@ class BynatAccessor:
 
 
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
         r"""
         Impute missing values by progressively relaxing a grouping hierarchy.
 
@@ -791,6 +791,10 @@ class BynatAccessor:
                 last grouping column one level at a time until no grouping columns
                 remain or the column is fully imputed. The `mod` alias is
                 normalized to `mode`.
+            - For `mode` (and `mod`), `tie_breaker='sorted'` (default) selects the
+                first value according to pandas' sorted mode output, while
+                `tie_breaker='first'` selects the tied mode that appears earliest
+                in the original data.
             - Unfilled values remain `NaN` by default unless `fallback_global=True`
                 is set, in which case any remaining `NaN` values after exhausting the
                 hierarchy are filled using the column-wide statistic.
@@ -821,6 +825,10 @@ class BynatAccessor:
                 the column-wide statistic after the hierarchy is exhausted, or
                 perform column-wide imputation when `hierarchy_cols=None`.
                 Defaults to False.
+            tie_breaker (str): Tie-breaking strategy for `mode` (and `mod`). Use
+                `'sorted'` (default) to match pandas' sorted mode output, or
+                `'first'` to select the earliest occurring tied value in the
+                original data.
             get_hierarchical_stats (bool): If True, also return the existing
                 hierarchical statistics computed from the original data before
                 imputation. The requested `strategy` is used. Defaults to
@@ -832,9 +840,11 @@ class BynatAccessor:
             With `get_hierarchical_stats=True` and `inplace=False`, a `(frame, statistics)` tuple is returned; with `inplace=True` the wrapped DataFrame is mutated and the statistics DataFrame is returned instead of None.
 
         Raises:
-            ValueError: If `strategy` is not one of the supported values, or if
-                `min_samples` is not an integer greater than or equal to 1
-                (booleans are rejected).
+            TypeError: If `tie_breaker` is not a string.
+            ValueError: If `strategy` is not one of the supported values, if
+                `tie_breaker` is not `'sorted'` or `'first'`, or if `min_samples`
+                is not an integer greater than or equal to 1 (booleans are
+                rejected).
 
         Example:
         ```
@@ -848,17 +858,17 @@ class BynatAccessor:
         """
         ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[False] = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[False] = False) -> None: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
+    def fill_missing(self, *target_cols: Any, inplace: Literal[True], strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
     @overload
-    def fill_missing(self, *target_cols: Any, inplace: bool = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
+    def fill_missing(self, *target_cols: Any, inplace: bool = False, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
 
 
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[False] = False) -> pd.DataFrame:
         r"""
         Impute missing values using statistics calculated from a reference dataset.
 
@@ -872,6 +882,10 @@ class BynatAccessor:
                 When `hierarchy_cols` are specified, imputation evaluates the most
                 specific grouping level first, then progressively drops grouping columns
                 until the column is fully imputed or the hierarchy is exhausted.
+            - For `mode` (and `mod`), `tie_breaker='sorted'` (default) selects the
+                first value according to pandas' sorted mode output, while
+                `tie_breaker='first'` selects the tied mode that appears earliest
+                in `dataset`.
             - Groups in `dataset` with fewer than `min_samples` non-null observations
                 do not supply an imputation statistic, falling through to coarser levels.
                 If a group exists in `df` but has no matching rows (or insufficient samples)
@@ -921,6 +935,10 @@ class BynatAccessor:
                 the column-wide reference statistic after the hierarchy is
                 exhausted, or perform column-wide imputation when `hierarchy_cols=None`.
                 Defaults to False.
+            tie_breaker (str): Tie-breaking strategy for `mode` (and `mod`). Use
+                `'sorted'` (default) to match pandas' sorted mode output, or
+                `'first'` to select the earliest occurring tied value in the
+                reference dataset.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from `dataset`. Defaults to False.
 
@@ -934,10 +952,12 @@ class BynatAccessor:
             ValueError: If `dataset` is missing or empty, contains duplicate column
                 names, if `df` contains duplicate column names, if specified
                 columns are missing from either dataset, if target and hierarchy
-                columns overlap, or if `min_samples < 1`.
+                columns overlap, if `tie_breaker` is not `'sorted'` or `'first'`,
+                or if `min_samples < 1`.
             TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
-                dict or contains non-string keys/values, or if columns have
-                incompatible data types for numeric strategies.
+                dict or contains non-string keys/values, if `tie_breaker` is not a
+                string, or if columns have incompatible data types for numeric
+                strategies.
 
         Examples:
         ```
@@ -962,17 +982,17 @@ class BynatAccessor:
         """
         ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[False] = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[True]) -> tuple[pd.DataFrame, pd.DataFrame]: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[False] = False) -> None: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[False] = False) -> None: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: Literal[True], match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: Literal[True]) -> pd.DataFrame: ...
     @overload
-    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: bool = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
+    def fill_missing_from(self, dataset: Any, *target_cols: Any, inplace: bool = False, match_cols: dict[str, str] | None = None, targets: Any = None, strategy: Literal['median', 'mean', 'mode', 'mod'] = 'median', hierarchy_cols: list | str | None = None, min_samples: int = 1, fallback_global: bool = False, tie_breaker: Literal['sorted', 'first'] = 'sorted', get_hierarchical_stats: bool = False) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame] | None: ...
 
 
     @overload
-    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type[pd.DataFrame] | None = None) -> pd.DataFrame:
+    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, tie_breaker: Literal['sorted', 'first'] = 'sorted', output_type: type[pd.DataFrame] | None = None) -> pd.DataFrame:
         r"""
         Extract statistics for each progressively relaxed hierarchy level.
 
@@ -1003,8 +1023,10 @@ class BynatAccessor:
         ``mode`` excludes null target values and performs one grouped count per
         target and hierarchy level, avoiding an N*T melt intermediate at the
         cost of additional groupby operations. Groups without a non-null target
-        have no mode row, and ties use deterministic group-count ordering.
-        Null hierarchy values remain valid grouping keys.
+        have no mode row, and ties use pandas-compatible sorted mode ordering
+        by default (``tie_breaker="sorted"``) or first-occurrence ordering in
+        the original data when ``tie_breaker="first"``. Null hierarchy values
+        remain valid grouping keys.
 
         Args:
             *target_cols: Target columns from which statistics are extracted.
@@ -1019,6 +1041,10 @@ class BynatAccessor:
                 are removed while preserving their first-seen order. Each
                 successive level removes the last remaining grouping column.
                 Target columns may not overlap the valid hierarchy columns.
+            tie_breaker (str): Tie-breaking strategy for ``mode`` (and ``mod``).
+                Use ``'sorted'`` (default) to match pandas' sorted mode output,
+                or ``'first'`` to select the earliest occurring tied value in
+                the original data.
             output_type (type | None, optional): Result type. ``None`` uses
                 the type of ``df`` when supported, with a plain DataFrame
                 fallback. ``pandas.DataFrame``, ``dict``, and BaseData-family
@@ -1031,11 +1057,13 @@ class BynatAccessor:
 
         Raises:
             TypeError: If `strategy` is neither a string nor an iterable of
-                strings, or if `output_type` is not a supported type.
+                strings, if `tie_breaker` is not a string, or if `output_type` is
+                not a supported type.
             ValueError: If a requested strategy is not supported, if a strategy
-                iterable is empty, or if a target column overlaps a valid
-                hierarchy column. Construction errors from an explicitly
-                requested `output_type` propagate unchanged.
+                iterable is empty, if `tie_breaker` is not `'sorted'` or
+                `'first'`, or if a target column overlaps a valid hierarchy
+                column. Construction errors from an explicitly requested
+                `output_type` propagate unchanged.
 
             AssertionError: If emitted statistics contain duplicate logical keys.
 
@@ -1056,13 +1084,19 @@ class BynatAccessor:
                 hierarchy_cols="country",
                 output_type=dict,
             )
+            first_mode_stats = df.bynat.get_hierarchical_stats(
+                "title",
+                strategy="mode",
+                hierarchy_cols="country",
+                tie_breaker="first",
+            )
         ```
         """
         ...
     @overload
-    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type[dict]) -> HierarchicalStatsDict: ...
+    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, tie_breaker: Literal['sorted', 'first'] = 'sorted', output_type: type[dict]) -> HierarchicalStatsDict: ...
     @overload
-    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, output_type: type | None = None) -> pd.DataFrame | HierarchicalStatsDict: ...
+    def get_hierarchical_stats(self, *target_cols: Any, strategy: str | Iterable[str] = 'median', hierarchy_cols: list | str | None = None, tie_breaker: Literal['sorted', 'first'] = 'sorted', output_type: type | None = None) -> pd.DataFrame | HierarchicalStatsDict: ...
 
 
     @overload

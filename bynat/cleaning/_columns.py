@@ -188,12 +188,14 @@ def reorder_columns(df: FrameT, *first_cols: Any) -> FrameT:
     ```
 
     """
-    ordered = [col for col in first_cols if col in df.columns]
+    column_set = set(df.columns)
+    ordered = [col for col in first_cols if col in column_set]
 
     if not ordered:
         return df.copy()
 
-    final_order = ordered + [col for col in df.columns if col not in ordered]
+    ordered_set = set(ordered)
+    final_order = ordered + [col for col in df.columns if col not in ordered_set]
 
     return df[final_order]
 
@@ -324,7 +326,8 @@ def melt_transform_pivot(
         )
 
     if value_vars is None:
-        value_vars = [col for col in df.columns if col not in id_vars]
+        id_vars_set = set(id_vars)
+        value_vars = [col for col in df.columns if col not in id_vars_set]
 
     duplicate_value_vars = pd.Index(value_vars)
     if duplicate_value_vars.has_duplicates:
@@ -341,11 +344,12 @@ def melt_transform_pivot(
     if not value_vars:
         raise ValueError("value_vars must contain at least one column after excluding id_vars")
 
-    overlapping_vars = [col for col in value_vars if col in id_vars]
+    id_vars_set = set(id_vars)
+    overlapping_vars = [col for col in value_vars if col in id_vars_set]
     if overlapping_vars:
         raise ValueError(f"value_vars cannot include id_vars columns: {overlapping_vars}")
 
-    reserved_name_conflicts = [name for name in [var_name, value_name] if name in id_vars]
+    reserved_name_conflicts = [name for name in [var_name, value_name] if name in id_vars_set]
     if reserved_name_conflicts:
         raise ValueError(f"var_name and value_name cannot conflict with id_vars: {reserved_name_conflicts}")
 
@@ -461,7 +465,8 @@ def melt_transform_pivot(
             + suggest_closest(missing_pivot_columns[0], valid_pivot_columns)
         )
 
-    overlapping_pivot_columns = [col for col in pivot_columns_list if col in actual_pivot_index]
+    pivot_index_set = set(actual_pivot_index)
+    overlapping_pivot_columns = [col for col in pivot_columns_list if col in pivot_index_set]
     if overlapping_pivot_columns:
         raise ValueError(f"pivot_index and pivot_columns cannot contain the same columns: {overlapping_pivot_columns}")
 
@@ -470,7 +475,6 @@ def melt_transform_pivot(
             index = actual_pivot_index,
             columns = actual_pivot_columns,
             values = value_name,
-            # pandas-stubs lists only a subset of the accepted aggregation names.
             aggfunc = cast(Any, aggfunc)
         ).reset_index()
 
@@ -585,6 +589,56 @@ def _is_non_missing(value: Any) -> bool:
     return bool(pd.notna(value))
 
 
+def _extract_list_indices(
+    source_values: list[Any],
+    indices: list[int],
+    *,
+    explode_rows: bool,
+) -> list[Any]:
+    """Extract multiple indices from list-like cells in a single pass.
+
+    Args:
+        source_values (list[Any]): Raw column values to inspect.
+        indices (list[int]): Positional indices to read from each sequence cell.
+        explode_rows (bool): When True, return per-row lists of non-missing
+            extracted values; otherwise join non-blank stringified values with
+            ``', '``.
+
+    Returns:
+        list[Any]: Extracted per-row lists or joined strings aligned with
+        ``source_values``.
+    """
+    output: list[Any] = []
+    if explode_rows:
+        for cell in source_values:
+            if isinstance(cell, (list, tuple, str, bytes, np.ndarray)):
+                cell_len = len(cell)
+                extracted_row: list[Any] = []
+                for idx in indices:
+                    if -cell_len <= idx < cell_len:
+                        item = cell[idx]
+                        if _is_non_missing(item):
+                            extracted_row.append(item)
+                output.append(extracted_row)
+            else:
+                output.append([])
+        return output
+
+    for cell in source_values:
+        if isinstance(cell, (list, tuple, str, bytes, np.ndarray)):
+            cell_len = len(cell)
+            parts: list[str] = []
+            for idx in indices:
+                if -cell_len <= idx < cell_len:
+                    item = cell[idx]
+                    if _is_non_missing(item) and (text := str(item)).strip() != '':
+                        parts.append(text)
+            output.append(', '.join(parts))
+        else:
+            output.append('')
+    return output
+
+
 def split_list_objects(
     df: FrameT,
     source_col: str,
@@ -671,6 +725,7 @@ def split_list_objects(
 
     elif target_cols_and_indices:
         cols_to_explode = []
+        source_values: list[Any] | None = None
 
         for col, index in target_cols_and_indices.items():
             if index is None or index == 'all':
@@ -680,25 +735,13 @@ def split_list_objects(
                     cols_to_explode.append(col)
 
             elif isinstance(index, list):
-                extracted_parts = [result[source_col].str[i] for i in index]
-
+                if source_values is None:
+                    source_values = result[source_col].tolist()
+                result[col] = _extract_list_indices(
+                    source_values, index, explode_rows = explode_rows
+                )
                 if explode_rows:
-                    result[col] = [
-                        [item for item in row if _is_non_missing(item)]
-                        for row in zip(*extracted_parts)
-                    ]
-
                     cols_to_explode.append(col)
-
-                else:
-                    result[col] = [
-                        ', '.join(
-                            text
-                            for item in row
-                            if _is_non_missing(item) and (text := str(item)).strip() != ''
-                        )
-                        for row in zip(*extracted_parts)
-                    ]
 
             else:
                 result[col] = result[source_col].str[index]

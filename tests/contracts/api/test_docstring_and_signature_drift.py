@@ -52,19 +52,20 @@ def test_runtime_inspect_signature_and_help_preserved():
     assert "hierarchy_cols" in base_sig.parameters
     assert "min_samples" in base_sig.parameters
     assert "fallback_global" in base_sig.parameters
+    assert "tie_breaker" in base_sig.parameters
     assert BaseData.fill_missing.__doc__ is not None
     assert "Impute missing values by progressively relaxing" in BaseData.fill_missing.__doc__
 
     class_sig = inspect.signature(BynatAccessor.fill_missing)
     assert list(class_sig.parameters.keys()) == [
         "self", "target_cols", "inplace", "strategy", "hierarchy_cols", "min_samples",
-        "fallback_global", "get_hierarchical_stats"
+        "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
 
     bound_sig = inspect.signature(df.bynat.fill_missing)
     assert list(bound_sig.parameters.keys()) == [
         "target_cols", "inplace", "strategy", "hierarchy_cols", "min_samples",
-        "fallback_global", "get_hierarchical_stats"
+        "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
     assert "cache_manager" not in inspect.signature(df.bynat.convert_to_usd).parameters
     assert df.bynat.convert_to_usd.__doc__ != _currency.convert_to_usd.__doc__
@@ -82,6 +83,7 @@ def test_runtime_inspect_signature_and_help_preserved():
     assert "hierarchy_cols" in base_from_sig.parameters
     assert "min_samples" in base_from_sig.parameters
     assert "fallback_global" in base_from_sig.parameters
+    assert "tie_breaker" in base_from_sig.parameters
     assert "inplace" in base_from_sig.parameters
     assert "get_hierarchical_stats" in base_from_sig.parameters
     assert BaseData.fill_missing_from.__doc__ is not None
@@ -90,14 +92,16 @@ def test_runtime_inspect_signature_and_help_preserved():
     class_from_sig = inspect.signature(BynatAccessor.fill_missing_from)
     assert list(class_from_sig.parameters.keys()) == [
         "self", "dataset", "target_cols", "inplace", "match_cols", "targets", "strategy",
-        "hierarchy_cols", "min_samples", "fallback_global", "get_hierarchical_stats"
+        "hierarchy_cols", "min_samples", "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
 
     bound_from_sig = inspect.signature(df.bynat.fill_missing_from)
     assert list(bound_from_sig.parameters.keys()) == [
         "dataset", "target_cols", "inplace", "match_cols", "targets", "strategy",
-        "hierarchy_cols", "min_samples", "fallback_global", "get_hierarchical_stats"
+        "hierarchy_cols", "min_samples", "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
+    assert "tie_breaker" in inspect.signature(BaseData.get_hierarchical_stats).parameters
+    assert "tie_breaker" in inspect.signature(BynatAccessor.get_hierarchical_stats).parameters
     assert df.bynat.fill_missing_from.__doc__ != _stats.fill_missing_from.__doc__
     assert 'inplace (bool)' in inspect.getdoc(df.bynat.fill_missing_from)
 

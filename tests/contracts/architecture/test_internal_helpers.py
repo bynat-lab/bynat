@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 INTERNAL_DIR = Path(internal.__file__).resolve().parent
 
-ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib", "pandas", "datetime", "math"}
+ALLOWED_ABSOLUTE_IMPORTS = {"json", "typing", "numpy", "difflib", "pandas", "datetime", "math", "importlib", "types", "logging", "pathlib", "warnings"}
 
 
 PACKAGE_ROOT = INTERNAL_DIR.parent
@@ -79,6 +79,34 @@ def test_internal_dedupe_key_is_canonical_and_bound_by_consumers():
     assert cleaning_writers.dedupe_key is internal.dedupe_key
     assert profiling_computations.dedupe_key is internal.dedupe_key
     assert internal.dedupe_key.__module__ == "bynat._internal.keys"
+
+
+def test_equality_key_preserves_python_equality():
+    keys_module = importlib.import_module("bynat._internal.keys")
+
+    assert keys_module.equality_key([1]) == keys_module.equality_key([1.0])
+    assert keys_module.equality_key([1.0]) == keys_module.equality_key([True])
+    assert keys_module.equality_key([1]) != keys_module.equality_key((1,))
+    assert keys_module.equality_key([1]) != keys_module.equality_key(np.array([1]))
+    assert keys_module.equality_key({"a": 1, "b": [2]}) == keys_module.equality_key(
+        {"b": [2.0], "a": 1.0}
+    )
+    assert internal.dedupe_key([1, 1.0]) == "[1, 1.0]"
+
+
+def test_equality_key_matches_all_missing_kinds():
+    keys_module = importlib.import_module("bynat._internal.keys")
+
+    first_nan = float("nan")
+    second_nan = float("nan")
+    assert keys_module.equality_key(first_nan) == keys_module.equality_key(second_nan)
+    assert keys_module.equality_key([first_nan]) == keys_module.equality_key([first_nan])
+    assert keys_module.equality_key([first_nan]) == keys_module.equality_key([second_nan])
+    assert keys_module.equality_key(pd.NaT) == keys_module.equality_key(
+        np.datetime64("NaT", "ns")
+    )
+    assert keys_module.equality_key(pd.NA) == keys_module.equality_key(pd.NaT)
+    assert keys_module.equality_key([np.nan]) == keys_module.equality_key([None])
 
 
 def test_internal_dedupe_key_has_no_duplicate_definitions():

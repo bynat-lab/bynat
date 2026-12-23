@@ -1,9 +1,12 @@
 """Diff computation between a live function cache and its baseline snapshot."""
 
+import copy
 import json
 from datetime import UTC, datetime
 
-__all__ = ["compute_cache_diff"]
+__all__ = ["apply_cache_diff_to_baseline", "compute_cache_diff"]
+
+_IMMUTABLE_JSON_SCALARS = (str, int, float, bool, type(None))
 
 
 def compute_cache_diff(
@@ -50,7 +53,9 @@ def compute_cache_diff(
             baseline_bucket = {}
 
         for key, value in entries.items():
-            if key in baseline_bucket and baseline_bucket[key] == value:
+            if key in baseline_bucket and (
+                baseline_bucket[key] is value or baseline_bucket[key] == value
+            ):
                 continue
 
             prepared_entries.append(
@@ -78,3 +83,45 @@ def compute_cache_diff(
             removal_identities.append((func_name, bucket, key))
 
     return prepared_entries, removal_identities
+
+
+def apply_cache_diff_to_baseline(
+    baseline: dict,
+    live_cache: dict,
+    prepared_entries: list[tuple[str, str, str, str, str]],
+    removal_identities: list[tuple[str, str, str]],
+) -> dict:
+    """Apply committed diff entries to a baseline snapshot in O(delta).
+
+    Updates ``baseline`` in place for only the added, modified, or removed
+    entries so callers avoid deep-copying the entire cache after every
+    checkpoint.
+
+    Args:
+        baseline (dict): Previous baseline snapshot (mutated in place).
+        live_cache (dict): Current live cache after a successful commit.
+        prepared_entries (list[tuple[str, str, str, str, str]]): Added or
+            updated rows returned by :func:`compute_cache_diff`.
+        removal_identities (list[tuple[str, str, str]]): Removed entry
+            identities returned by :func:`compute_cache_diff`.
+
+    Returns:
+        dict: The updated ``baseline`` mapping.
+    """
+    for _, bucket, key, _, _ in prepared_entries:
+        value = live_cache[bucket][key]
+        copied = value if type(value) in _IMMUTABLE_JSON_SCALARS else copy.deepcopy(value)
+        baseline_bucket = baseline.get(bucket)
+        if not isinstance(baseline_bucket, dict):
+            baseline_bucket = {}
+            baseline[bucket] = baseline_bucket
+        baseline_bucket[key] = copied
+
+    for _, bucket, key in removal_identities:
+        baseline_bucket = baseline.get(bucket)
+        if isinstance(baseline_bucket, dict):
+            baseline_bucket.pop(key, None)
+            if not isinstance(live_cache.get(bucket), dict):
+                baseline.pop(bucket, None)
+
+    return baseline

@@ -2,8 +2,13 @@ name: Test
 
 on:
   push:
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -82,15 +87,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install package and test tooling
-        env:
-          BYNAT_REQUIRE_NATIVE: "1"
-        run: python -m pip install . pytest pytest-cov hypothesis build scikit-build-core nanobind
+      - name: Install test tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest pytest-cov hypothesis build scikit-build-core nanobind numpy pandas
 
-      - name: Build wheel and source distribution
+      - name: Build wheel
         env:
           BYNAT_REQUIRE_NATIVE: "1"
-        run: python -m build
+        run: python -m build --wheel
 
       - name: Compile package and tests
         run: python -m compileall -q bynat tests

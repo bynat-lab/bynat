@@ -1,5 +1,6 @@
 """Key normalization and lookup helpers shared across bynat packages."""
 
+import datetime
 import json
 import math
 from typing import Any
@@ -50,6 +51,7 @@ _DICT_TAG = object()
 _ARRAY_TAG = object()
 _OPAQUE_TAG = object()
 _MISSING_KEY = object()
+_SCALAR_TYPES = frozenset({str, bytes, bool, int, float, complex, datetime.datetime})
 
 
 def missing_kind(value: Any) -> str | None:
@@ -127,9 +129,7 @@ def equality_key(value: Any, *, nested: bool = False) -> Any:
             return (_DICT_TAG, frozenset(items))
         except TypeError:
             return (_DICT_TAG, tuple(sorted(items, key = repr)))
-    if nested and not isinstance(
-        value, (str, bytes, bool, int, float, complex, np.generic)
-    ) and type(value).__module__ != "datetime":
+    if nested and type(value) not in _SCALAR_TYPES and not isinstance(value, np.generic):
         try:
             is_missing = pd.isna(value)
         except (TypeError, ValueError):

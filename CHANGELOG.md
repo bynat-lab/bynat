@@ -57,6 +57,7 @@
 
 ### Fixed
 
+- **Duplicate-row counts follow cell values.** Profiling now treats all missing values as equal, including inside containers. Lists, tuples, dictionaries, and ndarrays remain distinct kinds; ndarray shape matters, while sets and frozensets count as the same kind.
 - **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
 - **Different values no longer share a cache entry.** The cache key format now tags non-string types so values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key and can't return another's result. Old entries stored under the legacy `str(value)` key format are read once on lookup while newly written entries use the new tagged format.
 - **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.

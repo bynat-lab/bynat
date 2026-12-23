@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .keys import dedupe_key, equality_key, missing_kind
+from .keys import dedupe_key, equality_key
 from .native_kernels import native_numeric_stats
 from .scalars import clean_scalar
 
@@ -552,43 +552,112 @@ def compute_distinct_count(
         return int(non_null.map(dedupe_key).nunique(dropna=True))
 
 
-def _column_needs_key(series: pd.Series) -> bool:
+def _column_needs_key(
+    series: pd.Series, *, missing_mask: np.ndarray | None = None
+) -> bool:
     """Return whether an object column must be keyed before ``duplicated``.
 
-    A column needs the key when it holds an unhashable cell or when its missing
-    values are of more than one kind.
+    A column needs the key when it holds an unhashable cell, a missing value,
+    or a tuple/frozenset cell whose nested contents may include missing values.
 
     Args:
         series (pd.Series): An object-dtype column.
+        missing_mask (np.ndarray | None): Optional precomputed top-level missing
+            mask, converted to a NumPy boolean array.
 
     Returns:
         bool: True when the column must be canonicalised.
     """
-    try:
-        hash(tuple(series.to_numpy(dtype=object)))
-    except TypeError:
-        return True
-    null_mask = series.isna()
-    if not null_mask.any():
-        return False
-    return len({missing_kind(value) for value in series[null_mask]}) > 1
+    if missing_mask is None:
+        missing_mask = series.isna().to_numpy(dtype=bool)
+    needs_keys, _ = _column_key_requirements(series, missing_mask)
+    return needs_keys
 
 
-def _canonicalise_columns(df: pd.DataFrame, positions: list[int]) -> pd.DataFrame:
+def _column_key_requirements(
+    series: pd.Series, missing_mask: np.ndarray
+) -> tuple[bool, bool]:
+    """Return whether to key a column and whether its non-missing cells need keys.
+
+    Args:
+        series (pd.Series): An object-dtype column.
+        missing_mask (np.ndarray): Precomputed top-level missing mask.
+
+    Returns:
+        tuple[bool, bool]: ``(needs_key, needs_value_keys)``.
+    """
+    values = series.to_numpy(dtype=object, copy=False)
+    non_missing_values = values[~missing_mask]
+    if non_missing_values.size and isinstance(
+        non_missing_values[0], (list, tuple, dict, set, frozenset, np.ndarray)
+    ):
+        needs_value_keys = True
+    else:
+        inferred_kind = pd.api.types.infer_dtype(non_missing_values, skipna=False)
+        if inferred_kind in {"mixed", "mixed-integer"}:
+            try:
+                hash(tuple(non_missing_values))
+            except TypeError:
+                needs_value_keys = True
+            else:
+                needs_value_keys = any(
+                    isinstance(value, (tuple, frozenset))
+                    for value in non_missing_values
+                )
+        else:
+            needs_value_keys = False
+    return needs_value_keys or bool(missing_mask.any()), needs_value_keys
+
+
+def _canonicalise_columns(
+    df: pd.DataFrame,
+    positions: list[int],
+    *,
+    missing_masks: dict[int, np.ndarray] | None = None,
+    value_key_positions: set[int] | None = None,
+) -> pd.DataFrame:
     """Return a shallow copy with selected columns keyed by :func:`equality_key`.
 
     Args:
         df (pd.DataFrame): The DataFrame to copy.
         positions (list[int]): Positional indices of the columns to key.
+        missing_masks (dict[int, np.ndarray] | None): Optional precomputed masks
+            for top-level missing values.
+        value_key_positions (set[int] | None): Positions whose non-missing values
+            must also be keyed.
 
     Returns:
         pd.DataFrame: A new frame whose selected columns hold hashable keys.
     """
     keyed_df = df.copy(deep=False)
     for position in positions:
+        series = keyed_df.iloc[:, position]
+        missing_mask = (
+            series.isna().to_numpy(dtype=bool)
+            if missing_masks is None
+            else missing_masks[position]
+        )
+        missing_key = equality_key(pd.NA)
+        if value_key_positions is not None and position not in value_key_positions:
+            keyed_values = np.where(
+                missing_mask,
+                missing_key,
+                series.to_numpy(dtype=object, copy=False),
+            )
+        elif not missing_mask.any():
+            keyed_values = series.map(equality_key).to_numpy(dtype=object)
+        else:
+            keyed_values = np.empty(len(series), dtype=object)
+            keyed_values[missing_mask] = missing_key
+            non_missing_positions = np.flatnonzero(~missing_mask)
+            keyed_values[non_missing_positions] = (
+                series.iloc[non_missing_positions]
+                .map(equality_key)
+                .to_numpy(dtype=object)
+            )
         keyed_df.isetitem(
             position,
-            keyed_df.iloc[:, position].map(equality_key).to_numpy(dtype=object),
+            keyed_values,
         )
     return keyed_df
 
@@ -599,9 +668,10 @@ def compute_duplicate_rows(df: pd.DataFrame) -> int:
     The first occurrence of each unique row is treated as canonical and not
     counted; every subsequent identical row is counted as a duplicate.
 
-    Rows are duplicates when their values compare equal under Python ``==``.
-    Object columns are keyed when unhashable cells or mixed missing-value kinds
-    would make pandas' result depend on frame width.
+    Rows are duplicates when their cell values compare equal under Python ``==``.
+    Container kinds are distinct except that sets and frozensets share a kind;
+    missing values normalize together, including inside containers. Selected
+    object columns are keyed using one vectorized missing mask per column.
 
     Args:
         df (pd.DataFrame): The DataFrame to inspect for duplicate rows.
@@ -616,14 +686,27 @@ def compute_duplicate_rows(df: pd.DataFrame) -> int:
         for position, dtype in enumerate(df.dtypes)
         if pd.api.types.is_object_dtype(dtype)
     ]
-    if any(_column_needs_key(df.iloc[:, position]) for position in object_positions):
-        positions = [
-            position
-            for position in object_positions
-            if df.iloc[:, position].isna().any()
-            or _column_needs_key(df.iloc[:, position])
-        ]
+    missing_masks = {
+        position: df.iloc[:, position].isna().to_numpy(dtype=bool)
+        for position in object_positions
+    }
+    requirements = {
+        position: _column_key_requirements(
+            df.iloc[:, position], missing_masks[position]
+        )
+        for position in object_positions
+    }
+    positions = [position for position, (needs_key, _) in requirements.items() if needs_key]
+    value_key_positions = {
+        position for position, (_, needs_value_keys) in requirements.items() if needs_value_keys
+    }
+    if positions:
         return int(
-            _canonicalise_columns(df, positions).duplicated(keep="first").sum()
+            _canonicalise_columns(
+                df,
+                positions,
+                missing_masks=missing_masks,
+                value_key_positions=value_key_positions,
+            ).duplicated(keep="first").sum()
         )
     return int(df.duplicated(keep="first").sum())

@@ -43,17 +43,13 @@ def dedupe_key(value: Any) -> Any:
     return value
 
 
-_IDENTITY_TAG = object()
 _LIST_TAG = object()
 _TUPLE_TAG = object()
 _SET_TAG = object()
-_FROZENSET_TAG = object()
 _DICT_TAG = object()
+_ARRAY_TAG = object()
 _OPAQUE_TAG = object()
-_NONE_KEY = object()
-_NAN_KEY = object()
-_NA_KEY = object()
-_NAT_KEY = object()
+_MISSING_KEY = object()
 
 
 def missing_kind(value: Any) -> str | None:
@@ -78,23 +74,13 @@ def missing_kind(value: Any) -> str | None:
     return None
 
 
-_MISSING_KEYS = {
-    "none": _NONE_KEY,
-    "nan": _NAN_KEY,
-    "na": _NA_KEY,
-    "nat": _NAT_KEY,
-}
-
-
 def equality_key(value: Any, *, nested: bool = False) -> Any:
-    """Return a hashable stand-in that keeps Python's ``==`` semantics.
+    """Return a hashable key preserving value and container-kind equality.
 
-    A value that is not equal to itself (``NaN``, ``NaT``, ``pd.NA``) is keyed
-    by identity inside containers, because Python compares container elements
-    with an identity check before equality. At the top level it is keyed by
-    missing kind, so ``NaN`` matches ``NaN`` while other missing kinds stay
-    distinct. Container kinds have separate tags. An otherwise unhashable
-    opaque value falls back to its type name and ``repr``.
+    Missing values share one key, including when nested in containers. Lists,
+    tuples, dictionaries, and arrays retain distinct kinds; arrays also retain
+    their shape. Sets and frozensets share a kind because only mutability differs.
+    An otherwise unhashable opaque value falls back to its type name and ``repr``.
 
     Args:
         value (Any): Value to normalize.
@@ -105,15 +91,12 @@ def equality_key(value: Any, *, nested: bool = False) -> Any:
     """
     kind = missing_kind(value)
     if kind is not None:
-        if nested:
-            return (_IDENTITY_TAG, id(value))
-        return _MISSING_KEYS[kind]
+        return _MISSING_KEY
     if isinstance(value, np.ndarray):
-        if value.ndim == 0:
-            return equality_key(value.item(), nested = nested)
         return (
-            _LIST_TAG,
-            tuple(equality_key(item, nested = True) for item in value.tolist()),
+            _ARRAY_TAG,
+            value.shape,
+            equality_key(value.tolist(), nested = True),
         )
     if isinstance(value, list):
         return (
@@ -126,10 +109,13 @@ def equality_key(value: Any, *, nested: bool = False) -> Any:
             tuple(equality_key(item, nested = True) for item in value),
         )
     if isinstance(value, set):
-        return (_SET_TAG, frozenset(equality_key(item, nested = True) for item in value))
+        return (
+            _SET_TAG,
+            frozenset(equality_key(item, nested = True) for item in value),
+        )
     if isinstance(value, frozenset):
         return (
-            _FROZENSET_TAG,
+            _SET_TAG,
             frozenset(equality_key(item, nested = True) for item in value),
         )
     if isinstance(value, dict):
@@ -141,6 +127,15 @@ def equality_key(value: Any, *, nested: bool = False) -> Any:
             return (_DICT_TAG, frozenset(items))
         except TypeError:
             return (_DICT_TAG, tuple(sorted(items, key = repr)))
+    if nested and not isinstance(
+        value, (str, bytes, bool, int, float, complex, np.generic)
+    ) and type(value).__module__ != "datetime":
+        try:
+            is_missing = pd.isna(value)
+        except (TypeError, ValueError):
+            is_missing = False
+        if isinstance(is_missing, (bool, np.bool_)) and is_missing:
+            return _MISSING_KEY
     try:
         hash(value)
     except TypeError:

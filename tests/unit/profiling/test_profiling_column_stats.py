@@ -424,10 +424,10 @@ def test_duplicate_rows_treats_nan_inside_lists_as_equal():
     assert compute_duplicate_rows(df) == 2
 
 
-def test_duplicate_rows_keeps_nan_and_none_inside_lists_apart():
+def test_duplicate_rows_normalizes_nan_and_none_inside_lists():
     df = pd.DataFrame({"values": [[np.nan], [None], [np.nan]]})
 
-    assert compute_duplicate_rows(df) == 1
+    assert compute_duplicate_rows(df) == 2
 
 
 def test_duplicate_rows_handles_ndarray_cells():

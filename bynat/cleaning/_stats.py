@@ -1,6 +1,7 @@
 """Hierarchical outlier handling, imputation, and statistics helpers."""
 
 import logging
+import warnings
 from collections.abc import Callable, Iterable
 from typing import Any, Literal, TypedDict, cast, get_args, overload
 
@@ -392,6 +393,7 @@ def handle_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: Literal[False] = False
 ) -> FrameT: ...
 @overload
@@ -400,6 +402,7 @@ def handle_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: Literal[True]
 ) -> tuple[FrameT, pd.DataFrame]: ...
 @overload
@@ -408,6 +411,7 @@ def handle_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: bool = False
 ) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
 def handle_outliers(
@@ -415,68 +419,85 @@ def handle_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: bool = False
 ) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Replace outlier values with missing values using hierarchical IQR rules.
 
     Notes:
-        - The method starts with the full grouping hierarchy and progressively
-            relaxes it by removing the last grouping column at each pass. Within
-            every valid group, values outside the 1.5 IQR bounds are converted
-            to `NaN`. Values replaced at one level are excluded from the
-            quartiles of later levels.
-        - A row is judged only at the most specific level where its group has
-            at least `min_samples` non-null values. Groups that are too small
-            fall through to the next coarser level.
-        - Target columns that are not present in `df` are ignored.
-        - `min_samples` is not validated; it is compared against group sizes
-            as given. When `hierarchy_cols` is empty a warning is logged and
-            the values are returned unchanged.
+        - The hierarchy is relaxed from most to least specific. Outliers
+            blanked at one level are excluded from later quartiles.
+        - Missing targets warn once with closest-column suggestions; valid
+            targets continue. If none remain, a `ValueError` is raised.
+        - `min_samples` must be an integer >= 1; booleans and strings are
+            rejected. Hierarchy columns must exist and cannot overlap targets.
+        - Empty hierarchy raises unless `fallback_global=True`. Global fallback
+            evaluates leftover rows last using values remaining after
+            hierarchy-level outliers are blanked. Returned statistics cover
+            hierarchy levels only, not the global fallback.
         - The standalone function never modifies `df`.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.
-        *target_cols: Numeric columns to evaluate for outliers. Names that do
-            not exist in `df` are ignored.
-        hierarchy_cols (list): Ordered grouping columns used to define peer
-            groups. A single string is treated as a one-item list.
-        min_samples (int): Minimum number of non-null rows required for a group
-            to be considered valid. Defaults to 5.
-        get_hierarchical_stats (bool): If True, also return the hierarchical
-            statistics computed from the original data before outliers are
-            replaced. The default `median` strategy is used. Defaults to
-            False.
-        inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-            standalone function has no such parameter and always returns a new
-            frame. When True, the receiver is mutated in place. Defaults to
-            False.
+        *target_cols: Numeric columns to evaluate. Missing names warn with
+            suggestions and are skipped when valid targets remain.
+        hierarchy_cols (list): Ordered grouping columns. A string is treated
+            as a one-item list.
+        min_samples (int): Minimum non-null observations required for a group.
+            Must be an integer >= 1; booleans are rejected. Defaults to 5.
+        fallback_global (bool): If True, test leftover rows against each
+            target's global 1.5 IQR as the final level. Defaults to False.
+        get_hierarchical_stats (bool): If True, also return statistics for the
+            original data's hierarchy levels. Defaults to False.
 
     Returns:
         A new cleaned dataframe, or `(cleaned_dataframe, statistics)` when
         `get_hierarchical_stats=True`; the input is not modified.
+
+    Raises:
+        ValueError: If `min_samples` is invalid, a hierarchy column is missing,
+            no target column exists, targets overlap the hierarchy, or the
+            hierarchy is empty while `fallback_global=False`.
     """
-    hierarchical_stats = (
-        _compute_hierarchical_stats(
-            df,
-            *target_cols,
-            hierarchy_cols=hierarchy_cols,
+    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
+        raise ValueError("min_samples must be an integer greater than or equal to 1.")
+    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
+    missing_hierarchy = [col for col in norm_hierarchy if col not in df.columns]
+    if missing_hierarchy:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_hierarchy
         )
+        raise ValueError(f"Hierarchy columns do not exist in dataframe: {details}")
+    missing_targets = [col for col in target_cols if col not in df.columns]
+    valid_targets = [col for col in target_cols if col in df.columns]
+    if missing_targets:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
+        )
+        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
+    if not valid_targets:
+        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
+        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
+    if not norm_hierarchy and not fallback_global:
+        raise ValueError(
+            "No hierarchy columns provided; set fallback_global=True to use the global IQR."
+        )
+    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
+    if overlapping:
+        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
+
+    hierarchical_stats = (
+        _compute_hierarchical_stats(df, *valid_targets, hierarchy_cols=norm_hierarchy)
         if get_hierarchical_stats
         else None
     )
-
     result = df.copy()
-
-    if not hierarchy_cols:
-        logger.warning("No hierarchy columns provided.")
-    else:
-        masks = hierarchical_outlier_masks(
-            result, target_cols, normalize_hierarchy(hierarchy_cols), min_samples
-        )
-
-        for target_col, outliers in masks:
-            if outliers.any():
-                result.loc[outliers, target_col] = np.nan
+    masks = hierarchical_outlier_masks(
+        result, valid_targets, norm_hierarchy, min_samples, fallback_global
+    )
+    for target_col, outliers in masks:
+        if outliers.any():
+            result.loc[outliers, target_col] = np.nan
 
     if get_hierarchical_stats:
         return result, cast(pd.DataFrame, hierarchical_stats)
@@ -489,6 +510,7 @@ def drop_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: Literal[False] = False
 ) -> FrameT: ...
 @overload
@@ -497,6 +519,7 @@ def drop_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: Literal[True]
 ) -> tuple[FrameT, pd.DataFrame]: ...
 @overload
@@ -505,6 +528,7 @@ def drop_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: bool = False
 ) -> FrameT | tuple[FrameT, pd.DataFrame]: ...
 def drop_outliers(
@@ -512,70 +536,86 @@ def drop_outliers(
     *target_cols: Any,
     hierarchy_cols: list,
     min_samples: int = 5,
+    fallback_global: bool = False,
     get_hierarchical_stats: bool = False
 ) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Remove rows that contain outlier values based on hierarchical IQR rules.
 
     Notes:
-        - This method shares the same grouping logic as `handle_outliers`, but
-            instead of replacing detected outliers with `NaN`, it drops the
-            affected rows after scanning all requested target columns. Rows are
-            dropped by position, so a duplicated index label never removes its
-            twin row.
-        - Outliers are accumulated across every target column, so a row is
-            dropped when any requested column flags it.
-        - Target columns that are not present in `df` are ignored.
-        - `min_samples` is not validated; it is compared against group sizes
-            as given. When `hierarchy_cols` is empty a warning is logged and
-            no rows are dropped.
+        - The hierarchy is relaxed from most to least specific; rows flagged
+            at any level are accumulated into one positional drop mask.
+        - Missing targets warn once with closest-column suggestions; valid
+            targets continue. If none remain, a `ValueError` is raised.
+        - `min_samples` must be an integer >= 1; booleans and strings are
+            rejected. Hierarchy columns must exist and cannot overlap targets.
+        - Empty hierarchy raises unless `fallback_global=True`. Global
+            fallback evaluates leftover rows last against each target's global
+            1.5 IQR. Returned statistics cover hierarchy levels only, not the
+            global fallback.
         - The standalone function never modifies `df`.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.
-        *target_cols: Numeric columns to inspect for outliers. Names that do
-            not exist in `df` are ignored.
-        hierarchy_cols (list): Ordered grouping columns used to define peer
-            groups. A single string is treated as a one-item list.
-        min_samples (int): Minimum number of non-null rows required for a group
-            to be considered valid. Defaults to 5.
-        get_hierarchical_stats (bool): If True, also return the hierarchical
-            statistics computed from the original data before outlier rows are
-            dropped. The default `median` strategy is used. Defaults to
-            False.
-        inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-            standalone function has no such parameter and always returns a new
-            frame. When True, the receiver is mutated in place. Defaults to
-            False.
+        *target_cols: Numeric columns to inspect. Missing names warn with
+            suggestions and are skipped when valid targets remain.
+        hierarchy_cols (list): Ordered grouping columns. A string is treated
+            as a one-item list.
+        min_samples (int): Minimum non-null observations required for a group.
+            Must be an integer >= 1; booleans are rejected. Defaults to 5.
+        fallback_global (bool): If True, test leftover rows against each
+            target's global 1.5 IQR as the final level. Defaults to False.
+        get_hierarchical_stats (bool): If True, also return statistics for the
+            original data's hierarchy levels. Defaults to False.
 
     Returns:
         A new filtered dataframe, or `(filtered_dataframe, statistics)` when
         `get_hierarchical_stats=True`; the input is not modified.
+
+    Raises:
+        ValueError: If `min_samples` is invalid, a hierarchy column is missing,
+            no target column exists, targets overlap the hierarchy, or the
+            hierarchy is empty while `fallback_global=False`.
     """
-    hierarchical_stats = (
-        _compute_hierarchical_stats(
-            df,
-            *target_cols,
-            hierarchy_cols=hierarchy_cols,
+    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
+        raise ValueError("min_samples must be an integer greater than or equal to 1.")
+    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
+    missing_hierarchy = [col for col in norm_hierarchy if col not in df.columns]
+    if missing_hierarchy:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_hierarchy
         )
+        raise ValueError(f"Hierarchy columns do not exist in dataframe: {details}")
+    missing_targets = [col for col in target_cols if col not in df.columns]
+    valid_targets = [col for col in target_cols if col in df.columns]
+    if missing_targets:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
+        )
+        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
+    if not valid_targets:
+        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
+        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
+    if not norm_hierarchy and not fallback_global:
+        raise ValueError(
+            "No hierarchy columns provided; set fallback_global=True to use the global IQR."
+        )
+    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
+    if overlapping:
+        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
+    hierarchical_stats = (
+        _compute_hierarchical_stats(df, *valid_targets, hierarchy_cols=norm_hierarchy)
         if get_hierarchical_stats
         else None
     )
-
     result = df.copy()
-
-    if not hierarchy_cols:
-        logger.warning("No hierarchy columns provided.")
-    else:
-        drop_mask = np.zeros(len(result), dtype = bool)
-        masks = hierarchical_outlier_masks(
-            result, target_cols, normalize_hierarchy(hierarchy_cols), min_samples
-        )
-
-        for _, outliers in masks:
-            drop_mask |= outliers
-
-        if drop_mask.any():
-            result = result.iloc[np.flatnonzero(~drop_mask)]
+    drop_mask = np.zeros(len(result), dtype = bool)
+    masks = hierarchical_outlier_masks(
+        result, valid_targets, norm_hierarchy, min_samples, fallback_global
+    )
+    for _, outliers in masks:
+        drop_mask |= outliers
+    if drop_mask.any():
+        result = result.iloc[np.flatnonzero(~drop_mask)]
 
     if get_hierarchical_stats:
         return result, cast(pd.DataFrame, hierarchical_stats)
@@ -644,13 +684,15 @@ def fill_missing(
             Every column listed in `hierarchy_cols` must exist in `df`.
         - At least one imputation source must be configured: either specify
             one or more columns in `hierarchy_cols` or set `fallback_global=True`.
-        - Every target column must exist in `df`.
+        - Missing target columns warn once with closest-column suggestions; valid
+            targets continue. At least one target column must exist in `df`.
         - The standalone function never modifies `df`. Statistics always come from `df`
             itself, so this method does not prevent leakage from a test set.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.
-        *target_cols: Columns whose missing values should be filled.
+        *target_cols: Columns whose missing values should be filled. Missing
+            names warn with suggestions and are skipped when valid targets remain.
         strategy (str): Aggregation strategy to use. Supported values are
             `median`, `mean`, `mode`, and `mod`. The value is lowercased before
             validation. Defaults to `median`.
@@ -692,8 +734,8 @@ def fill_missing(
             is not an integer greater than or equal to 1 (booleans are
             rejected), if any column in `hierarchy_cols` does not exist in
             `df`, if neither `hierarchy_cols` nor `fallback_global=True` is
-            configured, if any target column does not exist in `df`, or if
-            target and hierarchy columns overlap.
+            configured, if no valid target column exists, or if target and
+            hierarchy columns overlap.
 
     Example:
     ```
@@ -733,36 +775,26 @@ def fill_missing(
             "'hierarchy_cols' or set 'fallback_global=True'."
         )
 
-    for col in target_cols:
-        if col not in df.columns:
-            raise ValueError(
-                f"Target column '{col}' does not exist in dataframe."
-                + suggest_closest(col, df.columns)
-            )
+    missing_targets = [col for col in target_cols if col not in df.columns]
+    valid_targets = [col for col in target_cols if col in df.columns]
+    if missing_targets:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
+        )
+        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
+    if not valid_targets:
+        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
+        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
 
     result = df.copy()
-
-    if not target_cols:
-        logger.warning("No valid target columns found for imputation.")
-        if get_hierarchical_stats:
-            hierarchical_stats: pd.DataFrame | None = _compute_hierarchical_stats(
-                df,
-                *target_cols,
-                strategy=strategy,
-                hierarchy_cols=norm_hierarchy,
-                tie_breaker=tie_breaker,
-            )
-            return result, cast(pd.DataFrame, hierarchical_stats)
-        return result
-
-    overlapping = sorted(set(target_cols) & set(norm_hierarchy), key=str)
+    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
     if overlapping:
         raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
 
     hierarchical_stats = (
         _compute_hierarchical_stats(
             df,
-            *target_cols,
+            *valid_targets,
             strategy=strategy,
             hierarchy_cols=norm_hierarchy,
             tie_breaker=tie_breaker,
@@ -771,7 +803,7 @@ def fill_missing(
         else None
     )
 
-    for col in target_cols:
+    for col in valid_targets:
         if not result[col].isna().any():
             continue
 
@@ -916,9 +948,10 @@ def fill_missing_from(
             column names are used. When `get_hierarchical_stats=True`, the
             returned statistics report target and hierarchy column names in the
             target `df` spelling.
-        - Target columns that are not present in `df` are ignored; when none are
-            valid a warning is logged and an unchanged copy is returned. Hierarchy
-            columns must exist in both `df` and `dataset` (respecting `match_cols`).
+        - Missing targets warn once with closest-column suggestions and are
+            skipped when valid targets remain; at least one target must exist.
+            Hierarchy columns must exist in both `df` and `dataset` (respecting
+            `match_cols`).
         - At least one imputation source must be configured: either specify
             one or more columns in `hierarchy_cols` or set `fallback_global=True`.
         - The standalone function never modifies `df`, and `dataset` is never modified.
@@ -928,7 +961,8 @@ def fill_missing_from(
         dataset (pd.DataFrame | BaseData): Reference dataset used to compute
             imputation statistics. Must not be empty and is never modified.
         *target_cols: Columns in `df` whose missing values should be filled.
-            May also be supplied via the `targets` keyword argument.
+            May also be supplied via `targets`. Missing names warn with
+            suggestions and are skipped when valid targets remain.
         match_cols (dict[str, str] | None, optional): Mapping of column names
             from target `df` to reference `dataset` in the format
             `{target_col: reference_col}`. Applied to both target columns
@@ -968,9 +1002,9 @@ def fill_missing_from(
         ValueError: If `dataset` is missing or empty, contains duplicate column
             names, if `df` contains duplicate column names, if specified
             columns are missing from either dataset, if neither
-            `hierarchy_cols` nor `fallback_global=True` is configured, if
-            target and hierarchy columns overlap, if `tie_breaker` is not
-            `'sorted'` or `'first'`, or if `min_samples < 1`.
+            `hierarchy_cols` nor `fallback_global=True` is configured, if no
+            valid target column exists, if target and hierarchy columns overlap,
+            if `tie_breaker` is invalid, or if `min_samples` is less than 1.
         TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
             dict or contains non-string keys/values, if `tie_breaker` is not a
             string, or if columns have incompatible data types for numeric
@@ -1020,12 +1054,7 @@ def fill_missing_from(
                 raise TypeError("match_cols keys and values must be strings representing column names.")
             if not tgt_col.strip() or not ref_col.strip():
                 raise ValueError("match_cols keys and values cannot be empty strings.")
-            if tgt_col not in df.columns:
-                raise ValueError(
-                    f"Target column '{tgt_col}' specified in match_cols does not exist in target dataframe."
-                    + suggest_closest(tgt_col, df.columns)
-                )
-            if ref_col not in dataset.columns:
+            if tgt_col in df.columns and ref_col not in dataset.columns:
                 raise ValueError(
                     f"Reference column '{ref_col}' specified in match_cols does not exist in reference dataset."
                     + suggest_closest(ref_col, dataset.columns)
@@ -1059,24 +1088,20 @@ def fill_missing_from(
             resolved_targets.append(targets)
     resolved_targets = list(dict.fromkeys(resolved_targets))
 
+    missing_targets = [col for col in resolved_targets if col not in df.columns]
+    if missing_targets:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
+        )
+        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
+    resolved_targets = [col for col in resolved_targets if col in df.columns]
+    if not resolved_targets:
+        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
+        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
+
     result = df.copy()
 
-    if not resolved_targets:
-        logger.warning("No valid target columns found for imputation.")
-        if get_hierarchical_stats:
-            stats_df = pd.DataFrame(columns=HIERARCHICAL_STATS_COLUMNS)
-            return result, stats_df
-        return result
-
-    valid_cols = [col for col in resolved_targets if col in result.columns]
-    if not valid_cols:
-        logger.warning("No valid target columns found for imputation.")
-        if get_hierarchical_stats:
-            stats_df = pd.DataFrame(columns=HIERARCHICAL_STATS_COLUMNS)
-            return result, stats_df
-        return result
-
-    for col in valid_cols:
+    for col in resolved_targets:
         ref_col = match_cols[col] if (match_cols and col in match_cols) else col
         if ref_col not in dataset.columns:
             raise ValueError(
@@ -1104,11 +1129,11 @@ def fill_missing_from(
             "'hierarchy_cols' or set 'fallback_global=True'."
         )
 
-    overlapping = sorted(set(valid_cols) & set(norm_hierarchy))
+    overlapping = sorted(set(resolved_targets) & set(norm_hierarchy))
     if overlapping:
         raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
 
-    for col in valid_cols:
+    for col in resolved_targets:
         ref_col = match_cols[col] if (match_cols and col in match_cols) else col
         if strategy in ['median', 'mean']:
             if not pd.api.types.is_numeric_dtype(dataset[ref_col]):
@@ -1122,11 +1147,11 @@ def fill_missing_from(
 
     hierarchical_stats: Any = None
     if get_hierarchical_stats:
-        ref_valid_cols = [match_cols.get(c, c) if match_cols else c for c in valid_cols]
+        ref_resolved_targets = [match_cols.get(c, c) if match_cols else c for c in resolved_targets]
         ref_norm_hierarchy = [match_cols.get(c, c) if match_cols else c for c in norm_hierarchy]
         hierarchical_stats = _compute_hierarchical_stats(
             dataset,
-            *ref_valid_cols,
+            *ref_resolved_targets,
             strategy=strategy,
             hierarchy_cols=ref_norm_hierarchy,
             tie_breaker=tie_breaker,
@@ -1145,7 +1170,7 @@ def fill_missing_from(
             return result, cast(pd.DataFrame, hierarchical_stats)
         return result
 
-    for col in valid_cols:
+    for col in resolved_targets:
         if not result[col].isna().any():
             continue
 
@@ -1393,8 +1418,8 @@ def get_hierarchical_stats(
 
     tie_breaker = _validate_tie_breaker(tie_breaker)
 
-    valid_cols = list(dict.fromkeys(col for col in target_cols if col in df.columns))
-    if not valid_cols:
+    resolved_targets = list(dict.fromkeys(col for col in target_cols if col in df.columns))
+    if not resolved_targets:
         logger.warning("No valid target columns found for statistics extraction.")
         if default_output:
             return convert_default_output(stats_df, resolved_output_type)
@@ -1405,7 +1430,7 @@ def get_hierarchical_stats(
     valid_group = list(
         dict.fromkeys(col for col in hierarchy_cols if col in df.columns)
     ) if hierarchy_cols else []
-    overlapping_cols = [col for col in valid_cols if col in valid_group]
+    overlapping_cols = [col for col in resolved_targets if col in valid_group]
     if overlapping_cols:
         raise ValueError(
             "target columns cannot overlap hierarchy columns: "
@@ -1427,7 +1452,7 @@ def get_hierarchical_stats(
     ]
 
     if numeric_strategies:
-        aggregation_cols = valid_cols.copy()
+        aggregation_cols = resolved_targets.copy()
         level_aggregates = []
         current_group = valid_group.copy()
         while current_group:
@@ -1442,7 +1467,7 @@ def get_hierarchical_stats(
         for current_strategy in canonical_strategies:
             if current_strategy not in numeric_strategies:
                 continue
-            for col in valid_cols:
+            for col in resolved_targets:
                 for hierarchy_columns, grouped in level_aggregates:
                     group_keys = list(
                         zip(*(grouped[group_col].tolist() for group_col in hierarchy_columns))
@@ -1461,7 +1486,7 @@ def get_hierarchical_stats(
                         )
 
     if 'mode' in canonical_strategies:
-        for col in valid_cols:
+        for col in resolved_targets:
             for current_group, modes_df in _iter_hierarchical_modes(
                 source_df, valid_group, col, tie_breaker
             ):

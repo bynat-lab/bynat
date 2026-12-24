@@ -58,6 +58,7 @@ def hierarchical_outlier_masks(
     target_cols: Sequence[Any],
     hierarchy_cols: Sequence[Any],
     min_samples: int,
+    fallback_global: bool = False,
 ) -> Iterator[tuple[Any, np.ndarray]]:
     """Yield `(target_col, outlier_mask)` for every target and hierarchy level.
 
@@ -67,6 +68,9 @@ def hierarchical_outlier_masks(
     group's 1.5 IQR bounds are flagged. Quartiles come from one grouped
     `quantile([0.25, 0.75])` call per level and are mapped back to rows by
     group number, with no merge.
+
+    When ``fallback_global`` is true, rows not processed by any hierarchy
+    level are evaluated against the target column's global IQR last.
 
     `frame` is re-read at every level, so a caller that blanks the yielded
     outliers before resuming excludes them from later levels
@@ -135,3 +139,20 @@ def hierarchical_outlier_masks(
 
             processed |= valid
             current_hierarchy.pop()
+
+        if fallback_global:
+            values = frame[target_col]
+            remaining = ~processed & values.notna().to_numpy()
+            if remaining.any() and int(values.count()) >= min_samples:
+                quartiles = values.quantile([0.25, 0.75]).to_numpy(dtype = float)
+                q1, q3 = quartiles
+                iqr = q3 - q1
+                numeric = values.to_numpy(dtype = float, na_value = np.nan)
+                lower_bound = q1 - 1.5 * iqr
+                upper_bound = q3 + 1.5 * iqr
+                with np.errstate(invalid = 'ignore'):
+                    outliers = remaining & ~np.isnan(numeric) & (
+                        (numeric < lower_bound) | (numeric > upper_bound)
+                    )
+                if outliers.any():
+                    yield target_col, outliers

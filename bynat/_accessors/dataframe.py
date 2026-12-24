@@ -635,24 +635,33 @@ class BynatAccessor:
             - A row is judged only at the most specific level where its group has
                 at least `min_samples` non-null values. Groups that are too small
                 fall through to the next coarser level.
-            - Target columns that are not present in `df` are ignored.
-            - `min_samples` is not validated; it is compared against group sizes
-                as given. When `hierarchy_cols` is empty a warning is logged and
-                the values are returned unchanged.
+            - Missing targets warn once with closest-column suggestions; valid targets
+                continue, but at least one target must exist.
+            - `min_samples` must be an integer >= 1; booleans and strings are rejected.
+                Hierarchy columns must exist and cannot overlap targets.
+            - Empty hierarchy raises unless `fallback_global=True`. That fallback
+                checks leftover rows last; statistics cover hierarchy levels only.
             - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            *target_cols: Numeric columns to evaluate for outliers. Names that do
-                not exist in `df` are ignored.
+            *target_cols: Numeric columns to evaluate. Missing names warn with
+                suggestions and are skipped when valid targets remain.
             inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
             min_samples (int): Minimum number of non-null rows required for a group
                 to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, evaluate leftover rows against the
+                global 1.5 IQR as the final level. Defaults to False.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from the original data before outliers are
                 replaced. The default `median` strategy is used. Defaults to
                 False.
+
+        Raises:
+            ValueError: If min_samples is invalid, a hierarchy column is missing,
+                no target exists, targets overlap the hierarchy, or the hierarchy
+                is empty while fallback_global=False.
 
         Returns:
             With `inplace=False` (default), a new cleaned dataframe, or `(cleaned_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
@@ -673,24 +682,34 @@ class BynatAccessor:
                 twin row.
             - Outliers are accumulated across every target column, so a row is
                 dropped when any requested column flags it.
-            - Target columns that are not present in `df` are ignored.
-            - `min_samples` is not validated; it is compared against group sizes
-                as given. When `hierarchy_cols` is empty a warning is logged and
-                no rows are dropped.
+            - Missing targets warn once with closest-column suggestions; valid targets
+                continue, but at least one target must exist.
+            - `min_samples` must be an integer >= 1; booleans and strings are rejected.
+                Hierarchy columns must exist and cannot overlap targets.
+            - Empty hierarchy raises unless `fallback_global=True`; leftover rows
+                are checked against each target's global 1.5 IQR last. Statistics
+                cover hierarchy levels only.
             - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            *target_cols: Numeric columns to inspect for outliers. Names that do
-                not exist in `df` are ignored.
+            *target_cols: Numeric columns to inspect. Missing names warn with
+                suggestions and are skipped when valid targets remain.
             inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
             min_samples (int): Minimum number of non-null rows required for a group
                 to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, evaluate leftover rows against the
+                global 1.5 IQR as the final level. Defaults to False.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from the original data before outlier rows are
                 dropped. The default `median` strategy is used. Defaults to
                 False.
+
+        Raises:
+            ValueError: If min_samples is invalid, a hierarchy column is missing,
+                no target exists, targets overlap the hierarchy, or the hierarchy
+                is empty while fallback_global=False.
 
         Returns:
             With `inplace=False` (default), a new filtered dataframe, or `(filtered_dataframe, statistics)` when `get_hierarchical_stats=True`; the wrapped DataFrame is not modified.
@@ -720,12 +739,14 @@ class BynatAccessor:
                 Every column listed in `hierarchy_cols` must exist in `df`.
             - At least one imputation source must be configured: either specify
                 one or more columns in `hierarchy_cols` or set `fallback_global=True`.
-            - Every target column must exist in `df`.
+            - Missing target columns warn once with closest-column suggestions;
+                valid targets continue. At least one target must exist in `df`.
             - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
-            *target_cols: Columns whose missing values should be filled.
+            *target_cols: Columns whose missing values should be filled. Missing
+                names warn with suggestions and are skipped when valid targets remain.
             inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
@@ -765,8 +786,8 @@ class BynatAccessor:
                 is not an integer greater than or equal to 1 (booleans are
                 rejected), if any column in `hierarchy_cols` does not exist in
                 `df`, if neither `hierarchy_cols` nor `fallback_global=True` is
-                configured, if any target column does not exist in `df`, or if
-                target and hierarchy columns overlap.
+                configured, if no valid target exists, or if target and hierarchy
+                columns overlap.
 
         Example:
         ```
@@ -816,9 +837,9 @@ class BynatAccessor:
                 column names are used. When `get_hierarchical_stats=True`, the
                 returned statistics report target and hierarchy column names in the
                 target `df` spelling.
-            - Target columns that are not present in `df` are ignored; when none are
-                valid a warning is logged and an unchanged copy is returned. Hierarchy
-                columns must exist in both `df` and `dataset` (respecting `match_cols`).
+            - Missing targets warn once with closest-column suggestions and are
+                skipped when valid targets remain; at least one target must exist.
+                Hierarchy columns must exist in both frames (respecting `match_cols`).
             - At least one imputation source must be configured: either specify
                 one or more columns in `hierarchy_cols` or set `fallback_global=True`.
             - With `inplace=False` (default), the wrapped DataFrame is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
@@ -827,7 +848,8 @@ class BynatAccessor:
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
                 imputation statistics. Must not be empty and is never modified.
             *target_cols: Columns in `df` whose missing values should be filled.
-                May also be supplied via the `targets` keyword argument.
+                May also be supplied via `targets`. Missing names warn with
+                suggestions and are skipped when valid targets remain.
             inplace (bool): With False (default), leave the wrapped DataFrame untouched and return a new frame, or `(frame, statistics)` when `get_hierarchical_stats=True`. With True, mutate the wrapped DataFrame in place and return None, or the hierarchical statistics DataFrame when `get_hierarchical_stats=True`.
             match_cols (dict[str, str] | None, optional): Mapping of column names
                 from target `df` to reference `dataset` in the format
@@ -866,9 +888,9 @@ class BynatAccessor:
             ValueError: If `dataset` is missing or empty, contains duplicate column
                 names, if `df` contains duplicate column names, if specified
                 columns are missing from either dataset, if neither
-                `hierarchy_cols` nor `fallback_global=True` is configured, if
-                target and hierarchy columns overlap, if `tie_breaker` is not
-                `'sorted'` or `'first'`, or if `min_samples < 1`.
+                `hierarchy_cols` nor `fallback_global=True` is configured, if no
+                valid target exists, if target and hierarchy columns overlap,
+                if `tie_breaker` is invalid, or if `min_samples` is less than 1.
             TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
                 dict or contains non-string keys/values, if `tie_breaker` is not a
                 string, or if columns have incompatible data types for numeric

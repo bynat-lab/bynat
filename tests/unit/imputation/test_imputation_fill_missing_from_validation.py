@@ -33,8 +33,10 @@ def test_fill_missing_from_validation():
     with pytest.raises(TypeError, match="match_cols keys and values must be strings"):
         target.bynat.fill_missing_from(valid_train, "v", match_cols={1: "v"})
 
-    with pytest.raises(ValueError, match="Target column 'nonexistent' specified in match_cols does not exist"):
-        target.bynat.fill_missing_from(valid_train, "v", match_cols={"nonexistent": "v"})
+    result = target.bynat.fill_missing_from(
+        valid_train, "v", hierarchy_cols=["g"], match_cols={"nonexistent": "v"}
+    )
+    assert result["v"].tolist() == [1.0, 2.0]
 
     with pytest.raises(ValueError, match="Reference column 'nonexistent' specified in match_cols does not exist"):
         target.bynat.fill_missing_from(valid_train, "v", match_cols={"v": "nonexistent"})
@@ -84,14 +86,26 @@ def test_fill_missing_from_non_numeric_all_nan_target_is_exempt():
     assert result["v"].tolist() == [1.0, 2.0]
 
 
-def test_fill_missing_from_skips_missing_targets_and_fills_valid_ones():
+def test_fill_missing_from_missing_target_warns_and_fills_valid_target():
     reference = pd.DataFrame({"g": ["a", "b"], "v": [1.0, 2.0]})
     target = pd.DataFrame({"g": ["a", "b"], "v": [None, None]})
 
-    result = _stats.fill_missing_from(target, reference, "v", "missing", hierarchy_cols=["g"])
+    with pytest.warns(UserWarning, match="missing"):
+        result = _stats.fill_missing_from(
+            target, reference, "v", "missing", hierarchy_cols=["g"]
+        )
 
     assert result["v"].tolist() == [1.0, 2.0]
-    assert "missing" not in result.columns
+
+
+def test_fill_missing_from_no_valid_targets_raises_with_missing_names():
+    reference = pd.DataFrame({"g": ["a", "b"], "v": [1.0, 2.0]})
+    target = pd.DataFrame({"g": ["a", "b"], "v": [None, None]})
+
+    with pytest.warns(UserWarning, match="missing"):
+        with pytest.raises(ValueError, match="missing"):
+            _stats.fill_missing_from(target, reference, "missing", hierarchy_cols=["g"])
+
 
 
 def test_fill_missing_from_duplicate_targets_are_deduplicated():
@@ -132,16 +146,18 @@ def test_fill_missing_from_target_specification_shapes_and_empty_edge_cases():
     res_scalar = _stats.fill_missing_from(tgt, ref, targets="v", hierarchy_cols=["g"])
     assert res_scalar["v"].tolist() == [1.0, 2.0]
 
-    res_no_targets = _stats.fill_missing_from(tgt, ref, hierarchy_cols=["g"])
-    pd.testing.assert_frame_equal(res_no_targets, tgt)
+    with pytest.raises(ValueError, match="No valid target columns.*none supplied"):
+        _stats.fill_missing_from(tgt, ref, hierarchy_cols=["g"])
+    with pytest.raises(ValueError, match="No valid target columns.*none supplied"):
+        _stats.fill_missing_from(
+            tgt, ref, hierarchy_cols=["g"], get_hierarchical_stats=True
+        )
 
-    res_no_targets_stats, stat_df = _stats.fill_missing_from(tgt, ref, hierarchy_cols=["g"], get_hierarchical_stats=True)
-    pd.testing.assert_frame_equal(res_no_targets_stats, tgt)
-    assert stat_df.empty
-
-    res_invalid_targets_stats, stat_df2 = _stats.fill_missing_from(tgt, ref, "nonexistent", hierarchy_cols=["g"], get_hierarchical_stats=True)
-    pd.testing.assert_frame_equal(res_invalid_targets_stats, tgt)
-    assert stat_df2.empty
+    with pytest.warns(UserWarning, match="nonexistent"):
+        with pytest.raises(ValueError, match="nonexistent"):
+            _stats.fill_missing_from(
+                tgt, ref, "nonexistent", hierarchy_cols=["g"], get_hierarchical_stats=True
+            )
 
     empty_tgt = pd.DataFrame(columns=["g", "v"])
     res_empty, stat_empty = _stats.fill_missing_from(empty_tgt, ref, "v", hierarchy_cols=["g"], get_hierarchical_stats=True)

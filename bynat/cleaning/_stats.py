@@ -644,15 +644,13 @@ def fill_missing(
             Every column listed in `hierarchy_cols` must exist in `df`.
         - At least one imputation source must be configured: either specify
             one or more columns in `hierarchy_cols` or set `fallback_global=True`.
-        - Target columns that are not present in `df` are ignored; when none are
-            valid a warning is logged and an unchanged copy is returned.
+        - Every target column must exist in `df`.
         - The standalone function never modifies `df`. Statistics always come from `df`
             itself, so this method does not prevent leakage from a test set.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.
-        *target_cols: Columns whose missing values should be filled. Names that
-            do not exist in `df` are ignored.
+        *target_cols: Columns whose missing values should be filled.
         strategy (str): Aggregation strategy to use. Supported values are
             `median`, `mean`, `mode`, and `mod`. The value is lowercased before
             validation. Defaults to `median`.
@@ -694,7 +692,8 @@ def fill_missing(
             is not an integer greater than or equal to 1 (booleans are
             rejected), if any column in `hierarchy_cols` does not exist in
             `df`, if neither `hierarchy_cols` nor `fallback_global=True` is
-            configured, or if target and hierarchy columns overlap.
+            configured, if any target column does not exist in `df`, or if
+            target and hierarchy columns overlap.
 
     Example:
     ```
@@ -712,22 +711,6 @@ def fill_missing(
 
     tie_breaker = _validate_tie_breaker(tie_breaker)
 
-    result = df.copy()
-
-    valid_cols = [col for col in target_cols if col in result.columns]
-    if not valid_cols:
-        logger.warning("No valid target columns found for imputation.")
-        if get_hierarchical_stats:
-            hierarchical_stats: pd.DataFrame | None = _compute_hierarchical_stats(
-                df,
-                *target_cols,
-                strategy=strategy,
-                hierarchy_cols=hierarchy_cols,
-                tie_breaker=tie_breaker,
-            )
-            return result, cast(pd.DataFrame, hierarchical_stats)
-        return result
-
     strategy = cast(FillStrategy, str(strategy).lower())
     if strategy not in _FILL_STRATEGIES:
         raise ValueError(
@@ -738,10 +721,10 @@ def fill_missing(
 
     norm_hierarchy = normalize_hierarchy(hierarchy_cols)
     for h_col in norm_hierarchy:
-        if h_col not in result.columns:
+        if h_col not in df.columns:
             raise ValueError(
                 f"Hierarchy column '{h_col}' does not exist in dataframe."
-                + suggest_closest(h_col, result.columns)
+                + suggest_closest(h_col, df.columns)
             )
 
     if not norm_hierarchy and not fallback_global:
@@ -750,7 +733,29 @@ def fill_missing(
             "'hierarchy_cols' or set 'fallback_global=True'."
         )
 
-    overlapping = sorted(set(valid_cols) & set(norm_hierarchy), key=str)
+    for col in target_cols:
+        if col not in df.columns:
+            raise ValueError(
+                f"Target column '{col}' does not exist in dataframe."
+                + suggest_closest(col, df.columns)
+            )
+
+    result = df.copy()
+
+    if not target_cols:
+        logger.warning("No valid target columns found for imputation.")
+        if get_hierarchical_stats:
+            hierarchical_stats: pd.DataFrame | None = _compute_hierarchical_stats(
+                df,
+                *target_cols,
+                strategy=strategy,
+                hierarchy_cols=norm_hierarchy,
+                tie_breaker=tie_breaker,
+            )
+            return result, cast(pd.DataFrame, hierarchical_stats)
+        return result
+
+    overlapping = sorted(set(target_cols) & set(norm_hierarchy), key=str)
     if overlapping:
         raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
 
@@ -766,7 +771,7 @@ def fill_missing(
         else None
     )
 
-    for col in valid_cols:
+    for col in target_cols:
         if not result[col].isna().any():
             continue
 

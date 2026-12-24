@@ -1683,14 +1683,12 @@ class BaseData(pd.DataFrame):
                 Every column listed in `hierarchy_cols` must exist in `df`.
             - At least one imputation source must be configured: either specify
                 one or more columns in `hierarchy_cols` or set `fallback_global=True`.
-            - Target columns that are not present in `df` are ignored; when none are
-                valid a warning is logged and an unchanged copy is returned.
+            - Every target column must exist in `df`.
             - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
-            *target_cols: Columns whose missing values should be filled. Names that
-                do not exist in `df` are ignored.
+            *target_cols: Columns whose missing values should be filled.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
                 validation. Defaults to `median`.
@@ -1733,7 +1731,8 @@ class BaseData(pd.DataFrame):
                 is not an integer greater than or equal to 1 (booleans are
                 rejected), if any column in `hierarchy_cols` does not exist in
                 `df`, if neither `hierarchy_cols` nor `fallback_global=True` is
-                configured, or if target and hierarchy columns overlap.
+                configured, if any target column does not exist in `df`, or if
+                target and hierarchy columns overlap.
 
         Example:
         ```

@@ -31,7 +31,7 @@ EARLY_EXITS = {
     "convert_to_usd": lambda frame: frame.convert_to_usd("id", country_col="missing", year_col="year"),
     "handle_outliers": lambda frame: frame.handle_outliers("id", hierarchy_cols=[]),
     "drop_outliers": lambda frame: frame.drop_outliers("id", hierarchy_cols=[]),
-    "fill_missing": lambda frame: frame.fill_missing("missing"),
+    "fill_missing": lambda frame: frame.fill_missing(hierarchy_cols=["id"]),
     "fill_missing_from": lambda frame: frame.fill_missing_from(frame, "missing"),
     "categorize_by_reference": lambda frame: frame.categorize_by_reference("missing", target_col="c", reference={}),
     "extract_entities_nlp": lambda frame: frame.extract_entities_nlp(

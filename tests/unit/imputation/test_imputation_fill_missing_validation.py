@@ -58,15 +58,70 @@ def test_fill_missing_non_numeric_all_nan_target_does_not_raise():
     assert result["label"].isna().all()
 
 
-def test_fill_missing_skips_missing_targets_and_fills_valid_ones():
-    frame = pd.DataFrame({"g": ["a", "a"], "v": [1.0, None], "w": [None, None]})
+def test_fill_missing_nonexistent_target_raises_value_error_with_suggestion():
+    frame = pd.DataFrame({"g": ["a", "a"], "salary": [1.0, None], "w": [None, None]})
     original = frame.copy(deep=True)
 
-    result = _stats.fill_missing(frame, "v", "missing", hierarchy_cols=["g"])
+    with pytest.raises(
+        ValueError,
+        match=r"Target column 'salery' does not exist in dataframe\. Did you mean 'salary'\?",
+    ):
+        _stats.fill_missing(frame, "salary", "salery", hierarchy_cols=["g"])
 
-    assert result["v"].tolist() == [1.0, 1.0]
-    assert "missing" not in result.columns
+    with pytest.raises(
+        ValueError,
+        match=r"Target column 'salery' does not exist in dataframe\. Did you mean 'salary'\?",
+    ):
+        _stats.fill_missing(
+            frame, "salery", hierarchy_cols=["g"], get_hierarchical_stats=True
+        )
+
     pd.testing.assert_frame_equal(frame, original)
+
+
+def test_fill_missing_empty_target_cols_warns_and_returns_unchanged_copy(caplog):
+    frame = pd.DataFrame({"g": ["a", "a"], "v": [1.0, np.nan]})
+    original = frame.copy(deep=True)
+
+    with caplog.at_level("WARNING", logger="bynat.cleaning._stats"):
+        result = _stats.fill_missing(frame, hierarchy_cols="g")
+
+    assert result is not frame
+    pd.testing.assert_frame_equal(result, original)
+    assert "No valid target columns found for imputation." in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="bynat.cleaning._stats"):
+        result_with_stats, stats_df = _stats.fill_missing(
+            frame, hierarchy_cols="g", get_hierarchical_stats=True
+        )
+
+    assert result_with_stats is not frame
+    pd.testing.assert_frame_equal(result_with_stats, original)
+    assert stats_df.empty
+    assert "No valid target columns found for imputation." in caplog.text
+
+
+def test_fill_missing_validation_order():
+    frame = pd.DataFrame({"g": ["a", "a"], "v": [1.0, np.nan]})
+
+    # 1. strategy before missing hierarchy_cols
+    with pytest.raises(ValueError, match="Invalid strategy 'bogus'"):
+        _stats.fill_missing(frame, "missing_t", strategy="bogus", hierarchy_cols="missing_h")
+
+    # 2. missing hierarchy_cols before missing target
+    with pytest.raises(ValueError, match="Hierarchy column 'missing_h' does not exist"):
+        _stats.fill_missing(frame, "missing_t", hierarchy_cols="missing_h")
+
+    # 3. missing imputation source before missing target (and before empty-target early return)
+    with pytest.raises(ValueError, match="No imputation source configured"):
+        _stats.fill_missing(frame, "missing_t")
+    with pytest.raises(ValueError, match="No imputation source configured"):
+        _stats.fill_missing(frame)
+
+    # 4. missing target after imputation source
+    with pytest.raises(ValueError, match="Target column 'missing_t' does not exist"):
+        _stats.fill_missing(frame, "missing_t", fallback_global=True)
 
 
 def test_fill_missing_rejects_unknown_strategy(tmp_path):

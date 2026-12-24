@@ -186,7 +186,7 @@ class Analyzer:
                     if not self._is_safe_expression(rule["where"]):
                         continue
 
-                    mask = result_dataframe.eval(rule["where"])
+                    mask: Any = result_dataframe.eval(rule["where"])
                     result_dataframe.loc[mask, rule["set_col"]] = rule["set_value"]
 
                 elif "expression" in rule:

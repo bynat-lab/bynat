@@ -1476,14 +1476,9 @@ class BaseData(pd.DataFrame):
                 suggestions and are skipped when valid targets remain.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
-            min_samples (int): Minimum number of non-null rows required for a group
-                to be considered valid. Defaults to 5.
-            fallback_global (bool): If True, test leftover rows against each
-                target's global 1.5 IQR as the final level. Defaults to False.
-            get_hierarchical_stats (bool): If True, also return the hierarchical
-                statistics computed from the original data before outliers are
-                replaced. The default `median` strategy is used. Defaults to
-                False.
+            min_samples (int): Minimum number of non-null rows required for a group to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, test leftover rows against each target's global 1.5 IQR as the final level. Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the hierarchical statistics computed from the original data before outliers are replaced. The default `median` strategy is used. Defaults to False.
             inplace (bool): If True, change this frame in place. If False
                 (default), return a new frame and leave this one unchanged.
 
@@ -1593,14 +1588,9 @@ class BaseData(pd.DataFrame):
                 suggestions and are skipped when valid targets remain.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
-            min_samples (int): Minimum number of non-null rows required for a group
-                to be considered valid. Defaults to 5.
-            fallback_global (bool): If True, test leftover rows against each
-                target's global 1.5 IQR as the final level. Defaults to False.
-            get_hierarchical_stats (bool): If True, also return the hierarchical
-                statistics computed from the original data before outlier rows are
-                dropped. The default `median` strategy is used. Defaults to
-                False.
+            min_samples (int): Minimum number of non-null rows required for a group to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, test leftover rows against each target's global 1.5 IQR as the final level. Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the hierarchical statistics computed from the original data before outlier rows are dropped. The default `median` strategy is used. Defaults to False.
             inplace (bool): If True, change this frame in place. If False
                 (default), return a new frame and leave this one unchanged.
 
@@ -1800,7 +1790,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1815,7 +1804,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1830,7 +1818,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1845,7 +1832,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1860,7 +1846,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1874,7 +1859,6 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
@@ -1909,9 +1893,7 @@ class BaseData(pd.DataFrame):
                 When `hierarchy_cols=None` and `fallback_global=True`, plain column-wide
                 imputation is performed using reference statistics.
             - `target_cols` accepts individual names and nested lists/tuples/sets,
-                which are flattened. Duplicates are removed in first-seen order. The
-                `targets` keyword accepts a single name or an iterable and is combined
-                with `*target_cols`.
+                which are flattened. Duplicates are removed in first-seen order.
             - `match_cols` maps target column names to reference column names and
                 applies to both target and hierarchy columns. When omitted, identical
                 column names are used. When `get_hierarchical_stats=True`, the
@@ -1928,15 +1910,13 @@ class BaseData(pd.DataFrame):
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
                 imputation statistics. Must not be empty and is never modified.
             *target_cols: Columns in `df` whose missing values should be filled.
-                May also be supplied via `targets`. Missing names warn with
-                suggestions and are skipped when valid targets remain.
+                Missing names warn with suggestions and are skipped when valid
+                targets remain.
             match_cols (dict[str, str] | None, optional): Mapping of column names
                 from target `df` to reference `dataset` in the format
                 `{target_col: reference_col}`. Applied to both target columns
                 and hierarchy columns. When omitted, identical column names are used.
                 Defaults to None.
-            targets (Any, optional): Alternative way to specify target columns
-                (e.g., a single column name or iterable of column names). Defaults to None.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
                 validation. Defaults to `median`.
@@ -2004,7 +1984,6 @@ class BaseData(pd.DataFrame):
             dataset,
             *target_cols,
             match_cols = match_cols,
-            targets = targets,
             strategy = strategy,
             hierarchy_cols = hierarchy_cols,
             min_samples = min_samples,

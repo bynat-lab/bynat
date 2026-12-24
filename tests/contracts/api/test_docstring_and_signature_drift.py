@@ -78,7 +78,12 @@ def test_runtime_inspect_signature_and_help_preserved():
     base_from_sig = inspect.signature(BaseData.fill_missing_from)
     assert "dataset" in base_from_sig.parameters
     assert "match_cols" in base_from_sig.parameters
-    assert "targets" in base_from_sig.parameters
+    assert "strategy" in base_from_sig.parameters
+    assert "hierarchy_cols" in base_from_sig.parameters
+    assert "min_samples" in base_from_sig.parameters
+    assert "fallback_global" in base_from_sig.parameters
+    assert "inplace" in base_from_sig.parameters
+    assert "get_hierarchical_stats" in base_from_sig.parameters
     assert "strategy" in base_from_sig.parameters
     assert "hierarchy_cols" in base_from_sig.parameters
     assert "min_samples" in base_from_sig.parameters
@@ -91,13 +96,13 @@ def test_runtime_inspect_signature_and_help_preserved():
 
     class_from_sig = inspect.signature(BynatAccessor.fill_missing_from)
     assert list(class_from_sig.parameters.keys()) == [
-        "self", "dataset", "target_cols", "inplace", "match_cols", "targets", "strategy",
+        "self", "dataset", "target_cols", "inplace", "match_cols", "strategy",
         "hierarchy_cols", "min_samples", "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
 
     bound_from_sig = inspect.signature(df.bynat.fill_missing_from)
     assert list(bound_from_sig.parameters.keys()) == [
-        "dataset", "target_cols", "inplace", "match_cols", "targets", "strategy",
+        "dataset", "target_cols", "inplace", "match_cols", "strategy",
         "hierarchy_cols", "min_samples", "fallback_global", "tie_breaker", "get_hierarchical_stats"
     ]
     assert "tie_breaker" in inspect.signature(BaseData.get_hierarchical_stats).parameters

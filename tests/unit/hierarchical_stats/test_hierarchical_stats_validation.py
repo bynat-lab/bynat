@@ -107,11 +107,10 @@ def test_get_hierarchical_stats_internal_count_column_collision():
 
 def test_fill_missing_nonexistent_target_with_hierarchical_stats():
     df = pd.DataFrame({"g": ["a", "b"], "v": [1.0, np.nan]})
-    with pytest.warns(UserWarning, match="nonexistent"):
-        with pytest.raises(ValueError, match="nonexistent"):
-            _stats.fill_missing(
-                df,
-                "nonexistent",
-                hierarchy_cols=["g"],
-                get_hierarchical_stats=True,
-            )
+    with pytest.raises(ValueError, match="nonexistent"):
+        _stats.fill_missing(
+            df,
+            "nonexistent",
+            hierarchy_cols=["g"],
+            get_hierarchical_stats=True,
+        )

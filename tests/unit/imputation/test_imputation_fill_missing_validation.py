@@ -70,9 +70,8 @@ def test_fill_missing_missing_target_warns_and_fills_valid_target():
 def test_fill_missing_no_valid_targets_raises_with_missing_names():
     frame = pd.DataFrame({"g": ["a", "a"], "salary": [1.0, None]})
 
-    with pytest.warns(UserWarning, match=r"salery.*Did you mean 'salary'"):
-        with pytest.raises(ValueError, match="salery"):
-            _stats.fill_missing(frame, "salery", hierarchy_cols=["g"])
+    with pytest.raises(ValueError, match=r"No valid target columns remain.*salery"):
+        _stats.fill_missing(frame, "salery", hierarchy_cols=["g"])
 
 
 def test_fill_missing_empty_target_cols_raises_value_error():
@@ -102,10 +101,9 @@ def test_fill_missing_validation_order():
     with pytest.raises(ValueError, match="No imputation source configured"):
         _stats.fill_missing(frame)
 
-    # 4. missing target is warned about, then rejected because none are valid
-    with pytest.warns(UserWarning, match="missing_t"):
-        with pytest.raises(ValueError, match="missing_t"):
-            _stats.fill_missing(frame, "missing_t", fallback_global=True)
+    # 4. missing target is rejected without emitting the warning
+    with pytest.raises(ValueError, match="missing_t"):
+        _stats.fill_missing(frame, "missing_t", fallback_global=True)
 
 
 def test_fill_missing_rejects_unknown_strategy(tmp_path):

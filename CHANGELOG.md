@@ -5,6 +5,9 @@
 ### Breaking changes
 - `fill_missing` and `fill_missing_from` now raise `ValueError` when no imputation source is configured (`hierarchy_cols` is `None` or empty and `fallback_global=False`).
 - `fill_missing` now raises `ValueError` when any column in `hierarchy_cols` is missing from the DataFrame or when target and hierarchy columns overlap, matching `fill_missing_from`.
+- `fill_missing_from` no longer accepts `targets=`. Pass the target columns positionally or with `*target_cols` instead.
+- Missing targets no longer abort the call when at least one target is valid: `fill_missing` and `fill_missing_from` warn once with closest-column suggestions and continue. They raise `ValueError` naming the missing columns only when no target is valid.
+- `handle_outliers` and `drop_outliers` now validate `min_samples` (int >= 1; booleans, strings and floats rejected) and raise when the hierarchy is empty unless `fallback_global=True`.
 
 ### Added
 
@@ -56,6 +59,8 @@
 
 ### Changed
 
+- **Unified validation.** `fill_missing`, `fill_missing_from`, `handle_outliers` and `drop_outliers` share one validation helper in `bynat/cleaning/_stats.py` (`_resolve_and_validate`). It flattens and deduplicates targets, validates `min_samples`, resolves the hierarchy, enforces the overlap/source rules, warns once about missing targets, and raises when none are valid. The numeric rule stays per function: outliers always require numeric targets, while `fill_missing`/`fill_missing_from` require them only for `median`/`mean`, so `mode` still works on text columns.
+- **`fallback_global` on the outlier functions.** `handle_outliers` and `drop_outliers` now accept `fallback_global`; with an empty hierarchy it evaluates leftover rows against each target's global 1.5 IQR instead of raising.
 - **Faster profiling and saving.** `profile()` is quicker on text columns, and `save_to_json` is quicker at noticing that a file hasn't changed. The results are the same as before.
 - **Broad Phase 1 & Phase 2 performance improvements.** Added `Violation._from_position_array`, per-validation `ValidationFrameCache`, `O(1)` mixed-object `AllowedValues` probing, and a boolean fast path for `Custom` rules; replaced full-cache `deepcopy` checkpoints in `CacheManager` with incremental `O(delta)` baseline updates; fused numeric quantiles and reused `value_counts()` for `distinct_count` in `profile()` while scoping unhashable duplicate fallbacks to `object` columns; replaced repeated raw-row mode sorts with bottom-up count rollups and sparse missing-row merges in `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from`; deduplicated `truncate_after_substring`, combined `extract_keywords` removal passes, switched `split_list_objects` to single-pass extraction, and combined `apply_filters` predicates into a single mask.
 

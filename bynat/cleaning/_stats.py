@@ -66,6 +66,89 @@ def _validate_tie_breaker(tie_breaker: object) -> ModeTieBreaker:
     return cast(ModeTieBreaker, tie_breaker)
 
 
+def _resolve_and_validate(
+    df: pd.DataFrame,
+    target_cols: Iterable,
+    hierarchy_cols: list | str | None,
+    min_samples: int,
+    fallback_global: bool,
+    *,
+    no_source_message: str,
+    require_numeric: bool,
+) -> tuple[list, list]:
+    """Resolve target and hierarchy columns and validate their shared contract.
+
+    Args:
+        df: DataFrame used to resolve columns.
+        target_cols: Target columns, possibly nested one level.
+        hierarchy_cols: Hierarchy columns.
+        min_samples: Minimum valid group size.
+        fallback_global: Whether an empty hierarchy is allowed.
+        no_source_message: Error used for an empty hierarchy.
+        require_numeric: Whether valid targets must be numeric.
+
+    Returns:
+        A tuple of valid target columns and normalized hierarchy columns.
+
+    Raises:
+        ValueError: If inputs are invalid.
+        TypeError: If `require_numeric` is true and a valid target is
+            non-numeric.
+    """
+    resolved_targets: list = []
+    for col in target_cols:
+        if isinstance(col, (list, tuple, set)):
+            for nested_col in col:
+                if isinstance(nested_col, (list, tuple, set)):
+                    resolved_targets.extend(nested_col)
+                else:
+                    resolved_targets.append(nested_col)
+        else:
+            resolved_targets.append(col)
+    resolved_targets = list(dict.fromkeys(resolved_targets))
+
+    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
+        raise ValueError("min_samples must be an integer greater than or equal to 1.")
+
+    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
+
+    overlapping = sorted(set(resolved_targets) & set(norm_hierarchy), key=str)
+    if overlapping:
+        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
+
+    missing_hierarchy = [col for col in norm_hierarchy if col not in df.columns]
+    if missing_hierarchy:
+        details = "; ".join(
+            f"'{col}' does not exist{suggest_closest(col, df.columns)}" for col in missing_hierarchy
+        )
+        raise ValueError(
+            f"Hierarchy column{'s' if len(missing_hierarchy) != 1 else ''} {details}."
+        )
+
+    if not norm_hierarchy and not fallback_global:
+        raise ValueError(no_source_message)
+
+    missing_targets = [col for col in resolved_targets if col not in df.columns]
+    valid_targets = [col for col in resolved_targets if col in df.columns]
+    if not valid_targets:
+        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
+        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
+    if missing_targets:
+        details = "; ".join(
+            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
+        )
+        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
+
+    if require_numeric:
+        for col in valid_targets:
+            if not pd.api.types.is_numeric_dtype(df[col]) and not df[col].isna().all():
+                raise TypeError(
+                    f"Target column '{col}' must have a numeric dtype; cast it to a numeric dtype."
+                )
+
+    return valid_targets, norm_hierarchy
+
+
 def _take_codes_with_na(
     index: pd.Index,
     codes: np.ndarray,
@@ -449,6 +532,10 @@ def handle_outliers(
             target's global 1.5 IQR as the final level. Defaults to False.
         get_hierarchical_stats (bool): If True, also return statistics for the
             original data's hierarchy levels. Defaults to False.
+        inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
+            standalone function has no such parameter and always returns a new
+            frame. When True, the receiver is mutated in place. Defaults to
+            False.
 
     Returns:
         A new cleaned dataframe, or `(cleaned_dataframe, statistics)` when
@@ -459,34 +546,19 @@ def handle_outliers(
             no target column exists, targets overlap the hierarchy, or the
             hierarchy is empty while `fallback_global=False`.
     """
-    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
-        raise ValueError("min_samples must be an integer greater than or equal to 1.")
-    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
-    missing_hierarchy = [col for col in norm_hierarchy if col not in df.columns]
-    if missing_hierarchy:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_hierarchy
-        )
-        raise ValueError(f"Hierarchy columns do not exist in dataframe: {details}")
-    missing_targets = [col for col in target_cols if col not in df.columns]
-    valid_targets = [col for col in target_cols if col in df.columns]
-    if missing_targets:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
-        )
-        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
-    if not valid_targets:
-        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
-        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
-    if not norm_hierarchy and not fallback_global:
-        raise ValueError(
+    valid_targets, norm_hierarchy = _resolve_and_validate(
+        df,
+        target_cols,
+        hierarchy_cols,
+        min_samples,
+        fallback_global,
+        no_source_message=(
             "No hierarchy columns provided; set fallback_global=True to use the global IQR."
-        )
-    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
-    if overlapping:
-        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
+        ),
+        require_numeric=True,
+    )
 
-    hierarchical_stats = (
+    hierarchical_stats: pd.DataFrame | None = (
         _compute_hierarchical_stats(df, *valid_targets, hierarchy_cols=norm_hierarchy)
         if get_hierarchical_stats
         else None
@@ -576,33 +648,18 @@ def drop_outliers(
             no target column exists, targets overlap the hierarchy, or the
             hierarchy is empty while `fallback_global=False`.
     """
-    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
-        raise ValueError("min_samples must be an integer greater than or equal to 1.")
-    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
-    missing_hierarchy = [col for col in norm_hierarchy if col not in df.columns]
-    if missing_hierarchy:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_hierarchy
-        )
-        raise ValueError(f"Hierarchy columns do not exist in dataframe: {details}")
-    missing_targets = [col for col in target_cols if col not in df.columns]
-    valid_targets = [col for col in target_cols if col in df.columns]
-    if missing_targets:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
-        )
-        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
-    if not valid_targets:
-        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
-        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
-    if not norm_hierarchy and not fallback_global:
-        raise ValueError(
+    valid_targets, norm_hierarchy = _resolve_and_validate(
+        df,
+        target_cols,
+        hierarchy_cols,
+        min_samples,
+        fallback_global,
+        no_source_message=(
             "No hierarchy columns provided; set fallback_global=True to use the global IQR."
-        )
-    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
-    if overlapping:
-        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
-    hierarchical_stats = (
+        ),
+        require_numeric=True,
+    )
+    hierarchical_stats: pd.DataFrame | None = (
         _compute_hierarchical_stats(df, *valid_targets, hierarchy_cols=norm_hierarchy)
         if get_hierarchical_stats
         else None
@@ -748,9 +805,6 @@ def fill_missing(
     ```
 
     """
-    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
-        raise ValueError("min_samples must be an integer greater than or equal to 1.")
-
     tie_breaker = _validate_tie_breaker(tie_breaker)
 
     strategy = cast(FillStrategy, str(strategy).lower())
@@ -761,35 +815,19 @@ def fill_missing(
     if strategy == 'mod':
         strategy = 'mode'
 
-    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
-    for h_col in norm_hierarchy:
-        if h_col not in df.columns:
-            raise ValueError(
-                f"Hierarchy column '{h_col}' does not exist in dataframe."
-                + suggest_closest(h_col, df.columns)
-            )
-
-    if not norm_hierarchy and not fallback_global:
-        raise ValueError(
+    valid_targets, norm_hierarchy = _resolve_and_validate(
+        df,
+        target_cols,
+        hierarchy_cols,
+        min_samples,
+        fallback_global,
+        no_source_message=(
             "No imputation source configured: specify at least one column in "
             "'hierarchy_cols' or set 'fallback_global=True'."
-        )
-
-    missing_targets = [col for col in target_cols if col not in df.columns]
-    valid_targets = [col for col in target_cols if col in df.columns]
-    if missing_targets:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
-        )
-        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
-    if not valid_targets:
-        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
-        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
-
+        ),
+        require_numeric=strategy in ('median', 'mean'),
+    )
     result = df.copy()
-    overlapping = sorted(set(valid_targets) & set(norm_hierarchy), key=str)
-    if overlapping:
-        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
 
     hierarchical_stats = (
         _compute_hierarchical_stats(
@@ -865,7 +903,6 @@ def fill_missing_from(
     dataset: Any,
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
-    targets: Any = None,
     strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
@@ -879,7 +916,6 @@ def fill_missing_from(
     dataset: Any,
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
-    targets: Any = None,
     strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
@@ -893,7 +929,6 @@ def fill_missing_from(
     dataset: Any,
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
-    targets: Any = None,
     strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
@@ -906,7 +941,6 @@ def fill_missing_from(
     dataset: Any,
     *target_cols: Any,
     match_cols: dict[str, str] | None = None,
-    targets: Any = None,
     strategy: FillStrategy = 'median',
     hierarchy_cols: list | str | None = None,
     min_samples: int = 1,
@@ -940,9 +974,7 @@ def fill_missing_from(
             When `hierarchy_cols=None` and `fallback_global=True`, plain column-wide
             imputation is performed using reference statistics.
         - `target_cols` accepts individual names and nested lists/tuples/sets,
-            which are flattened. Duplicates are removed in first-seen order. The
-            `targets` keyword accepts a single name or an iterable and is combined
-            with `*target_cols`.
+            which are flattened. Duplicates are removed in first-seen order.
         - `match_cols` maps target column names to reference column names and
             applies to both target and hierarchy columns. When omitted, identical
             column names are used. When `get_hierarchical_stats=True`, the
@@ -961,15 +993,13 @@ def fill_missing_from(
         dataset (pd.DataFrame | BaseData): Reference dataset used to compute
             imputation statistics. Must not be empty and is never modified.
         *target_cols: Columns in `df` whose missing values should be filled.
-            May also be supplied via `targets`. Missing names warn with
-            suggestions and are skipped when valid targets remain.
+            Missing names warn with suggestions and are skipped when valid
+            targets remain.
         match_cols (dict[str, str] | None, optional): Mapping of column names
             from target `df` to reference `dataset` in the format
             `{target_col: reference_col}`. Applied to both target columns
             and hierarchy columns. When omitted, identical column names are used.
             Defaults to None.
-        targets (Any, optional): Alternative way to specify target columns
-            (e.g., a single column name or iterable of column names). Defaults to None.
         strategy (str): Aggregation strategy to use. Supported values are
             `median`, `mean`, `mode`, and `mod`. The value is lowercased before
             validation. Defaults to `median`.
@@ -1054,7 +1084,12 @@ def fill_missing_from(
                 raise TypeError("match_cols keys and values must be strings representing column names.")
             if not tgt_col.strip() or not ref_col.strip():
                 raise ValueError("match_cols keys and values cannot be empty strings.")
-            if tgt_col in df.columns and ref_col not in dataset.columns:
+            if tgt_col not in df.columns:
+                raise ValueError(
+                    f"Target column '{tgt_col}' specified in match_cols does not exist in target dataframe."
+                    + suggest_closest(tgt_col, df.columns)
+                )
+            if ref_col not in dataset.columns:
                 raise ValueError(
                     f"Reference column '{ref_col}' specified in match_cols does not exist in reference dataset."
                     + suggest_closest(ref_col, dataset.columns)
@@ -1068,84 +1103,22 @@ def fill_missing_from(
     if strategy == 'mod':
         strategy = 'mode'
 
-    if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
-        raise ValueError("min_samples must be an integer greater than or equal to 1.")
-
     tie_breaker = _validate_tie_breaker(tie_breaker)
 
-    resolved_targets: list[Any] = []
-    for col in target_cols:
-        if isinstance(col, (list, tuple, set)):
-            resolved_targets.extend(col)
-        else:
-            resolved_targets.append(col)
-    if targets is not None:
-        if isinstance(targets, str):
-            resolved_targets.append(targets)
-        elif isinstance(targets, Iterable):
-            resolved_targets.extend(targets)
-        else:
-            resolved_targets.append(targets)
-    resolved_targets = list(dict.fromkeys(resolved_targets))
-
-    missing_targets = [col for col in resolved_targets if col not in df.columns]
-    if missing_targets:
-        details = "; ".join(
-            f"{col!r}{suggest_closest(col, df.columns)}" for col in missing_targets
-        )
-        warnings.warn(f"Missing target columns: {details}.", UserWarning, stacklevel=2)
-    resolved_targets = [col for col in resolved_targets if col in df.columns]
-    if not resolved_targets:
-        names = ", ".join(repr(col) for col in missing_targets) or "(none supplied)"
-        raise ValueError(f"No valid target columns remain; missing targets: {names}.")
-
-    result = df.copy()
-
-    for col in resolved_targets:
-        ref_col = match_cols[col] if (match_cols and col in match_cols) else col
-        if ref_col not in dataset.columns:
-            raise ValueError(
-                f"Reference column '{ref_col}' for target '{col}' does not exist in reference dataset."
-                + suggest_closest(ref_col, dataset.columns)
-            )
-
-    norm_hierarchy = normalize_hierarchy(hierarchy_cols)
-    for h_col in norm_hierarchy:
-        if h_col not in result.columns:
-            raise ValueError(
-                f"Hierarchy column '{h_col}' does not exist in target dataframe."
-                + suggest_closest(h_col, result.columns)
-            )
-        ref_h_col = match_cols[h_col] if (match_cols and h_col in match_cols) else h_col
-        if ref_h_col not in dataset.columns:
-            raise ValueError(
-                f"Hierarchy column '{ref_h_col}' (mapped from '{h_col}') does not exist in reference dataset."
-                + suggest_closest(ref_h_col, dataset.columns)
-            )
-
-    if not norm_hierarchy and not fallback_global:
-        raise ValueError(
+    resolved_targets, norm_hierarchy = _resolve_and_validate(
+        df,
+        target_cols,
+        hierarchy_cols,
+        min_samples,
+        fallback_global,
+        no_source_message=(
             "No imputation source configured: specify at least one column in "
             "'hierarchy_cols' or set 'fallback_global=True'."
-        )
+        ),
+        require_numeric=strategy in ('median', 'mean'),
+    )
+    result = df.copy()
 
-    overlapping = sorted(set(resolved_targets) & set(norm_hierarchy))
-    if overlapping:
-        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
-
-    for col in resolved_targets:
-        ref_col = match_cols[col] if (match_cols and col in match_cols) else col
-        if strategy in ['median', 'mean']:
-            if not pd.api.types.is_numeric_dtype(dataset[ref_col]):
-                raise TypeError(
-                    f"Reference column '{ref_col}' must have a numeric dtype for strategy '{strategy}', got {dataset[ref_col].dtype}."
-                )
-            if not pd.api.types.is_numeric_dtype(result[col]) and not result[col].isna().all():
-                raise TypeError(
-                    f"Target column '{col}' must have a numeric dtype for strategy '{strategy}', got {result[col].dtype}."
-                )
-
-    hierarchical_stats: Any = None
     if get_hierarchical_stats:
         ref_resolved_targets = [match_cols.get(c, c) if match_cols else c for c in resolved_targets]
         ref_norm_hierarchy = [match_cols.get(c, c) if match_cols else c for c in norm_hierarchy]
@@ -1167,7 +1140,7 @@ def fill_missing_from(
 
     if result.empty:
         if get_hierarchical_stats:
-            return result, cast(pd.DataFrame, hierarchical_stats)
+            return result, hierarchical_stats
         return result
 
     for col in resolved_targets:
@@ -1241,7 +1214,7 @@ def fill_missing_from(
                     result[col] = result[col].fillna(global_val)
 
     if get_hierarchical_stats:
-        return result, cast(pd.DataFrame, hierarchical_stats)
+        return result, hierarchical_stats
     return result
 
 @overload

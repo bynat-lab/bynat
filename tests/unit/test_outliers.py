@@ -80,9 +80,8 @@ def test_outlier_methods_warn_and_continue_with_valid_target(method_name):
 @pytest.mark.parametrize("method_name", ["handle_outliers", "drop_outliers"])
 def test_outlier_methods_raise_when_no_target_is_valid(method_name):
     frame = pd.DataFrame({"g": ["a"] * 6, "v": [1.0, 2.0, 3.0, 4.0, 5.0, 100.0]})
-    with pytest.warns(UserWarning, match="missing"):
-        with pytest.raises(ValueError, match="missing"):
-            getattr(_stats, method_name)(frame, "missing", hierarchy_cols=["g"])
+    with pytest.raises(ValueError, match="missing"):
+        getattr(_stats, method_name)(frame, "missing", hierarchy_cols=["g"])
     with pytest.raises(ValueError, match="none supplied"):
         getattr(_stats, method_name)(frame, hierarchy_cols=["g"])
 

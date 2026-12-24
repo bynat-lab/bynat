@@ -1,24 +1,52 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
 
 [project]
 name = "bynat"
-version = "0.6.6"
+version = "0.7.0"
 description = "A Python toolkit for simplifying data workflows."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "numpy",
-    "pandas",
+    "numpy>=1.26",
+    "pandas>=2.2",
 ]
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Abdallah Abukhalil" }
+    { name = "Abdallah Abukhalil" },
+    { name = "Abdelrhman Abdelnaser" },
+    { name = "Mohamed Alaa" },
+]
+maintainers = [
+    { name = "Abdallah Abukhalil" },
+    { name = "Abdelrhman Abdelnaser" },
+    { name = "Mohamed Alaa" },
+]
+keywords = [
+    "pandas",
+    "dataframe",
+    "data-cleaning",
+    "data-validation",
+    "data-profiling",
+    "analytics",
+    "tabular-data",
+    "caching",
 ]
 classifiers = [
-    "Programming Language :: Python :: 3",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 [project.optional-dependencies]
@@ -43,9 +71,21 @@ nlp = [
 sql = [
     "SQLAlchemy",
 ]
+all = [
+    "deep-translator",
+    "langdetect",
+    "geopy",
+    "Babel",
+    "pycountry",
+    "yfinance",
+    "pyahocorasick",
+    "spacy",
+    "SQLAlchemy",
+]
 dev = [
     "cosmic-ray",
     "hypothesis",
+    "interrogate==1.7.0",
     "mypy",
     "pandas-stubs",
     "pytest",
@@ -54,41 +94,151 @@ dev = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/bynat-lab/bynat"
+Repository = "https://github.com/bynat-lab/bynat"
+Issues = "https://github.com/bynat-lab/bynat/issues"
 Changelog = "https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md"
 
-[tool.setuptools.packages.find]
-include = ["bynat*"]
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.25"
+cmake.build-type = "Release"
+cmake.source-dir = "bynat/_internal/_native"
+wheel.packages = ["bynat"]
+wheel.exclude = ["bynat/_internal/_native/**"]
+sdist.include = ["bynat/_internal/_native/**"]
+sdist.exclude = [
+    ".agents/**",
+    ".github/**",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "Settings/**",
+    "TRADEMARKS.md",
+    "assets/**",
+    "audit/**",
+    "benchmarks/**",
+    "cosmic-ray.toml",
+    "docs/**",
+    "graphify-out/**",
+    "tests/**",
+    "tools/**",
+]
 
-[tool.setuptools.package-data]
-bynat = ["py.typed"]
-"bynat.cleaning" = ["*.pyi"]
+[[tool.scikit-build.overrides]]
+if.failed = true
+if.env.BYNAT_REQUIRE_NATIVE = false
+wheel.cmake = false
+wheel.platlib = false
+
+[tool.cibuildwheel]
+build = "cp311-* cp312-* cp313-* cp314-*"
+skip = "*-win32 *-manylinux_i686 *-musllinux_* cp313t-* cp314t-*"
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
+test-requires = ["pytest"]
+test-command = "python -c \"import bynat, numpy, pandas; from bynat._internal import native_kernels as nk; assert 'site-packages' in bynat.__file__; assert nk.NATIVE_AVAILABLE is True; assert nk.NATIVE_LOAD_STATUS == 'loaded'; assert nk.NATIVE_LOAD_ERROR is None\" && pytest --import-mode=importlib {project}/tests/unit/test_native_kernels.py {project}/tests/unit/native/test_native_kernels.py {project}/tests/unit/test_audit_regressions.py"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { BYNAT_REQUIRE_NATIVE = "1", MACOSX_DEPLOYMENT_TARGET = "11.0" }
+
+[tool.cibuildwheel.windows]
+environment = { BYNAT_REQUIRE_NATIVE = "1" }
 
 [tool.ruff]
 target-version = "py311"
+preview = true
+
+# Agent skills are instructions/documentation, not project Python source.
+extend-exclude = [".agents/skills"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP"]
-ignore = ["E501"]
+select = ["E", "F", "W", "I", "UP", "D", "DOC"]
+# E251/E302/E303/E305 conflict with the repo style once preview is enabled.
+# DOC502 cannot see exceptions propagated from callees, which are part of the contract.
+ignore = ["E501", "E251", "E302", "E303", "E305", "D203", "D213", "DOC502", "W391"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "F403"]
+"tests/**" = ["D", "DOC"]
+# Repository tooling is checked separately from the library; tools/ is not package data.
+"tools/**" = ["D", "DOC"]
+"benchmarks/**" = ["D", "DOC"]
+# Generated .pyi docstrings mirror source docstrings verbatim; they are not a second
+# documentation source, so source-only formatting rules do not apply to them.
+"*.pyi" = ["D200", "D212", "D417"]
+
+[tool.interrogate]
+ignore-init-method = false
+ignore-init-module = false
+ignore-property-decorators = false
+ignore-setters = false
+ignore-overloaded-functions = true
+ignore-magic = false
+ignore-semiprivate = false
+ignore-private = false
+ignore-nested-functions = false
+ignore-nested-classes = false
+ignore-module = false
+style = "google"
+fail-under = 100
 
 [tool.mypy]
 python_version = "3.11"
 files = [
-    "bynat/caching/_keys.py",
+    "bynat/_accessors/__init__.py",
+    "bynat/_accessors/_binding.py",
+    "bynat/_accessors/dataframe.pyi",
+    "bynat/_internal/__init__.py",
+    "bynat/_internal/column_stats.py",
+    "bynat/_internal/keys.py",
+    "bynat/_internal/native_kernels.py",
+    "bynat/_internal/scalars.py",
+    "bynat/_internal/types.py",
+    "bynat/analytics/__init__.py",
+    "bynat/analytics/analyzer.py",
+    "bynat/caching/_registry.py",
     "bynat/caching/_migration.py",
     "bynat/caching/_storage.py",
     "bynat/caching/manager.py",
-    "bynat/cleaning/_common.py",
-    "bynat/cleaning/_outputs.py",
-    "bynat/cleaning/accessor.py",
-    "bynat/cleaning/columns.py",
+    "bynat/cleaning/_internal",
+    "bynat/cleaning/_columns.py",
     "bynat/cleaning/enrich",
+    "bynat/cleaning/_readers.py",
+    "bynat/cleaning/_writers.py",
     "bynat/cleaning/io.py",
-    "bynat/cleaning/profile.py",
-    "bynat/cleaning/stats.py",
-    "bynat/cleaning/text.py",
+    "bynat/cleaning/_stats.py",
+    "bynat/cleaning/_text.py",
+    "bynat/pandas_typing.py",
+    "bynat/profiling/__init__.py",
+    "bynat/profiling/profile.py",
+    "bynat/profiling/report.py",
+    "bynat/validation/__init__.py",
+    "bynat/validation/_core.py",
+    "bynat/validation/_internal/__init__.py",
+    "bynat/validation/_internal/allowed.py",
+    "bynat/validation/_internal/arguments.py",
+    "bynat/validation/_internal/positions.py",
+    "bynat/validation/_internal/details.py",
+    "bynat/validation/_internal/dtypes.py",
+    "bynat/validation/_internal/inference.py",
+    "bynat/validation/_reporting.py",
+    "bynat/validation/_internal/unique_groups.py",
+    "bynat/validation/_evaluators.py",
+    "bynat/validation/_suggestions.py",
+    "bynat/validation/_schema.py",
+    "bynat/validation/_types.py",
+    "bynat/validation/results.py",
+    "bynat/validation/rules.py",
+    "bynat/validation/suggest.py",
+    "bynat/validation/validate.py",
     "tests",
 ]
 check_untyped_defs = true
@@ -153,4 +303,7 @@ exclude_also = [
     "if TYPE_CHECKING:",
     "pragma: no cover",
 ]
+
+[tool.bynat_architecture]
+package_root = "bynat"
 

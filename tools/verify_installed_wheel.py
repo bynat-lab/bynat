@@ -13,20 +13,18 @@ script makes that check reproducible and offline:
    its distribution metadata always resolve from the venv;
 3. import ``bynat`` from a directory outside the checkout and assert that the
    imported package, its distribution metadata, and its public package files
-   all come from the installed wheel rather than any source tree;
-4. copy the complete ``tests/`` tree, the development tooling
-   ``tools/sync_docs.py``, and the source artifacts the doc-drift test reads
-   into a scratch test root, then run the full suite, the four target
-   verification files, and an installed-distribution smoke test against the
-   installed wheel.
+   all come from the installed wheel rather than any source tree, including the
+   exact ordered root ``__all__`` and explicit ``bynat.validation`` /
+   ``validate`` imports;
+4. copy the complete ``tests/`` tree and the development tooling
+   ``benchmarks/reference_impls.py`` into a scratch test root, then run the
+   full suite, the four target verification files, and an installed-
+   distribution smoke test against the installed wheel.
 
-The doc-drift test reads source files (``bynat/py.typed``,
-``bynat/cleaning/base.py``, ``bynat/cleaning/accessor.py``, and
-``bynat/cleaning/accessor.pyi``). Those files are copied into the scratch test
-root without ``__init__.py``, so they form a PEP 420 namespace portion that
-never shadows the regular ``bynat`` package installed in the venv
-site-packages; the test still compares the source artifacts with the installed
-modules.
+The installed wheel is checked for its ``bynat/py.typed`` marker, its
+``bynat/_accessors/dataframe.pyi`` typing stub, and its accessor package
+files, which must resolve from the venv site-packages rather than any
+source tree.
 
 Usage:
     python tools/verify_installed_wheel.py [--python PATH] [--keep]
@@ -42,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -54,27 +53,45 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "bynat"
 PHASE3_TESTS = (
-    "tests/modules/io/test_io_append.py",
-    "tests/modules/io/test_io_json.py",
-    "tests/modules/io/test_io_read.py",
-    "tests/modules/enrichment/optional/test_optional_ahocorasick.py",
-    "tests/modules/enrichment/optional/test_optional_sqlalchemy.py",
-    "tests/modules/columns/test_columns_pivot.py",
-    "tests/modules/columns/test_columns_split.py",
-    "tests/modules/columns/test_columns_structural.py",
-    "tests/cross_cutting/accessor/test_parity.py",
+    "tests/integration/io/test_io_append.py",
+    "tests/integration/io/test_io_json_format.py",
+    "tests/integration/io/test_io_json_overwrite.py",
+    "tests/integration/io/test_io_read.py",
+    "tests/integration/io/test_io_sql.py",
+    "tests/integration/enrichment/test_optional_categorization.py",
+    "tests/integration/enrichment/test_optional_sql.py",
+    "tests/unit/columns/test_columns_pivot.py",
+    "tests/unit/columns/test_columns_split.py",
+    "tests/unit/columns/test_columns_structural.py",
+    "tests/parity/class_accessor/test_accessor_class_parity.py",
 )
-TOP_LEVEL_EXPORTS = {"BynatAccessor", "ProfileReport", "profile", "read_csv", "read_json"}
+TOP_LEVEL_EXPORTS = (
+    "cleaning",
+    "caching",
+    "analytics",
+    "profiling",
+    "validation",
+    "read_csv",
+    "read_json",
+)
+VALIDATION_PACKAGE_FILES = (
+    "bynat/validation/__init__.py",
+    "bynat/validation/validate.py",
+)
 CLEANING_EXPORTS = {"BaseData", "CsvFile", "JsonFile"}
-PACKAGE_DATA = ("bynat/py.typed", "bynat/cleaning/accessor.pyi")
+PACKAGE_DATA = ("bynat/py.typed", "bynat/_accessors/dataframe.pyi")
+ACCESSOR_PACKAGE_FILES = (
+    "bynat/_accessors/__init__.py",
+    "bynat/_accessors/_binding.py",
+    "bynat/_accessors/dataframe.py",
+    "bynat/_accessors/dataframe.pyi",
+)
 
-TEST_TOOLING = ("tools/sync_docs.py", "benchmarks/reference_impls.py")
-
-DOC_DRIFT_SOURCE_FILES = (
-    "bynat/py.typed",
-    "bynat/cleaning/base.py",
-    "bynat/cleaning/accessor.py",
-    "bynat/cleaning/accessor.pyi",
+TEST_TOOLING = (
+    "tools/check_architecture.py",
+    "tools/check_name_collisions.py",
+    "tools/gen_accessor_stub.py",
+    "benchmarks/reference_impls.py",
 )
 
 SOURCE_COPY_IGNORE = shutil.ignore_patterns(
@@ -86,7 +103,10 @@ SOURCE_COPY_IGNORE = shutil.ignore_patterns(
     "env",
     "build",
     "dist",
+    "_skbuild",
     "*.egg-info",
+    "*.pyd",
+    "*.so",
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
@@ -105,7 +125,10 @@ import sysconfig
 import pandas as pd
 
 import bynat
+import bynat._internal as bynat_internal
 import bynat.cleaning as cleaning
+from bynat import validation
+from bynat.validation import validate
 
 frame = pd.DataFrame({"a": [1.0, None, 3.0]})
 try:
@@ -121,13 +144,18 @@ info = {
     "bynat_file": bynat.__file__,
     "dist_path": str(distribution._path),
     "dist_version": importlib.metadata.version("bynat"),
-    "site_packages": sysconfig.get_paths()["purelib"],
+    "site_packages": sysconfig.get_paths()["platlib"],
+    "native_available": bool(bynat_internal.NATIVE_AVAILABLE),
+    "native_load_status": bynat_internal.NATIVE_LOAD_STATUS,
+    "native_load_error": bynat_internal.NATIVE_LOAD_ERROR,
     "installed_files": sorted(
         str(item)
         for item in distribution.files or []
         if str(item).startswith("bynat/") and "__pycache__" not in str(item)
     ),
-    "top_level_exports": sorted(name for name in bynat.__all__ if hasattr(bynat, name)),
+    "top_level_exports": list(bynat.__all__),
+    "validation_package_name": validation.__name__,
+    "validation_validate_callable": callable(validate),
     "cleaning_exports": sorted(name for name in cleaning.__all__ if hasattr(cleaning, name)),
     "smoke": {
         "rows": int(fallback_result.shape[0]),
@@ -228,7 +256,9 @@ def _source_package_files(base: Path) -> set[str]:
     for path in package_dir.rglob("*"):
         if not path.is_file() or "__pycache__" in path.parts:
             continue
-        if path.suffix in {".pyc", ".pyo"}:
+        if "_native" in path.parts:
+            continue
+        if path.suffix in {".pyc", ".pyo", ".pyd", ".so"}:
             continue
         files.add(path.relative_to(base).as_posix())
     return files
@@ -241,14 +271,21 @@ def _wheel_record_files(wheel: Path) -> set[str]:
     return {line.split(",", 1)[0] for line in lines}
 
 
-def _wheel_requires(wheel: Path) -> set[str]:
+def _wheel_requires_raw(wheel: Path) -> set[str]:
     with zipfile.ZipFile(wheel) as archive:
         metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
         text = archive.read(metadata_name).decode("utf-8")
     return {
-        line.split(":", 1)[1].split(";")[0].strip().lower()
+        line.split(":", 1)[1].strip()
         for line in text.splitlines()
         if line.startswith("Requires-Dist:")
+    }
+
+
+def _wheel_requires(wheel: Path) -> set[str]:
+    return {
+        re.split(r"[<>=!~;\s\[]", spec, maxsplit=1)[0].lower()
+        for spec in _wheel_requires_raw(wheel)
     }
 
 
@@ -276,7 +313,7 @@ def _base_python(python: str, scratch: Path) -> str | None:
 
 def _has_build_backend(python: str, scratch: Path) -> bool:
     result = _run(
-        [python, "-c", "import setuptools, wheel, build"],
+        [python, "-c", "import scikit_build_core, nanobind, build"],
         cwd=scratch,
         env=_clean_env(),
     )
@@ -295,10 +332,16 @@ def _build_python(host_python: str, scratch: Path) -> str:
     return host_python
 
 
-def _build_wheel(scratch: Path, build_python: str) -> tuple[Path, str]:
+def _build_wheel(scratch: Path, build_python: str, *, fallback: bool = False) -> tuple[Path, str]:
     dist = scratch / "dist"
     dist.mkdir()
     source = scratch / "source"
+    build_env = _clean_env()
+    if fallback:
+        build_env["BYNAT_REQUIRE_NATIVE"] = "0"
+        build_env["SKBUILD_CMAKE_ARGS"] = "-DCMAKE_CXX_COMPILER=nonexistent_bynat_cxx_compiler"
+    else:
+        build_env["BYNAT_REQUIRE_NATIVE"] = "1"
     candidates = [
         (
             [
@@ -332,7 +375,7 @@ def _build_wheel(scratch: Path, build_python: str) -> tuple[Path, str]:
     for command, label in candidates:
         for stale in dist.glob("*.whl"):
             stale.unlink()
-        result = _run(command, cwd=source, env=_clean_env())
+        result = _run(command, cwd=source, env=build_env)
         if result.returncode != 0:
             errors.append(f"{label}: exit {result.returncode}: {result.stderr.strip()[-400:]}")
             continue
@@ -429,6 +472,8 @@ def _verify_installed(
     expected_version: str,
     probe: dict[str, object],
     source_root: Path,
+    *,
+    fallback: bool = False,
 ) -> dict[str, object]:
     site_packages = Path(str(probe["site_packages"])).resolve()
     bynat_file = Path(str(probe["bynat_file"])).resolve()
@@ -451,17 +496,94 @@ def _verify_installed(
         failures.append(f"source package files missing from the wheel: {sorted(source_files - wheel_files)}")
     if not set(PACKAGE_DATA) <= wheel_files:
         failures.append(f"package data missing from the wheel: {sorted(set(PACKAGE_DATA) - wheel_files)}")
-    if source_files != installed_files:
+    if not set(ACCESSOR_PACKAGE_FILES) <= wheel_files:
         failures.append(
-            "installed package files differ from the source package files: "
-            f"missing={sorted(source_files - installed_files)} "
-            f"extra={sorted(installed_files - source_files)}"
+            "accessor package files missing from the wheel: "
+            f"{sorted(set(ACCESSOR_PACKAGE_FILES) - wheel_files)}"
+        )
+    if not set(ACCESSOR_PACKAGE_FILES) <= installed_files:
+        failures.append(
+            "accessor package files missing from the installed distribution: "
+            f"{sorted(set(ACCESSOR_PACKAGE_FILES) - installed_files)}"
+        )
+    if not set(VALIDATION_PACKAGE_FILES) <= wheel_files:
+        failures.append(
+            "validation package files missing from the wheel: "
+            f"{sorted(set(VALIDATION_PACKAGE_FILES) - wheel_files)}"
+        )
+    if not set(VALIDATION_PACKAGE_FILES) <= installed_files:
+        failures.append(
+            "validation package files missing from the installed distribution: "
+            f"{sorted(set(VALIDATION_PACKAGE_FILES) - installed_files)}"
+        )
+    if not source_files <= installed_files:
+        failures.append(
+            "installed package files missing from the installed distribution: "
+            f"missing={sorted(source_files - installed_files)}"
+        )
+    extra_installed = installed_files - source_files
+    native_extras = {
+        path
+        for path in extra_installed
+        if path.startswith("bynat/_internal/_native_ext")
+        and Path(path).suffix in {".pyd", ".so"}
+    }
+    unexpected_extras = extra_installed - native_extras
+    if unexpected_extras:
+        failures.append(
+            "unexpected extra files in installed distribution: "
+            f"extra={sorted(unexpected_extras)}"
+        )
+    if fallback:
+        if not wheel.name.endswith("-py3-none-any.whl"):
+            failures.append(f"fallback mode expected a py3-none-any wheel, got {wheel.name}")
+        if native_extras:
+            failures.append(f"fallback wheel unexpectedly contains native binaries: {sorted(native_extras)}")
+        if bool(probe.get("native_available", False)):
+            failures.append("bynat._internal.NATIVE_AVAILABLE is True in fallback distribution")
+        if probe.get("native_load_status") != "unavailable":
+            failures.append(
+                f"expected native_load_status='unavailable' in fallback, got {probe.get('native_load_status')!r}"
+            )
+        if probe.get("native_load_error") is not None:
+            failures.append(
+                f"expected native_load_error=None in fallback, got {probe.get('native_load_error')!r}"
+            )
+    else:
+        if wheel.name.endswith("-py3-none-any.whl"):
+            failures.append(f"native mode unexpectedly produced a pure-Python wheel: {wheel.name}")
+        if not native_extras:
+            failures.append("compiled _native_ext binary missing from installed distribution")
+        if not bool(probe.get("native_available", False)):
+            failures.append("bynat._internal.NATIVE_AVAILABLE is False in installed distribution")
+        if probe.get("native_load_status") != "loaded":
+            failures.append(
+                f"expected native_load_status='loaded' in native distribution, got {probe.get('native_load_status')!r}"
+            )
+        if probe.get("native_load_error") is not None:
+            failures.append(
+                f"expected native_load_error=None in native distribution, got {probe.get('native_load_error')!r}"
+            )
+    requires_raw = _wheel_requires_raw(wheel)
+    if not {"numpy>=1.26", "pandas>=2.2"} <= requires_raw:
+        failures.append(
+            f"wheel metadata does not declare numpy>=1.26 and pandas>=2.2: {sorted(requires_raw)}"
         )
     requires = _wheel_requires(wheel)
     if not {"numpy", "pandas"} <= requires:
         failures.append(f"wheel metadata does not declare numpy and pandas: {sorted(requires)}")
-    if set(probe["top_level_exports"]) != TOP_LEVEL_EXPORTS:
-        failures.append(f"top-level exports differ: {probe['top_level_exports']}")
+    root_exports = probe["top_level_exports"]
+    if not isinstance(root_exports, list):
+        failures.append(f"top-level exports are not a list: {root_exports!r}")
+    elif root_exports != list(TOP_LEVEL_EXPORTS):
+        failures.append(f"top-level exports differ: {root_exports}")
+    if str(probe["validation_package_name"]) != "bynat.validation":
+        failures.append(
+            "bynat.validation package name is "
+            f"{probe['validation_package_name']!r}, expected 'bynat.validation'"
+        )
+    if not bool(probe["validation_validate_callable"]):
+        failures.append("bynat.validation.validate is not callable in the installed distribution")
     if set(probe["cleaning_exports"]) != CLEANING_EXPORTS:
         failures.append(f"bynat.cleaning exports differ: {probe['cleaning_exports']}")
     if probe["smoke"] != {"rows": 3, "default_raised_value_error": True, "fallback_nulls": 0}:
@@ -480,6 +602,7 @@ def _verify_installed(
         "dist_path": str(dist_path),
         "version": str(probe["dist_version"]),
         "public_files": len(source_files),
+        "root_exports": root_exports if isinstance(root_exports, list) else [],
     }
 
 
@@ -499,13 +622,10 @@ def _prepare_test_root(scratch: Path, source_root: Path) -> Path:
         if Path(relative).parent != Path("."):
             (testroot / Path(relative).parent).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source_root / relative, testroot / relative)
-    for relative in DOC_DRIFT_SOURCE_FILES:
-        destination = testroot / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source_root / relative, destination)
     smoke_dir = testroot / "smoke"
     smoke_dir.mkdir()
     (smoke_dir / "test_installed_distribution_smoke.py").write_text(SMOKE_TEST, encoding="utf-8")
+    shutil.copyfile(source_root / "pyproject.toml", testroot / "pyproject.toml")
     (testroot / "conftest.py").write_text(GUARD_CONFTEST, encoding="utf-8")
     return testroot
 
@@ -516,6 +636,7 @@ def _run_pytest(
     targets: list[Path],
     env: dict[str, str],
     label: str,
+    config_file: Path,
 ) -> dict[str, object]:
     report = scratch / f"junit_{label}.xml"
     result = _run(
@@ -524,6 +645,7 @@ def _run_pytest(
             "-m",
             "pytest",
             "-q",
+            f"-c={config_file}",
             "-p",
             "no:cacheprovider",
             f"--junitxml={report}",
@@ -613,6 +735,7 @@ def _report(
     print(f"installed dist-info: {installed['dist_path']}")
     print(f"installed version: {installed['version']}")
     print(f"public package files verified: {installed['public_files']}")
+    print(f"installed root exports: {installed['root_exports']}")
     for label, counts in (("full", full), ("phase3", phase3), ("smoke", smoke)):
         print(
             f"{label} tests: "
@@ -641,6 +764,11 @@ def main() -> int:
         action="store_true",
         help="keep the scratch directory instead of removing it",
     )
+    parser.add_argument(
+        "--fallback",
+        action="store_true",
+        help="force compiler-free pure-Python fallback wheel build and verify fallback behavior",
+    )
     args = parser.parse_args()
 
     missing = [relative for relative in PHASE3_TESTS if not (ROOT / relative).exists()]
@@ -656,13 +784,19 @@ def main() -> int:
         before = _snapshot_build_artifacts()
         source_root = _copy_source(scratch)
         build_python = _build_python(args.python, scratch)
-        wheel, build_method = _build_wheel(scratch, build_python)
+        wheel, build_method = _build_wheel(scratch, build_python, fallback=args.fallback)
         venv_dir = _create_venv(scratch, args.python)
         venv_python = _venv_python(venv_dir)
         host_site = _link_host_packages(scratch, venv_python, args.python)
         _install_wheel(scratch, venv_python, wheel)
         probe = _probe(scratch, venv_python)
-        installed = _verify_installed(wheel, expected_version, probe, source_root)
+        installed = _verify_installed(
+            wheel,
+            expected_version,
+            probe,
+            source_root,
+            fallback=args.fallback,
+        )
 
         testroot = _prepare_test_root(scratch, source_root)
         env = _clean_env()
@@ -670,12 +804,15 @@ def main() -> int:
         env["BYNAT_VERIFY_SOURCE_ROOT"] = str(source_root)
         env["BYNAT_VERIFY_SITE_PACKAGES"] = str(installed["site_packages"])
         env["BYNAT_VERIFY_VERSION"] = str(installed["version"])
+        if args.fallback:
+            env["BYNAT_VERIFY_FALLBACK"] = "1"
 
         tests_dir = testroot / "tests"
         phase3_targets = [testroot / relative for relative in PHASE3_TESTS]
-        full = _run_pytest(scratch, venv_python, [tests_dir], env, "full")
-        phase3 = _run_pytest(scratch, venv_python, phase3_targets, env, "phase3")
-        smoke = _run_pytest(scratch, venv_python, [testroot / "smoke"], env, "smoke")
+        config_file = testroot / "pyproject.toml"
+        full = _run_pytest(scratch, venv_python, [tests_dir], env, "full", config_file)
+        phase3 = _run_pytest(scratch, venv_python, phase3_targets, env, "phase3", config_file)
+        smoke = _run_pytest(scratch, venv_python, [testroot / "smoke"], env, "smoke", config_file)
 
         _assert_no_checkout_side_effects(before)
         _report(

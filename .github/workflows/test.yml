@@ -2,8 +2,13 @@ name: Test
 
 on:
   push:
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -21,10 +26,24 @@ jobs:
           python-version: "3.11"
 
       - name: Install Ruff
-        run: python -m pip install ruff
+        run: python -m pip install ruff==0.17.4
 
-      - name: Lint
+      - name: Lint library, tests, and benchmarks
         run: ruff check bynat tests benchmarks
+
+      - name: Lint repository tools
+        run: ruff check tools
+
+      - name: Install interrogate
+        run: python -m pip install interrogate==1.7.0
+
+      - name: Check docstring coverage
+        run: interrogate -c pyproject.toml bynat
+
+      - name: Check architecture and boundary conventions
+        run: |
+          python tools/check_architecture.py --self-test
+          python tools/check_architecture.py
 
   typecheck:
     runs-on: ubuntu-latest
@@ -43,12 +62,21 @@ jobs:
       - name: Type check
         run: python -m mypy
 
+      - name: Install Pyright
+        run: python -m pip install pyright==1.1.414
+
+      - name: Check generated accessor stub is current
+        run: python tools/gen_accessor_stub.py --check
+
+      - name: Type check typing samples with Pyright
+        run: python -m pyright tests/contracts/api/typing_samples/
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
         python-version: ["3.11", "3.13"]
     steps:
       - name: Check out repository
@@ -59,11 +87,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install package and test tooling
-        run: python -m pip install . pytest pytest-cov hypothesis build
+      - name: Install test tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest pytest-cov hypothesis build scikit-build-core nanobind numpy pandas
 
-      - name: Build wheel and source distribution
-        run: python -m build
+      - name: Build wheel
+        env:
+          BYNAT_REQUIRE_NATIVE: "1"
+        run: python -m build --wheel
 
       - name: Compile package and tests
         run: python -m compileall -q bynat tests
@@ -73,6 +105,7 @@ jobs:
         run: |
           python -m pytest --cov=bynat --cov-branch --cov-report=term-missing --cov-report=xml
           python tools/verify_installed_wheel.py
+          python tools/verify_installed_wheel.py --fallback
 
       - name: Run test suite (matrix leg)
         if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.11'

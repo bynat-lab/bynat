@@ -9,49 +9,6 @@ This document is the authoritative testing constitution for the `bynat` project.
 - **[BP]** — bynat policy established by project architectural decisions.
 - **[RP]** — Recommended engineering practice from scientific Python community guidelines.
 
-**Three-tier constitutional authority structure.**
-1. **Authority Level 1: General Testing Principles and Rules (§2).** Universal, repository-independent testing principles, quality attributes, universal test-type definitions, and the twelve Anti-Cheating Rules (`A-1` through `A-12`). These rules contain zero project-specific paths, module names, or implementation details and apply to any professional Python test suite.
-2. **Authority Level 2: `bynat`-Specific Rules (§3).** Mandatory project-specific requirements, including the three-tier hierarchical test-suite architecture (TEST-ARCH-01), required DataFrame edge cases (`DF-1`…`DF-20`), assertion standards (`BYNAT-ASSERT-*`), transformation contracts (`S-*`, `FM-*`, `FF-*`, `HO-*`, `DO-*`, `HF-*`, `MS-*`, `UG-*`, `MK-*`, `ML-*`), public API export boundaries (`BYNAT-API-*`), marker policies (`BYNAT-MARK-*`), pytest configuration (`BYNAT-CFG-*`), coverage and mutation gates (`BYNAT-METRIC-*`), supporting tools (`BYNAT-TOOL-*`), and verified adoption status.
-3. **CI Integration Specification (§4).** The operational specification defining how `.github/workflows/test.yml` and pytest implement Authority Levels 1 and 2 without introducing conflicting or independent requirements.
-4. **Authority Level 3: Examples and File-Level Applications (§5).** Concrete illustrations demonstrating how established rules from Levels 1 and 2 apply to actual, existing files and components in this repository. Every example explicitly cites the governing Rule ID(s) it illustrates; zero independent normative requirements exist in examples.
-5. **Governance Framework (§6).** Binding protocols for automated AI agents, human reviewer checklists, and authoritative references.
-
----
-
-## Contents
-
-1. [Preamble, Purpose, Scope, and Precedence](#1-preamble-purpose-scope-and-precedence)
-2. [Authority Level 1 — General Testing Principles and Rules](#2-authority-level-1--general-testing-principles-and-rules)
-   - 2.1 [General Testing Philosophy](#21-general-testing-philosophy)
-   - 2.2 [Universal Test Types](#22-universal-test-types)
-   - 2.3 [Universal Anti-Cheating Rules (A-1 through A-12)](#23-universal-anti-cheating-rules-a-1-through-a-12)
-   - 2.4 [General Test Design and Organization](#24-general-test-design-and-organization)
-3. [Authority Level 2 — `bynat`-Specific Rules](#3-authority-level-2--bynat-specific-rules)
-   - 3.1 [Test-Suite Architecture and Ownership (BYNAT-ARCH)](#31-test-suite-architecture-and-ownership-bynat-arch)
-   - 3.2 [Required DataFrame Cases and Assertion Standards (DF and BYNAT-ASSERT)](#32-required-dataframe-cases-and-assertion-standards-df-and-bynat-assert)
-   - 3.3 [Transformation-Specific Requirements](#33-transformation-specific-requirements)
-   - 3.4 [Public API, Export Boundaries, and Optional Integrations (BYNAT-API)](#34-public-api-export-boundaries-and-optional-integrations-bynat-api)
-   - 3.5 [Markers, Pytest Configuration, Hypothesis Profiles, and Static Typing (BYNAT-MARK and BYNAT-CFG)](#35-markers-pytest-configuration-hypothesis-profiles-and-static-typing-bynat-mark-and-bynat-cfg)
-   - 3.6 [Coverage, Property Invariants, Mutation Testing, and Supporting Tooling (BYNAT-METRIC and BYNAT-TOOL)](#36-coverage-property-invariants-mutation-testing-and-supporting-tooling-bynat-metric-and-bynat-tool)
-   - 3.7 [Phased Adoption Roadmap Status](#37-phased-adoption-roadmap-status)
-4. [CI Integration Specification](#4-ci-integration-specification)
-   - 4.1 [Workflows and Job Matrix](#41-workflows-and-job-matrix)
-   - 4.2 [Marker Selection and Execution Architecture](#42-marker-selection-and-execution-architecture)
-   - 4.3 [Windows and Cross-Platform Parity](#43-windows-and-cross-platform-parity)
-   - 4.4 [Local vs CI Parity and Verification Invariants](#44-local-vs-ci-parity-and-verification-invariants)
-5. [Authority Level 3 — Examples and File-Level Applications](#5-authority-level-3--examples-and-file-level-applications)
-   - 5.1 [Example 1: Hierarchical Directory Mapping and Decomposed Responsibility Files](#51-example-1-hierarchical-directory-mapping-and-decomposed-responsibility-files)
-   - 5.2 [Example 2: Cross-Domain Shared Constants vs Module-Local Helpers](#52-example-2-cross-domain-shared-constants-vs-module-local-helpers)
-   - 5.3 [Example 3: Cache Directory Isolation via Autouse Fixture](#53-example-3-cache-directory-isolation-via-autouse-fixture)
-   - 5.4 [Example 4: Offline Provider Fakes vs Real Optional-Dependency Tests](#54-example-4-offline-provider-fakes-vs-real-optional-dependency-tests)
-   - 5.5 [Example 5: Strict DataFrame and Immutability Assertions](#55-example-5-strict-dataframe-and-immutability-assertions)
-   - 5.6 [Example 6: Property-Based Invariant Testing](#56-example-6-property-based-invariant-testing)
-   - 5.7 [Example 7: Strict Xfail Pinning for Tracked Production Defects](#57-example-7-strict-xfail-pinning-for-tracked-production-defects)
-6. [Governance Framework](#6-governance-framework)
-   - 6.1 [AI Agent Protocol](#61-ai-agent-protocol)
-   - 6.2 [Human Review Checklist](#62-human-review-checklist)
-   - 6.3 [Authoritative References](#63-authoritative-references)
-
 ---
 
 ## 1. Preamble, Purpose, Scope, and Precedence
@@ -218,24 +175,44 @@ This section contains mandatory, enforceable requirements specific to the `bynat
 
 ### 3.1 Test-Suite Architecture and Ownership (BYNAT-ARCH)
 
-- **BYNAT-ARCH-1: Three-Tier Hierarchical Suite Layout.** The `tests/` directory MUST conform to the three-tier hierarchical architecture established by TEST-ARCH-01:
-  1. `tests/conftest.py`: Root configuration, environment hooks, and suite-wide fixtures.
-  2. `tests/modules/<module>/`: Module-owned unit and component-level integration tests mirroring production subpackages (`analytics`, `caching`, `columns`, `text`, `stats`, `profile`, `io`, `enrichment`).
-  3. `tests/cross_cutting/<topic>/`: Topic-oriented cross-cutting suites verifying multi-component contracts, parity, workflows, and invariants (`accessor`, `base_api`, `contracts`, `equivalence`, `workflows`).
-  4. `tests/shared/`: Genuinely reusable test infrastructure shared across distinct domains. [BP]
-- **BYNAT-ARCH-2: Module Ownership Rules.** Each test file under `tests/modules/<module>/` MUST verify behavior belonging primarily to the corresponding production module under `bynat/`. A module test MAY exercise supporting internal dependencies (e.g. caching managers or helpers) only when directly supporting the primary module behavior under test. Module tests MUST NOT own cross-module contracts or end-to-end workflows. [BP]
-- **BYNAT-ARCH-3: Cross-Cutting Topic Ownership Rules.** Tests that verify interactions spanning multiple production components, assert parity between different APIs (e.g. `BaseData` vs `df.bynat`), verify documentation drift, or execute multi-dataset workflows MUST reside in `tests/cross_cutting/<topic>/`. [BP]
-- **BYNAT-ARCH-4: Size Ceilings and Decomposition Triggers.** No test file in the repository may exceed **800 lines of code**. When any test file exceeds 200 lines or exhibits multiple distinct testing responsibilities, it SHOULD be decomposed into focused, single-responsibility files within its owning directory (e.g. `test_<module>_<topic>.py`). [BP]
+- **BYNAT-ARCH-1: Type-First Suite Layout.** The `tests/` directory MUST conform to the following type-first layout:
+  1. `tests/conftest.py`: Root configuration, environment hooks, marker derivation, and suite-wide fixtures.
+  2. `tests/unit/<responsibility>/`: Isolated unit tests grouped by functional responsibility, not as a mirror of the source layout.
+  3. `tests/integration/<responsibility>/`: Cross-component, persistence, file I/O, and optional-dependency integration tests grouped by responsibility.
+  4. `tests/contracts/{api,architecture,helpers}/`: Public API, architecture-boundary, and helper-contract tests.
+  5. `tests/parity/{class_accessor,inplace}/`: Class-vs-accessor and in-place behavior parity tests.
+  6. `tests/properties/`: Hypothesis property-based invariant tests.
+  7. `tests/equivalence/`: Reference-equivalence tests, including `_bench_refs.py` re-exports.
+  8. `tests/regression/tracked_defects/`: Regression tests pinning tracked defects.
+  9. `tests/shared/`: Genuinely reusable test infrastructure shared across distinct domains. [BP]
+- **BYNAT-ARCH-2: Type-Directory Ownership Rules.** Each test file under `tests/unit/<responsibility>/` or `tests/integration/<responsibility>/` MUST verify behavior of a single functional responsibility; unit tests isolate a function, method, or class, while integration tests exercise cross-component, persistence, file I/O, or optional-dependency boundaries. A test MAY exercise supporting internal dependencies only when directly supporting that primary responsibility. Type-directory tests MUST NOT own contracts belonging in `tests/contracts/`, `tests/parity/`, or `tests/regression/`. [BP]
+- **BYNAT-ARCH-3: Specialized Type Ownership Rules.** Tests that verify public API or architecture boundaries MUST reside in `tests/contracts/<kind>/`; tests that assert parity between different APIs (e.g. `BaseData` vs `df.bynat`) or in-place behavior MUST reside in `tests/parity/<kind>/`; property-based invariants MUST reside in `tests/properties/`; reference-equivalence tests MUST reside in `tests/equivalence/`; and previously identified defects MUST reside in `tests/regression/tracked_defects/`. [BP]
+- **BYNAT-ARCH-4: Size Ceiling and Responsibility Ownership.** A test file MUST NOT exceed **200 lines of code**. Test files MUST be split by functional responsibility and architectural ownership, never by line count alone: a file under `tests/unit/<responsibility>/` or `tests/integration/<responsibility>/` owns one functional responsibility, and a file under `tests/contracts/<kind>/`, `tests/parity/<kind>/`, or `tests/regression/tracked_defects/` owns one cross-component contract. A file that groups several responsibilities because they share a feature (for example, one `inplace` file spanning columns, text, statistics, and enrichment) MUST NOT be created; the shared contract belongs in `tests/parity/inplace/` and responsibility-specific coverage belongs in the owning unit or integration directory. Exceeding the ceiling requires a justification recorded in the file that names the single responsibility which cannot be split without breaking ownership or fixture reuse. "These tests all concern the same feature" is not sufficient justification, and a file that is oversized only because it was never split is a defect, not an exception. [BP]
+- **BYNAT-ARCH-4a: Size-Ceiling Adoption Backlog.** Test files that currently exceed the `BYNAT-ARCH-4` ceiling are a tracked backlog (kept in the issue tracker, not in this document), not sanctioned exceptions: each MUST be split by functional responsibility the next time it is substantively modified, and any file still over the ceiling after that MUST carry the recorded justification `BYNAT-ARCH-4` requires. [BP]
 - **BYNAT-ARCH-5: Conftest Scoping and `tests/shared/` Admission Gate.**
   - Root `tests/conftest.py` is reserved exclusively for suite-wide configuration and universal fixtures.
-  - Module-local `conftest.py` files (e.g. `tests/modules/caching/conftest.py`, `tests/modules/enrichment/conftest.py`) are permitted only when justified by module-scoped fixtures (e.g. SQLite handles, provider fakes).
-  - Helper code, constants, or fixtures MAY be admitted to `tests/shared/` ONLY when verified to have two or more consumers across distinct architectural domains. Domain-local helpers MUST remain within their module directory in `helpers.py`. [BP]
+  - Type-local `conftest.py` files (e.g. `tests/integration/conftest.py`, `tests/integration/enrichment/conftest.py`) are permitted only when justified by type-scoped fixtures (e.g. SQLite handles, provider fakes).
+  - Helper code, constants, or fixtures MAY be admitted to `tests/shared/` ONLY when verified to have two or more consumers across distinct architectural domains. Domain-local helpers MUST remain within their responsibility directory in `helpers.py` (e.g. `tests/integration/caching_persistence/helpers.py`, `tests/integration/enrichment/helpers.py`, `tests/unit/profiling/helpers.py`). [BP]
 - **BYNAT-ARCH-6: Prohibition of Cross-Test Module Imports.** A test file (`test_*.py`) MUST NOT import from another test file (`test_*.py`). Shared helper functions, classes, and constants MUST be defined in dedicated helper modules (`helpers.py`, `conftest.py`, or `tests/shared/`). [BP]
 - **BYNAT-ARCH-7: Naming Standards.** Test files MUST follow the pattern `test_<topic>.py`. Test functions MUST follow the pattern `test_<module>_<behavior>_<condition>`. New test functions MUST NOT include docstrings; intent MUST be communicated via the function name or concise inline comments. [SB]
-- **BYNAT-ARCH-8: Benchmark Reference Isolation.** Pre-optimization reference implementations MUST reside in `benchmarks/reference_impls.py` and be re-exported for testing through `tests/cross_cutting/equivalence/_bench_refs.py`. Benchmark scripts under `benchmarks/` MUST NOT import from `tests/`, and test modules MUST NOT import benchmark execution scripts. [BP]
-- **BYNAT-ARCH-9: Test Data Management.** All test files, databases, and serialization outputs MUST be written to `tmp_path`. Tests MUST NOT read application data from the repository checkout except for declared static packaging artifacts (`bynat/py.typed`, `bynat/cleaning/accessor.pyi`) and docstring tooling (`tools/sync_docs.py`). [BP]
+- **BYNAT-ARCH-8: Benchmark Reference Isolation.** Pre-optimization reference implementations MUST reside in `benchmarks/reference_impls.py` and be re-exported for testing through `tests/equivalence/_bench_refs.py`. Benchmark scripts under `benchmarks/` MUST NOT import from `tests/`, and test modules MUST NOT import benchmark execution scripts. [BP]
+- **BYNAT-ARCH-9: Test Data Management.** All test files, databases, and serialization outputs MUST be written to `tmp_path`. Tests MUST NOT read application data from the repository checkout except for declared static packaging artifacts (`bynat/py.typed`). [BP]
 - **BYNAT-ARCH-10: Prohibition of Row-Wise Iteration in Data Paths.** Production transformation and cleaning paths MUST NOT use row-wise iteration (`apply(axis=1)`, `iterrows()`, `itertuples()`). Where row-wise iteration is an architectural concern, tests MUST enforce vectorized execution via AST inspection or execution guards. [BP]
-- **BYNAT-ARCH-11: Functionality-Oriented Subdirectory Grouping.** When multiple test files cover the same function, type, or closely related functionality within a module or topic directory, they MUST be grouped inside a dedicated subdirectory named after the functionality being tested (e.g. `persistence/` and `migration/` under `tests/modules/caching/`, `migration/legacy/` for legacy cache migration files, `translate/` and `optional/` under `tests/modules/enrichment/`, and `hierarchical_stats/` under `tests/modules/stats/`). Directory names MUST reflect the target functionality, and single test files that already cover a distinct responsibility MUST remain directly in their parent directory without introducing unnecessary nesting. [BP]
+- **BYNAT-ARCH-11: Functionality-Oriented Subdirectory Grouping.** When multiple test files cover the same function, type, or closely related functionality within a module or topic directory, they MUST be grouped inside a dedicated subdirectory named after the functionality being tested (e.g. `caching_persistence/`, `caching_concurrency/`, and `caching_migration/` under `tests/integration/`, `hierarchical_stats/` and `imputation/` under `tests/unit/`, and `class_accessor/` and `inplace/` under `tests/parity/`). Directory names MUST reflect the target functionality, and single test files that already cover a distinct responsibility MUST remain directly in their parent directory without introducing unnecessary nesting. [BP]
+- **BYNAT-ARCH-12: Test Hierarchy Follows Functional Relationships.** The `tests/` tree is organized by the responsibilities the tests cover and by how closely those responsibilities are related. It is NOT a mirror of the production source layout, and a production package or module boundary is not by itself a reason to create a test directory.
+  1. A parent directory represents a broad functional area. Test files directly inside it MUST cover different, relatively independent aspects of that area, and they remain at that level. A subdirectory MUST NOT be created for a single file, nor for a single independent aspect.
+  2. A nested directory represents a narrower responsibility inside the broader area. It MUST be created only when two or more test files cover different aspects of that same narrower responsibility, and its name MUST name that responsibility.
+  3. A filename suffix MUST NOT be used as a substitute for a directory level. When several files accumulate at one level as `test_<area>_a.py`, `test_<area>_b.py`, and so on because they all cover the same narrower responsibility, they MUST be grouped in a directory named for that responsibility instead.
+  4. Grouping MUST be justified by a genuine functional relationship between the tests. Files MUST NOT be grouped merely because they share a feature name or a keyword, and unrelated files MUST NOT be combined only to reduce the number of directories.
+  5. A file whose responsibility genuinely spans more than one area MUST be placed in the appropriate specialized type directory (`tests/contracts/`, `tests/parity/`, `tests/equivalence/`, or `tests/regression/`). A file that belongs to one area MUST stay under that area's directory.
+  6. Splitting or moving files MUST preserve logical grouping, test ownership, fixtures, and existing coverage, and MUST respect the size ceiling in `BYNAT-ARCH-4`.
+  7. Where the correct grouping is ambiguous, the files stay at the parent level unless a concrete narrower responsibility can be named, and the resolution MUST be recorded with the directory.
+  [BP]
+- **BYNAT-ARCH-13: Named Cross-Package Exception Enforcement.** A new cross-package private import MUST be registered by exact importing module, imported module, and symbol in `tests/contracts/architecture/dependency_helpers.py` and mirrored in `docs/ARCHITECTURE_CONSTITUTION.md` §2.5. The analytics package MAY import only `bynat._internal.suggestions.suggest_closest`; a contract test MUST reject any second analytics import from `bynat`. `bynat/_internal/` MAY import only `difflib`, `json`, `typing`, and `numpy` absolutely; a test MUST reject every other absolute import by name. [BP]
+- **BYNAT-ARCH-14: Standard-Library `sqlite3` Guard.** All caching layers MUST import `sqlite3` through `caching/_internal/sqlite_guard.py` (ARCH-107). Tests MUST verify that a simulated build without `sqlite3` fails `import bynat` with the single documented message and that the normal import exposes the stdlib module object. [BP]
+- **BYNAT-ARCH-16: Export Delegation Parity.** `io.save_to_json`/`save_to_sql` and `_accessors/_export_glue.py` each validate inline (accepted duplication; no shared normalization layer). `BaseData` delegates to `io`; the accessor binds the glue. Tests MUST compare behavior over a table of valid/invalid inputs — including empty `file_path`, invalid `orient`/`if_exists`, and connection-field normalization cases — across io, BaseData and accessor, so drift between the two copies fails. [BP]
+- **BYNAT-ARCH-17: Accessor Guard Ownership.** The analytics `inplace` rejection guard belongs in `_accessors/_binding.py` (ARCH-018/092/094), not at the top of `dataframe.py`; its `TypeError` type and message are pinned by unit tests. [BP]
+- **BYNAT-ARCH-18: Analytics and Profile Binding.** The five analytics accessor methods bind directly to `analytics._insights.build_*` through `bind_analytics_method` in `_binding.py`; accessor docs are accessor-owned and are not compared with core `build_*` docstrings. The `BaseData`-aware `profile` dispatch lives in `_accessors/_profile_dispatch.py`; `profiling.profile` stays unchanged. [BP]
 
 ### 3.2 Required DataFrame Cases and Assertion Standards (DF and BYNAT-ASSERT)
 
@@ -259,7 +236,7 @@ Every public transformation and cleaning method MUST be tested against applicabl
 | **DF-13**| Mixed data types in column | Numeric operations on object columns | `fill_missing_from`, `profile` | Raises documented `TypeError` or handles per contract |
 | **DF-14**| Nullable dtypes (`Int64`, `Float64`, `boolean`) | `pd.NA` propagation and scalar coercion | `profile`, `fill_missing` | Preserves nullable dtype semantics and valid fills |
 | **DF-15**| `datetime64` and `datetimetz` | Serialization drift; timezone loss | `save_to_json`, `save_to_sql`, `profile` | Preserves ISO formatting, UTC offsets, and tz awareness |
-| **DF-16**| Unhashable cell values (lists, dicts) | `DataFrame.duplicated()` raises `TypeError` | `profile`, `save_to_json` | Compares unhashable contents by value without crashing |
+| **DF-16** | Unhashable cell values (lists, dicts, sets, arrays) | `DataFrame.duplicated()` may compare a lone column differently from a multi-column frame | `profile` (`compute_duplicate_rows`) | Duplicate counts are independent of column count; values preserve Python equality; list, tuple, dict, and ndarray kinds are distinct, ndarray shape matters, sets and frozensets share a kind, and missing values normalize together including inside containers |
 | **DF-17**| Non-string column labels (ints, tuples) | String operations crash on non-string names | `reorder_columns`, `columns` ops | Labels preserved; unsupported operations raise clear error |
 | **DF-18**| Duplicate column names in frame | Ambiguous column selection | `fill_missing_from`, `profile` | Raises `ValueError` prior to processing |
 | **DF-19**| Unicode text & multi-byte characters | Encoding errors; string truncation | `extract_keywords`, `translate_*`, `text` | Full Unicode fidelity preserved across transformations |
@@ -269,19 +246,33 @@ Every public transformation and cleaning method MUST be tested against applicabl
 - **BYNAT-ASSERT-1: Mandatory `pandas.testing` Assertions.** `pd.testing.assert_frame_equal`, `assert_series_equal`, and `assert_index_equal` MUST be used for all DataFrame, Series, and Index comparisons. `DataFrame.equals()` MUST NOT be used as the sole assertion because it ignores index names and dtype subtleties. Comparisons MUST use default strictness (asserting dtypes, index types, and column order); relaxing flags (e.g. `check_dtype=False`) requires an inline comment justifying the difference. [BP]
 - **BYNAT-ASSERT-2: `BaseData` Subclass Identity Preservation.** Transformations executed on `BaseData` or its subclasses (`CsvFile`, `JsonFile`) MUST return an instance preserving the exact input subclass (`assert type(result) is type(frame)`). [BP]
 - **BYNAT-ASSERT-3: Warning Contract Verification.** Warnings MUST be asserted explicitly using `pytest.warns(ExpectedWarning, match="...")` or by escalating warnings to errors within `warnings.catch_warnings()` using `simplefilter("error", ...)`. [SB]
-- **BYNAT-ASSERT-4: Caching Internals Assertion Exception.** As an exception to Rule A-3, tests residing strictly under `tests/modules/caching/` MAY inspect SQLite tables and private cache metadata because the caching subsystem is the primary unit under test. [BP]
+- **BYNAT-ASSERT-4: Caching Internals Assertion Exception.** As an exception to Rule A-3, tests residing strictly under `tests/integration/caching_persistence/`, `tests/integration/caching_concurrency/`, or `tests/integration/caching_migration/` MAY inspect SQLite tables and private cache metadata because the caching subsystem is the primary unit under test. [BP]
 - **BYNAT-ASSERT-5: AST / Source Guard Testing for Architectural Principles.** Tests MAY use AST inspection to enforce architectural invariants (e.g. verifying that `get_hierarchical_stats` contains no nested function definitions or `apply(axis=1)` calls). Such tests MUST complement, never replace, functional behavioral tests. [BP]
+
+#### Validation Runtime-Testing Contract (VAL-RUN-1 through VAL-RUN-11)
+
+- **VAL-RUN-1: Public entry point and ordered results.** `bynat.validation.validate(df, rules)` MUST be exercised through the public facade with real DataFrames and rule objects, and the report MUST contain one `CheckResult` per configured rule in input order with the correct `rule_index` and `rule_type`; a data-dependent failure MUST NOT stop later supported rules, and `ValidationReport.passed` MUST equal `all(check.passed for check in checks)`.
+- **VAL-RUN-2: Stable findings.** Missing targets MUST use `missing_column`, duplicated target labels `ambiguous_column`, and null cells `missing_value`, with target columns in configured order and zero-based integer row positions; row positions MUST NOT be derived from duplicate index labels. On an empty frame, present unambiguous targets pass because `RequiredColumns` concerns column presence, while absent or ambiguous targets still produce findings.
+- **VAL-RUN-3: Input immutability.** Calling `validate` MUST NOT modify the input DataFrame; tests MUST deep-copy the frame and compare it with `pd.testing.assert_frame_equal` after the call, including duplicate index labels and nullable/index dtypes where practical.
+- **VAL-RUN-4: Unique, numeric range, and allowed values.** `Unique` MUST be tested with a valid call returning one check whose `duplicate_value` findings cover later occurrences by zero-based row position (never index labels), `missing_policy="fail"` adding a `missing_value` finding for every row with a missing key component, and unhashable key components adding an `incompatible_value` finding; missing and incompatible rows MUST be excluded from duplicate detection. `NumericRange` MUST be tested with one target column, inclusive/exclusive and open-ended bounds, exact integer/nullable dtype comparisons, one `out_of_range` finding with ascending zero-based positions, `missing_policy="ignore"`/`"fail"` behavior with missing rows excluded from range checks, and `incompatible_dtype` (no row positions) for boolean/complex/object/text targets; empty frames MUST pass vacuously with a unique target. `AllowedValues` MUST be tested with one target column resolving exactly once or reporting `missing_column`/`ambiguous_column`; non-missing rows outside the configured candidates MUST produce one aggregated `not_allowed` finding with ascending zero-based positions; rows whose equality with a candidate raises or returns a non-scalar/non-boolean result MUST produce one aggregated `incompatible_value` finding unless a later candidate matches; missing rows MUST be excluded from membership and produce one `missing_value` finding under `missing_policy="fail"` with sorted positions; an empty candidate collection MUST flag every non-missing row while a configured `None` candidate MUST NOT override the missing policy; and findings MUST be ordered `missing_value`, `incompatible_value`, then `not_allowed`. A valid mixed rule list MUST return one check per rule in input order.
+- **VAL-RUN-5: Public-facade multi-rule integration.** A single `validate(df, rules)` call MUST include one rule from each of the five existing families (`RequiredColumns`, `NotNull`, `Unique`, `NumericRange`, `AllowedValues`), return one `CheckResult` per rule in input order, and include at least one passing and at least one failing check, with at least one failing check carrying multiple findings. A target absent from the frame MUST be reported independently by every rule as `missing_column`; an empty frame with present, unambiguous targets MUST pass all five vacuously. With duplicate index labels, findings MUST use zero-based positional row values that do not equal those labels, and the input frame MUST remain unchanged (`pd.testing.assert_frame_equal` against a deep copy). `ValidationReport.passed` MUST equal `all(check.passed for check in report.checks)` and MUST be `False` when any check fails.
+- **VAL-RUN-6: Facade parity, immutability, and argument errors.** `BaseData(df).validate(rules)` and `df.bynat.validate(rules)` MUST return reports equal to `bynat.validation.validate(df, rules)` for deterministic rules and data, including frames with duplicate index labels, and MUST leave the frame unchanged (`pd.testing.assert_frame_equal` against a deep copy). Empty, non-iterable, single-rule, and non-rule-element inputs MUST raise the same exception type and message through the public function and both facades. `inplace=True` MUST be rejected by both facades with `TypeError`, and signature/type-hint inspection MUST show only the user-facing `rules` parameter and a `ValidationReport` return on both; the accessor binding MUST keep `__wrapped__` identical to the public `validate`.
+- **VAL-RUN-7: Report readability and row selection.** `ValidationReport.__str__` MUST print `Validation passed: N checks` or `Validation failed: X of N checks failed`, one line per check (a check with several violations gets one line per violation with the rule label only on the first, at most five row positions then `… (+K more)`, and the `detail` for every violation); `detail` MUST be non-empty, one line, and show up to three example values in row order with each repr truncated to 40 characters. When a violation line stays within 100 columns the detail is appended inline after the rule/reason/positions; otherwise it is placed on an indented continuation line. `__repr__` and `__eq__` MUST remain unchanged. `to_frame()` MUST return one row per violation with columns `rule_index`, `rule_type`, `columns`, `reason`, `row_positions`, `n_rows`, and `detail`, and an empty frame with those columns and sensible dtypes when the report passes. `failed_rows(df, *, rule_index=None, reason=None, include_originals=False)` MUST return `df.iloc[...]` for the sorted unique zero-based positions across the selected violations, accept an int or an iterable for each filter, and raise `ValueError` when any position is `>= len(df)`; with `include_originals=False` it returns only reported positions, while `True` also adds the first occurrence for each selected `duplicate_value` violation, de-duplicates and sorts positions, and must not mutate the input. It MUST NOT mutate the input and MUST return an empty frame with the same columns when nothing matches. `raise_if_failed()` MUST return the report when it passes and raise a new `ValidationError` (a `ValueError` subclass with a `.report` attribute and `str(error) == str(report)`) when it fails.
+- **VAL-RUN-8: Schema compiler.** `bynat.validation._schema.compile_schema(schema) -> list[Rule]` MUST compile a `dict[str | int, str | Mapping[str, Any] | Sequence[str | int | Mapping[str, Any]]]` deterministically in column insertion order and per-column rule order, mapping `required`/`not_null` to `RequiredColumns`/`NotNull`, `unique` to `Unique(col)` with kwargs passing through, `range` to `NumericRange(col, minimum=..., maximum=...)` (either bound may be `None`; a tuple or kwargs dict), `allowed` to `AllowedValues(col, values, ...)` (list/tuple/set or kwargs with `values`), `matches` to `Matches(col, pattern, ...)` (a pattern string or a mapping with `pattern`, `full`, `case`, `missing_policy`), `dtype` to `DType(col, kind, ...)` (a kind string or a mapping with `kind`), and `custom` to `Custom(col, func, ...)` (a callable or a mapping with `func`, `reason`, `missing_policy`; the schema column is always the rule's `columns` value). A schema report MUST equal the report from the equivalent explicit rule list through the public `validate`, `BaseData.validate`, and `df.bynat.validate`. Unknown keys MUST raise `ValueError` listing valid keys and suggesting the closest key with `difflib.get_close_matches`; empty schemas and columns with no rules MUST raise `ValueError`; non-mapping schema arguments, unsupported column labels (booleans, floats, tuples, NaN, and other types), and arguments with unsupported types MUST raise `TypeError`; composite `Unique` keys are out of scope and using one MUST raise rather than silently flatten it.
+- **VAL-RUN-9: Public validation export surface.** `bynat.validation.__all__` MUST include `ValidationError`, and `from bynat.validation import ValidationError` MUST work. `ValidationError` MUST be a `ValueError` subclass with a `.report` attribute and `str(error) == str(report)`. `raise_if_failed()` on a failing report MUST raise exactly `ValidationError` (`type(error) is ValidationError`, not a subclass or lookalike), and on a passing report MUST return the same report object. `compile_schema` MUST NOT be exported: it MUST NOT appear in `bynat.validation.__all__` or as a package attribute, and internal tests MAY import it from `bynat.validation._schema`.
+- **VAL-RUN-10: New rules.** `Matches` MUST compile its pattern in the constructor (an invalid regex raises `ValueError` before validation), use fullmatch/search and case sensitivity as configured, report non-string non-missing values as one aggregated `incompatible_value` without conversion, and emit one `pattern_mismatch` finding with ascending zero-based positions and a `detail` naming the pattern and examples. `DType` MUST accept the seven kinds, reject others in the constructor with a `ValueError` listing them, treat bools as neither numeric nor integer, define `string` as pandas string dtype or object with all non-missing `str` values, and emit one `wrong_dtype` finding with no row positions and a `detail` naming the actual dtype. `Custom` MUST accept a string/integer column label or an iterable of labels, preserve the original index, filter missing listed columns before calling the function, map positions back to the full frame (including duplicate index labels), validate a callable and snake_case reason in the constructor, and emit one `custom_error` finding with exception type/message or a shape/type/non-boolean/NaN detail when the predicate raises, returns the wrong length/type/non-boolean/NaN, or otherwise misbehaves, without stopping later rules. `missing_policy="fail"` MUST add a `missing_value` finding for every row missing any listed column. New rules MUST work with the rule classes, schema keys `"matches"`, `"dtype"`, and `"custom"` (schema `custom` uses the schema column and a mapping with `func`), and all three entry points, with no change to existing reason codes, `columns`, `row_positions`, or report equality.
+- **VAL-RUN-11: Rule suggestions.** `bynat.validation.suggest_rules(df, *, max_allowed_values=20)`, `BaseData(df).suggest_rules(...)`, and `df.bynat.suggest_rules(...)` MUST return a copy-pasteable column-first schema that round-trips through `validate` on the same data; MUST reuse profiling statistics (null/uniqueness/dtype/min/max) without duplicating them; MUST be deterministic (same input → equal schema), plain Python types (no NumPy scalars/types), and non-mutating (deep-copy equality); MUST honor `max_allowed_values` (omitting `allowed` at or above the threshold) and return `{}` for a frame with no columns; object columns holding date, time, timedelta, or container values omit `allowed` because their cleaned values would not match the originals on a round-trip; MUST include `required`/`dtype`/`not_null`/`unique`/`range`/`allowed` per the documented thresholds, with an empty frame containing only `required` and `dtype` per column and duplicate column labels raising `ValueError`; MUST reject a non-frame or non-integer/`bool` `max_allowed_values` with `TypeError` and a negative value with `ValueError`, accept `str`/`int` column labels (normalizing NumPy integers to plain `int`) and reject `bool`, floats, tuples, and NaN with `TypeError`; and MUST NOT require an extra frame argument on the accessor. The generated accessor stub MUST stay fresh.
 
 ### 3.3 Transformation-Specific Requirements
 
 #### 3.3.1 Shared Transformation Requirements (S-1 through S-7)
 The following requirements apply to all public frame-to-frame transformations across `BaseData`, the `df.bynat` accessor, and shared transformation functions:
 
-- **S-1: Input Immutability.** The input DataFrame MUST NOT be modified in place. `before = df.copy(deep=True)`; execute transformation; `pd.testing.assert_frame_equal(df, before)`. [BP]
+- **S-1: Input Immutability.** Unless the caller explicitly requests in-place execution, the input DataFrame MUST NOT be modified. `before = df.copy(deep=True)`; execute the transformation with the default arguments (or `inplace=False`); `pd.testing.assert_frame_equal(df, before)`. [BP]
 - **S-2: New Object Return.** By default, transformations MUST return a new object instance (`assert result is not df`). Early exits on no-op data MUST return an independent copy, never the original reference. [SB]
 - **S-3: Index Preservation.** Output index MUST match input index (`pd.testing.assert_index_equal(result.index, df.index)`), except for operations documented to reshape or explode the index (`split_list_objects(explode_rows=True)`, `melt_transform_pivot`). [BP]
-- **S-4: Return Contract & Inplace Handling.** On class-based APIs (`BaseData`), default calls return a new instance, while `inplace=True` mutates the instance and returns `None` (or statistics). Standalone functions and accessor methods do not accept `inplace`. *(Note: Variadic methods currently absorbing `inplace` are documented as Blocked on production scope PD-01).* [BP]
-- **S-5: Class and Accessor Parity.** The `BaseData` class method and the `df.bynat` accessor method MUST produce identical values when called with identical arguments on identical data. [BP]
+- **S-4: Return Contract & Inplace Handling.** On class-based APIs (`BaseData`) and on the `df.bynat` accessor, default calls return a new frame, while `inplace=True` mutates the original object in place and returns `None` (or statistics). Standalone functions do not accept `inplace`. Methods that do not transform the frame (`get_hierarchical_stats`, `profile`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, `with_cache`, `suggest_rules`, and both validation facades) do not accept it either. `validate` is read-only: it returns a `ValidationReport`, never a frame, has no `inplace` parameter, and never mutates its input. [BP]
+- **S-5: Class and Accessor Parity.** The `BaseData` class method and the `df.bynat` accessor method MUST produce identical values when called with identical arguments on identical data. This includes the validation facades: `BaseData(df).validate(rules)` and `df.bynat.validate(rules)` MUST equal `bynat.validation.validate(df, rules)`, and `BaseData(df).suggest_rules(...)` MUST equal `df.bynat.suggest_rules(...)` and `bynat.validation.suggest_rules(df, ...)`. [BP]
 - **S-6: No Unexpected Deprecation Warnings.** Valid method invocations MUST NOT emit unexpected `DeprecationWarning` or `FutureWarning` notices. [BP]
 - **S-7: Lenient Handling of Empty/No-Op Inputs.** Lenient methods called with empty frames or missing optional columns MUST return an independent copy without error. Methods with required arguments MUST raise documented validation errors. [BP]
 
@@ -394,7 +385,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 - **MS-1:** Default thresholds: `fill_missing` and `fill_missing_from` default to `min_samples=1`; `handle_outliers` and `drop_outliers` default to `min_samples=5`. [BP]
 - **MS-2:** Boundary contract: a group with exactly `min_samples` non-null observations supplies a statistic; a group with `min_samples - 1` non-null observations falls through. [BP]
 - **MS-3:** Invalid thresholds (`True`, `False`, `0`, negative numbers, floats, strings) MUST raise `ValueError` in `fill_missing` and `fill_missing_from`. [BP]
-- **MS-3a:** *(Blocked on Production Scope: PD-02)* `handle_outliers` and `drop_outliers` currently fail to validate `min_samples`. This contract is pinned by 12 strict `xfail` tests in `tests/modules/stats/test_outliers.py` linking `docs/temb/TEST-02-phase1-audit.md`. [BP]
+- **MS-3a:** *(Blocked on Production Scope: PD-02)* `handle_outliers` and `drop_outliers` currently fail to validate `min_samples`. This contract is pinned by 12 strict `xfail` tests in `tests/regression/tracked_defects/test_tracked_defects_pd02.py`. [BP]
 - **MS-4:** Only non-null observations count toward the `min_samples` threshold. [BP]
 
 #### 3.3.8 Unseen Groups Standards (UG-1 through UG-4)
@@ -415,9 +406,10 @@ The following requirements apply to all public frame-to-frame transformations ac
 | **MK-6:** Column in `match_cols` missing | Not applicable | Raises `ValueError` | Not applicable |
 
 #### 3.3.10 Mutation and Leakage Standards (ML-1 through ML-7)
-- **ML-1:** Frame transformations MUST return a new object and leave input data unmodified. [BP]
-- **ML-2:** Class API `inplace=True` mutates the instance in place; shared functions and the accessor do not support `inplace`. *(Note: Variadic methods absorbing `inplace` are pinned by 8 strict `xfail` tests in `tests/cross_cutting/base_api/test_base_inplace.py` linking PD-01).* [BP]
-- **ML-3:** The `df.bynat` accessor MUST NOT mutate the underlying wrapped DataFrame. [BP]
+
+- **ML-1:** Frame transformations MUST return a new object by default and leave input data unmodified unless `inplace=True` is requested. [BP]
+- **ML-2:** Class API and accessor `inplace=True` mutate the original frame in place and return `None` or the documented statistics; standalone functions do not accept `inplace`. The accessor contract is pinned by `tests/parity/inplace/`. *(Note: the variadic standalone functions still absorb an unexpected `inplace` keyword into their `**kwargs`; that function-level defect remains tracked as PD-01 and pinned in `tests/regression/tracked_defects/test_variadic_inplace.py`.)* [BP]
+- **ML-3:** The `df.bynat` accessor MUST NOT mutate the underlying wrapped DataFrame unless `inplace=True` is requested, in which case the mutation MUST target that same object and preserve its identity. [BP]
 - **ML-4:** Cache directories MUST remain isolated. Different cache directories MUST NOT share state. Key normalization (`1`, `1.0`, `"1"` colliding by design) MUST be pinned by tests. [BP]
 - **ML-5:** `fill_missing_from` MUST NOT leak target data into reference statistics and MUST NOT mutate the reference dataset. [BP]
 - **ML-6:** Enrichment caching semantics MUST be verified per provider: exceptions are never cached; translation does not cache empty strings; geocoding and currency may cache missing lookups as `None`; NLP caches valid empty extractions. [BP]
@@ -425,18 +417,21 @@ The following requirements apply to all public frame-to-frame transformations ac
 
 ### 3.4 Public API, Export Boundaries, and Optional Integrations (BYNAT-API)
 
-- **BYNAT-API-1: Public Entry Points.** Tests MUST verify public accessibility through documented entry points: `bynat`, `bynat.analytics`, `bynat.cleaning`, `bynat.caching`, `Analyzer`, `df.bynat`, `BaseData`, `CsvFile`, and `JsonFile`. [BP]
-- **BYNAT-API-2: Strict `bynat.cleaning.__all__` Boundary.** The `bynat.cleaning` namespace MUST export ONLY `["BaseData", "CsvFile", "JsonFile"]`. Profiling functions MUST be imported from `bynat.cleaning.profile`, accessor APIs from `bynat.cleaning.accessor`, and loader helpers from `bynat.cleaning.io`. Tests MUST enforce this boundary via `tests/cross_cutting/contracts/test_doc_drift.py`. [BP]
+- **BYNAT-API-1: Public Entry Points.** Tests MUST verify public accessibility through documented entry points: `bynat`, `bynat.analytics`, `bynat.cleaning`, `bynat.caching`, `bynat.profiling`, `Analyzer`, `df.bynat`, `BaseData`, `CsvFile`, and `JsonFile`. [BP]
+- **BYNAT-API-2: Strict `bynat.cleaning.__all__` Boundary.** The `bynat.cleaning` namespace MUST export ONLY `["BaseData", "CsvFile", "JsonFile"]`. Profiling functions MUST be imported from `bynat.profiling`, accessor APIs from `bynat._accessors`, and loader helpers from `bynat.cleaning.io`. Tests MUST enforce this boundary via `tests/contracts/api/test_docstring_and_signature_drift.py`. [BP]
 - **BYNAT-API-3: Contract Pinning for Caching and Enrichment Defaults.** Contract tests MUST pin documented caching exports (`CacheManager`, `shared_cache_manager`, `CACHE_DIR_ENV_VAR`, `DEFAULT_CACHE_DIR`) and default enrichment providers (`GoogleTranslatorProvider`, `NominatimGeocoder`, `YFinanceRateSource`). [BP]
-- **BYNAT-API-4: Signature and Docstring Synchronization.** Runtime `inspect.signature` and docstrings on `BaseData` and `df.bynat` MUST stay synchronized with shared implementation functions. `bynat/cleaning/accessor.pyi` MUST stay synchronized with `accessor.py` via `tools/sync_docs.py`, verified by `test_doc_drift.py`. [BP]
+- **BYNAT-API-4: Signature and Docstring Synchronization.** Runtime `inspect.signature` on `BaseData` MUST stay synchronized with shared implementation functions, while `df.bynat` docstrings MUST be literal accessor-facing text declared beside each binding in `bynat/_accessors/dataframe.py`. The 18 inplace method groups keep matching `frame`/`None`/`frame | None` overloads on the `BaseData` and accessor surfaces; the functional surface has no `inplace` and stays a plain frame return. The three report `__getitem__` groups keep their literal-key overloads plus a final `str` fallback. Verification is split between `tests/contracts/api/test_docstring_and_signature_drift.py` and `tests/contracts/api/test_accessor_docstring_contract.py`. [BP]
 - **BYNAT-API-5: Offline Provider Fakes vs Real Optional Extras Integration.**
   - Network-backed optional dependencies (`deep-translator`, `langdetect`, `geopy`, `yfinance`, `spacy`) MUST be stubbed with offline test doubles (`DictTranslator`, `BatchTranslator`, `DictGeocoder`, `FakeRates`). Live network calls are strictly prohibited.
   - Offline-capable optional extras (`pyahocorasick`, `SQLAlchemy` with SQLite) MUST execute real integration tests when installed. [BP]
 - **BYNAT-API-6: Cache Directory Isolation via `BYNAT_CACHE_DIR`.** Every caching test and cleaning method exercising caching MUST redirect `BYNAT_CACHE_DIR` to a `tmp_path` fixture to prevent writing to `Settings/Cache Data/Automated`. [BP]
+- **BYNAT-API-7: Optional-Import Install Commands.** `import_optional` MUST derive distribution → extra from `[project.optional-dependencies]` and include the exact `pip install 'bynat[<extra>]'` command in every `ImportError`. Tests MUST cover every lazy distribution and assert both the distribution and its install command. [BP]
+- **BYNAT-API-8: Fixed-Choice Literal Surfaces.** Fixed-choice string parameters MUST use one named `Literal` alias per private core module (ARCH-105), and the accessor stub MUST render those aliases as `Literal[...]`. `agg_func` stays `str`; its docstrings MUST list common aggregation names on the analytics, accessor, and stub surfaces. Contract tests MUST compare the alias on every surface and verify that invalid runtime values still raise or degrade as before. [BP]
+- **BYNAT-API-9: Report HTML Representation.** The rendering helpers live in `profiling/_internal/html_repr.py` (ARCH-106); `report.py` keeps only models and thin delegating methods. Tests MUST verify that all three models return an escaped HTML string from `_repr_html_`, that key fields appear, that a `<script>` column name is escaped, and that tables with more than 50 columns show the truncation row without JavaScript. [BP]
 
 ### 3.5 Markers, Pytest Configuration, Hypothesis Profiles, and Static Typing (BYNAT-MARK and BYNAT-CFG)
 
-- **BYNAT-MARK-1: Seven Registered Markers & Orthogonality.** The test suite uses seven registered markers in `pyproject.toml`. Markers represent an orthogonal responsibility-selection axis independent of the directory structure:
+- **BYNAT-MARK-1: Seven Registered Markers & Orthogonality.** The test suite uses seven registered markers in `pyproject.toml`. Markers represent an orthogonal responsibility-selection axis independent of the type-first directory structure. The primary marker (`unit`, `integration`, or `property`) is derived from the top-level test-type directory (`tests/unit/`, `tests/integration/`, `tests/properties/`) by `pytest_collection_modifyitems` in `tests/conftest.py`; tests in the specialized type directories keep explicit primary markers:
   1. `unit`: Tests a single function, method, or class in isolation.
   2. `integration`: Tests cross-module behavior, SQLite persistence, file I/O, or real optional libraries.
   3. `property`: Hypothesis `@given(...)` property-based tests checking algebraic/structural invariants.
@@ -444,7 +439,7 @@ The following requirements apply to all public frame-to-frame transformations ac
   5. `extras`: Tests requiring optional dependencies (`[translation]`, `[geocoding]`, `[currency]`, `[categorization]`, `[nlp]`, `[sql]`).
   6. `mutation`: Dedicated mutation-testing support tests designed for Cosmic Ray survivor triage.
   7. `network`: Reserved quarantine marker for externally supplied probes. **0 supported tests carry this marker.** [BP]
-- **BYNAT-MARK-2: Primary Test-Type Markers.** Every standard test function MUST carry exactly one primary test-type marker (`unit`, `integration`, or `property`). [BP]
+- **BYNAT-MARK-2: Primary Test-Type Markers.** Every standard test function MUST carry exactly one primary test-type marker (`unit`, `integration`, or `property`). Type-derived suites receive it from `tests/conftest.py`; tests under `tests/contracts/`, `tests/parity/`, `tests/equivalence/`, and `tests/regression/` MUST declare an explicit primary marker. The collection hook asserts that exactly one primary marker is present on every collected test. [BP]
 - **BYNAT-MARK-3: Environment Filter Marker (`extras`).** Tests requiring optional extras MUST be marked `@pytest.mark.extras` and MUST call `pytest.importorskip("<module>")`. [SB]
 - **BYNAT-MARK-4: Cost Filter Marker (`slow`).** Tests taking more than a few seconds MUST be marked `@pytest.mark.slow`. [BP]
 - **BYNAT-MARK-5: Mutation Support Tests.** `pytest -m mutation` executes dedicated Python test functions added to kill surviving mutants. Running `pytest -m mutation` does NOT invoke the Cosmic Ray engine. These tests are also included in the Cosmic Ray `test-command` (see §4.3) so they kill survivors during the advisory session. [BP]
@@ -458,7 +453,7 @@ The following requirements apply to all public frame-to-frame transformations ac
   strict_markers = true
   strict_config = true
   ```
-  Pytest discovers test files recursively across `tests/modules/` and `tests/cross_cutting/`. [BP]
+  Pytest discovers test files recursively across `tests/unit/`, `tests/integration/`, `tests/contracts/`, `tests/parity/`, `tests/properties/`, `tests/equivalence/`, and `tests/regression/`. [BP]
 - **BYNAT-CFG-2: Default Exclusions & Explicit CLI Overrides.** Default runs exclude `slow`, `extras`, `network`, and `mutation`. Explicit CLI marker flags (e.g. `pytest -m extras`) override `addopts` to execute selected test subsets. [BP]
 - **BYNAT-CFG-3: Hypothesis Profiles & CLI Option.** `tests/conftest.py` registers three Hypothesis profiles:
   - `default`: 25 examples, `deadline=None`.
@@ -467,12 +462,13 @@ The following requirements apply to all public frame-to-frame transformations ac
   Profiles are activated via `--hypothesis-profile=<name>` or `HYPOTHESIS_PROFILE=<name>`. [BP]
 - **BYNAT-CFG-4: Static Type Checking with Mypy.** `pyproject.toml` includes both `bynat` and `tests` in the `[tool.mypy]` scope with `explicit_package_bases = true`. Test files MUST maintain type safety without type checker errors. [BP]
 - **BYNAT-CFG-5: Strict Xfail Policy.** All `xfail` markers MUST set `strict=True` and reference a tracked issue identifier. If a bug is fixed, the strict `xfail` immediately fails CI, forcing prompt test updating. [SB]
+- **BYNAT-CFG-6: Pyright and Stub Freshness in CI.** The `typecheck` job MUST pin Pyright (`pyright==1.1.414`), run it on `tests/contracts/api/typing_samples/`, and run `python tools/gen_accessor_stub.py --check`. The sample MUST cover accessor, `BaseData`, and submodule-level fixed-choice and `inplace` contracts with `assert_type`/`reveal_type`. The validation sample MUST pin rule constructor/result types, `validation.validate(...) -> ValidationReport`, the public `bynat.validation._types.Schema`/`SuggestionSchema` re-exports, the private `bynat.validation._schema.compile_schema(...) -> list[Rule]`, schema-dict acceptance for `validation.validate` and the accessor, tuple-only stored result fields with list-accepting constructors, the `AllowedValue` alias from `bynat.validation._types`, the `passed` bool, and the `ValidationReport` presentation methods. [BP]
 
 ### 3.6 Coverage, Property Invariants, Mutation Testing, and Supporting Tooling (BYNAT-METRIC and BYNAT-TOOL)
 
 - **BYNAT-METRIC-1: Coverage Configuration and Measurement.** Coverage is measured via `coverage.py` and `pytest-cov` with branch coverage enabled (`--cov=bynat --cov-branch`). [SB]
 - **BYNAT-METRIC-2: Python 3.13 Coverage Core Policy.** Due to upstream `sysmon` limitations on Python 3.13, coverage runs MUST use the `ctrace` core or run primarily under Python 3.11. [SB]
-- **BYNAT-METRIC-3: Phased Coverage Floors and Core Module Targets.** Overall test suite coverage MUST satisfy `fail_under = 85`. Core modules (`bynat/cleaning/stats.py`, `bynat/caching/manager.py`, `bynat/cleaning/enrich/engine.py`) carry elevated coverage requirements ($\ge 95\%$ statement, $\ge 90\%$ branch). [BP]
+- **BYNAT-METRIC-3: Phased Coverage Floors and Core Module Targets.** Overall test suite coverage MUST satisfy `fail_under = 85`. Core modules (`bynat/cleaning/_stats.py`, `bynat/caching/manager.py`, `bynat/cleaning/enrich/_engine.py`) carry elevated coverage requirements ($\ge 95\%$ statement, $\ge 90\%$ branch). [BP]
 - **BYNAT-METRIC-4: Allowed Coverage Exclusions.** Coverage exclusions are strictly restricted to:
   - `if TYPE_CHECKING:` blocks.
   - `pragma: no cover` on defensive unreachable branches, accompanied by an explanatory comment.
@@ -481,27 +477,15 @@ The following requirements apply to all public frame-to-frame transformations ac
 - **BYNAT-METRIC-6: Mutation Score Formula and Survivor Triage.** The mutation score is calculated as:
   $$MS = \frac{K}{M - E}$$
   where $K$ is killed mutants, $M$ total mutants, and $E$ verified equivalent mutants. Survivors MUST be triaged into: Missing Test (requires new test), Equivalent Mutant (recorded), or Accepted Risk. [SB]
-- **BYNAT-METRIC-7: Property-Based Invariant Verification.** Property tests in `tests/cross_cutting/contracts/test_properties.py` MUST verify the following invariants across all applicable transformations:
+- **BYNAT-METRIC-7: Property-Based Invariant Verification.** Property tests in `tests/properties/` MUST verify the following invariants across all applicable transformations:
   1. Input DataFrame immutability (Rule S-1).
   2. Index preservation (Rule S-3).
   3. Row count preservation (except documented explodes/drops).
   4. Output schema and dtype stability.
   5. Determinism across repeated executions with identical seeds. [BP]
-- **BYNAT-TOOL-1: Installed-Wheel Clean Virtualenv Verification.** `tools/verify_installed_wheel.py` builds a wheel in an isolated directory, installs it in a clean temporary virtualenv, and runs the test suite against the installed distribution to guarantee that packaging metadata (`py.typed`, `.pyi`) and package files are complete. [BP]
+- **BYNAT-TOOL-1: Installed-Wheel Clean Virtualenv Verification.** `tools/verify_installed_wheel.py` builds a wheel in an isolated directory, installs it in a clean temporary virtualenv, and runs the complete copied `tests/` tree against the installed distribution to guarantee that packaging metadata (`py.typed`) and package files, including `bynat/_accessors/dataframe.pyi`, are complete. The test root has no repository-only files: a test that needs `pyproject.toml`, `README.md`, `docs/`, or `tools/` MUST resolve the repository root through `BYNAT_VERIFY_SOURCE_ROOT` with a source-tree path fallback, while a test that needs a shipped package file MUST resolve it through the imported module's `__file__`. Neither rule may gate the assertion behind a skip, so the check runs in the normal test job and in the installed-wheel run. The installed artifact is also checked for the exact ordered root `__all__` (`cleaning`, `caching`, `analytics`, `profiling`, `validation`, `read_csv`, `read_json`), explicit imports of `bynat.validation` and `validate`, and the presence of `bynat/validation/__init__.py` and `bynat/validation/validate.py` in both the built wheel and the installed distribution. [BP]
 - **BYNAT-TOOL-2: Performance Benchmarking Suite.** Scripts under `benchmarks/` measure performance against 0.3.0 baseline reference implementations. Benchmarks MUST NOT import test files. [BP]
-- **BYNAT-TOOL-3: Documentation Synchronization Tooling.** `tools/sync_docs.py` synchronizes shared docstrings to `BaseData` literal docstrings and generates `bynat/cleaning/accessor.pyi`. Verified via `test_doc_drift.py`. [BP]
-
-### 3.7 Phased Adoption Roadmap Status
-
-The adoption roadmap established in §12 of the previous standards has been executed and audited across Phases 0 through 4. The verified status of each phase is recorded below:
-
-| Phase | Description | Key Deliverables | Verified Status |
-|---|---|---|---|
-| **Phase 0** | Stop the Bleeding | Anti-cheating enforcement, DataFrame cases (`DF-1`…`DF-20`), transformation rules (`S-*`, `FM-*`, `FF-*`, `HO-*`, `DO-*`, `HF-*`, `MS-*`, `UG-*`, `MK-*`, `ML-*`), removal of unused `tmp_path` fixtures, contract test for caching exports. Tracked defects `MS-3a` (outlier `min_samples`) and `S-4`/`ML-2` (variadic `inplace`) pinned by 20 strict `xfail` tests. | **Complete** *(Tracked defects MS-3a and S-4/ML-2 Blocked on production scope PD-02/PD-01).* |
-| **Phase 1** | Make Suite Measurable | Pytest configuration in `pyproject.toml`, 7 registered markers, Hypothesis profiles in `conftest.py`, baseline branch coverage measurement. | **Complete** |
-| **Phase 2** | Gates and Properties | Coverage gate (`fail_under = 85`), Hypothesis property tests (`test_properties.py`), full extras matrix CI job (`test-extras`), `PERF-01`/`PERF-03` equivalence tests, scheduled quality CI job. | **Complete** |
-| **Phase 3** | Artifacts and Mutation | Wheel verification in CI (`verify_installed_wheel.py`), `cosmic-ray` declared in `dev` extra, `cosmic-ray.toml` configuration, scheduled advisory mutation run in CI, survivor triage ($MS = 78.9\%$). | **Complete** |
-| **Phase 4** | Raise the Bar | Ratchet coverage targets (overall 88.8%, core modules 95.4%–99.1%), test suite in `mypy` scope (`82 source files`), advisory mutation gate, public API matrix re-verification. | **Substantially Complete** *(Holding targets for two consecutive releases remains Pending future version releases).* |
+- **BYNAT-TOOL-3: Documentation Synchronization Verification.** Shared docstrings and signatures are verified against the `bynat/_accessors/dataframe.py` implementation by `tests/contracts/api/test_docstring_and_signature_drift.py`; accessor docstrings are checked against accessor signatures and shared descriptions by `tests/contracts/api/test_accessor_docstring_contract.py`; generated-stub freshness and stub-vs-runtime signatures are verified by `tests/contracts/api/test_accessor_stub.py`, with regeneration via `python tools/gen_accessor_stub.py --check`. Public return `TypedDict` keys are pinned against real runtime output by `tests/contracts/api/test_typing_shapes.py`. [BP]
 
 ---
 
@@ -516,7 +500,7 @@ This section documents how the Continuous Integration workflows in `.github/work
 | Job Name | Operating System | Python Version | Exact Command(s) Executed | Purpose & Rules Enforced |
 |---|---|---|---|---|
 | `lint` | `ubuntu-latest` | 3.11 | `ruff check bynat tests benchmarks` | Code style, import sorting, and linting rules. |
-| `typecheck` | `ubuntu-latest` | 3.11 | `pip install . mypy pandas-stubs pytest hypothesis`<br>`python -m mypy` | Static type checking for `bynat` and `tests` (`BYNAT-CFG-4`). |
+| `typecheck` | `ubuntu-latest` | 3.11 | `pip install . mypy pandas-stubs pytest hypothesis`<br>`python -m mypy`<br>`python -m pip install pyright==1.1.414`<br>`python tools/gen_accessor_stub.py --check`<br>`python -m pyright tests/contracts/api/typing_samples/` | Static type checking for `bynat` and `tests` (`BYNAT-CFG-4`), pinned Pyright on typing samples and generated-stub freshness (`BYNAT-CFG-6`). |
 | `test` (Matrix Leg 1) | `ubuntu-latest` | 3.11 | `pip install . pytest pytest-cov hypothesis build`<br>`python -m build`<br>`python -m compileall -q bynat tests`<br>`python -m pytest --cov=bynat --cov-branch --cov-report=term-missing --cov-report=xml`<br>`python tools/verify_installed_wheel.py` | Full core unit/integration suite, branch coverage gate (`BYNAT-METRIC-3`), and installed wheel verification (`BYNAT-TOOL-1`). |
 | `test` (Matrix Legs 2-4) | `ubuntu-latest` & `windows-latest` | 3.11 & 3.13 | `pip install . pytest pytest-cov hypothesis build`<br>`python -m build`<br>`python -m compileall -q bynat tests`<br>`python -m pytest -q` | Cross-platform compatibility and matrix execution parity across Linux/Windows and Python 3.11/3.13. |
 | `test-extras` | `ubuntu-latest` | 3.11 | `pip install ".[translation,geocoding,currency,categorization,nlp,sql]" pytest hypothesis`<br>`python -m pytest -m extras -rs` | Optional dependency integration suite exercising all extras (`BYNAT-MARK-3`). |
@@ -550,7 +534,7 @@ The extended property and slow concurrency executions are scheduled-only checks 
 - **Cross-Platform Determinism.** Tests MUST pass with identical assertion results on Windows and Ubuntu.
 - **Filesystem and Path Handling.** Tests MUST use `pathlib.Path` and `tmp_path` fixtures rather than hardcoded POSIX forward slashes or platform-specific separators.
 - **Pure Python Tooling.** Cosmic Ray is selected as the primary mutation testing tool because it is pure Python and operates cleanly on both Windows and Linux without requiring POSIX `fork()` system calls.
-- **Scheduled Mutation Configuration.** `cosmic-ray.toml` targets the core modules (`bynat/cleaning/stats.py`, `bynat/cleaning/enrich/engine.py`, `bynat/caching/manager.py`) with a 30-second timeout. Its `test-command` runs the decomposed module suites `tests/modules/stats`, `tests/modules/enrichment`, and `tests/modules/caching` with the marker filter `not slow and not extras and not network`. The `mutation` marker tests are intentionally **included**: they target `bynat/cleaning/enrich/engine.py::_cached_map` and are the dedicated survivor-killing tests for the Cosmic Ray session, so excluding them would lower the measured mutation score. The `extras` tests under `tests/modules/enrichment/optional/` are excluded because they exercise `save_to_sql` (`bynat/cleaning/io.py`) and `categorize_by_reference` (`bynat/cleaning/text.py`), which are outside the mutated module set, and including them would add per-work-item runtime without killing any target-module mutant. The advisory session runs only in `.github/workflows/scheduled-quality.yml`.
+- **Scheduled Mutation Configuration.** `cosmic-ray.toml` targets the core modules (`bynat/cleaning/_stats.py`, `bynat/cleaning/enrich/_engine.py`, `bynat/caching/manager.py`) with a 30-second timeout. Its `test-command` runs the type-first suites `tests/unit`, `tests/integration`, `tests/contracts`, `tests/parity`, `tests/equivalence`, `tests/regression`, and `tests/properties` with the marker filter `not slow and not extras and not network`. The `mutation` marker tests are intentionally **included**: they target `bynat/cleaning/enrich/_engine.py::cached_map` and are the dedicated survivor-killing tests for the Cosmic Ray session, so excluding them would lower the measured mutation score. The `extras` tests under `tests/integration/enrichment/` (`test_optional_sql.py` and `test_optional_categorization.py`) are excluded by the marker filter because they exercise `save_to_sql` (`bynat/cleaning/io.py`) and `categorize_by_reference` (`bynat/cleaning/_text.py`), which are outside the mutated module set, and including them would add per-work-item runtime without killing any target-module mutant. The advisory session runs only in `.github/workflows/scheduled-quality.yml`.
 
 ### 4.4 Local vs CI Parity and Verification Invariants
 
@@ -558,6 +542,7 @@ Developers and automated agents can reproduce the exact CI verification pipeline
 ```bash
 ruff check bynat tests benchmarks
 python -m mypy
+python tools/gen_accessor_stub.py --check
 python -m pytest -q
 python -m pytest -m extras -rs
 python tools/verify_installed_wheel.py
@@ -575,269 +560,21 @@ cr-report session.sqlite > mutation_report.txt
 
 ---
 
-## 5. Authority Level 3 — Examples and File-Level Applications
+## 5. Governance Framework
 
-The examples in this section demonstrate how established rules from Authority Levels 1 and 2 apply to real, existing files in this repository. Every example explicitly cites its governing Rule ID(s). Zero independent normative requirements exist in this section.
-
-### 5.1 Example 1: Hierarchical Directory Mapping and Decomposed Responsibility Files
-*Governing Rules:* `BYNAT-ARCH-1`, `BYNAT-ARCH-2`, `BYNAT-ARCH-3`, `BYNAT-ARCH-4`, `BYNAT-ARCH-11`
-
-Under TEST-ARCH-01 and `BYNAT-ARCH-11`, tests are organized strictly by owning module and cross-cutting responsibility, with no single file exceeding 800 lines. When multiple test files cover the same function, type, or closely related functionality, they are grouped in a dedicated functionality subdirectory without introducing unnecessary nesting for single-file responsibilities:
-
-```
-tests/
-├── conftest.py                                   # Suite-wide fixtures and Hypothesis profiles (BYNAT-ARCH-1)
-├── shared/
-│   └── constants.py                              # Shared constants across >=2 domains (BYNAT-ARCH-5)
-├── modules/
-│   ├── caching/
-│   │   ├── conftest.py                           # Caching-isolated autouse tmp_path fixture (BYNAT-API-6)
-│   │   ├── helpers.py                            # Caching-local test helpers (BYNAT-ARCH-5)
-│   │   ├── test_concurrency.py                   # Multi-process SQLite concurrency tests (BYNAT-ARCH-2)
-│   │   ├── migration/                            # Migration tests grouped by functionality (BYNAT-ARCH-11)
-│   │   │   ├── test_migration_sqlite.py          # SQLite DDL and schema migration (BYNAT-ARCH-2)
-│   │   │   └── legacy/                           # Legacy JSON cache migration sub-group (BYNAT-ARCH-11)
-│   │   │       ├── test_legacy_import.py         # Legacy JSON import and idempotency (BYNAT-ARCH-4)
-│   │   │       ├── test_legacy_quarantine.py     # Corrupt legacy cache quarantine (BYNAT-ARCH-4)
-│   │   │       └── test_legacy_rollback.py       # Transactional rollback and locking retry (BYNAT-ARCH-4)
-│   │   └── persistence/                          # Persistence tests grouped by functionality (BYNAT-ARCH-11)
-│   │       ├── test_persistence_core.py          # Core CacheManager constructor and buckets (BYNAT-ARCH-4)
-│   │       ├── test_persistence_delete_column.py # Column bucket deletion persistence (BYNAT-ARCH-4)
-│   │       ├── test_persistence_eviction.py      # Baseline tracking and conflict merge (BYNAT-ARCH-2)
-│   │       ├── test_persistence_load.py          # SQLite cache loading and memoization (BYNAT-ARCH-4)
-│   │       ├── test_persistence_recovery.py      # SQLite failure and corruption recovery (BYNAT-ARCH-2)
-│   │       └── test_persistence_save.py          # Delta checkpoint writes and removals (BYNAT-ARCH-4)
-│   ├── columns/
-│   │   ├── test_columns_pivot.py                 # Reshaping and pivot operations (BYNAT-ARCH-2)
-│   │   ├── test_columns_split.py                 # List splitting and exploding (BYNAT-ARCH-2)
-│   │   └── test_columns_structural.py            # Renaming, reordering, non-string labels (BYNAT-ARCH-2)
-│   ├── enrichment/
-│   │   ├── translate/                            # Translation tests grouped by functionality (BYNAT-ARCH-11)
-│   │   │   ├── test_translate_batch.py           # Batch translation and rate limiting (BYNAT-ARCH-2)
-│   │   │   ├── test_translate_conditional.py     # Conditional translation partitioning (BYNAT-ARCH-2)
-│   │   │   └── test_translate_impute.py          # Missing-value translation imputation (BYNAT-ARCH-2)
-│   │   └── optional/                             # Optional dependency enrichment tests (BYNAT-ARCH-11)
-│   │       ├── test_optional_ahocorasick.py      # Real pyahocorasick keyword matching (BYNAT-MARK-3)
-│   │       └── test_optional_sqlalchemy.py       # Real SQLAlchemy SQLite export (BYNAT-MARK-3)
-│   └── stats/
-│       ├── test_fill_missing.py                  # Hierarchical missing-value imputation (BYNAT-ARCH-2)
-│       ├── test_outliers.py                      # Outlier handling and dropping contracts (BYNAT-ARCH-2)
-│       └── hierarchical_stats/                   # get_hierarchical_stats suite group (BYNAT-ARCH-11)
-│           ├── test_hierarchical_stats_aggregation.py
-│           ├── test_hierarchical_stats_flags.py
-│           ├── test_hierarchical_stats_mode.py
-│           ├── test_hierarchical_stats_output_types.py
-│           └── test_hierarchical_stats_validation.py
-└── cross_cutting/
-    ├── base_api/
-    │   └── test_base_inplace.py                  # API-02 inplace copy/mutation contracts (BYNAT-ARCH-3)
-    ├── contracts/
-    │   ├── test_doc_drift.py                     # Docstring and accessor.pyi sync (BYNAT-API-4)
-    │   └── test_properties.py                    # Hypothesis property-based invariants (BYNAT-METRIC-7)
-    └── workflows/
-        └── test_fill_missing_from_leakage.py     # Statistical isolation verification (BYNAT-ARCH-3)
-```
-
-### 5.2 Example 2: Cross-Domain Shared Constants vs Module-Local Helpers
-*Governing Rules:* `BYNAT-ARCH-5`, `BYNAT-ARCH-6`
-
-In `tests/shared/constants.py`, the constant `OUTPUT_COLUMNS` is admitted because it is consumed across distinct architectural domains (`tests/modules/stats/` and `tests/cross_cutting/workflows/`):
-
-```python
-# tests/shared/constants.py
-OUTPUT_COLUMNS = [
-    "level",
-    "strategy",
-    "group",
-    "target_col",
-    "statistic",
-    "count",
-]
-```
-
-Conversely, domain-specific helpers such as `_Location` and `_install_fake_spacy` remain local to `tests/modules/enrichment/helpers.py`:
-
-```python
-# tests/modules/enrichment/helpers.py
-class _Location:
-    def __init__(self, address: str, latitude: float, longitude: float) -> None:
-        self.address = address
-        self.latitude = latitude
-        self.longitude = longitude
-```
-
-### 5.3 Example 3: Cache Directory Isolation via Autouse Fixture
-*Governing Rules:* `GEN-DESIGN-5`, `BYNAT-API-6`
-
-In `tests/modules/caching/conftest.py`, an autouse fixture redirects the cache directory environment variable to `tmp_path`, guaranteeing filesystem isolation:
-
-```python
-# tests/modules/caching/conftest.py
-import pytest
-from bynat.caching import CACHE_DIR_ENV_VAR
-
-@pytest.fixture(autouse=True)
-def isolate_cache_dir(tmp_path, monkeypatch):
-    monkeypatch.setenv(CACHE_DIR_ENV_VAR, str(tmp_path / "cache"))
-    yield tmp_path / "cache"
-```
-
-### 5.4 Example 4: Offline Provider Fakes vs Real Optional-Dependency Tests
-*Governing Rules:* `A-2`, `A-10`, `BYNAT-API-5`, `BYNAT-MARK-3`, `BYNAT-ARCH-11`
-
-In `tests/modules/enrichment/translate/test_translate_batch.py`, network-backed translation is verified offline using an injected `DictTranslator` test double:
-
-```python
-# tests/modules/enrichment/translate/test_translate_batch.py
-from tests.modules.enrichment.helpers import DictTranslator
-
-def test_translate_categorical_column_uses_injected_provider(tmp_path):
-    translator = DictTranslator({"مكتمل": "Completed"})
-    frame = pd.DataFrame({"status": ["مكتمل"]})
-    result = frame.bynat.with_cache(tmp_path).translate_categorical_column(
-        "status", provider=translator
-    )
-    assert result["status"].tolist() == ["Completed"]
-    assert translator.calls == [("مكتمل", "en")]
-```
-
-In contrast, offline-capable extras such as SQLAlchemy execute real integration tests when installed (`tests/modules/enrichment/optional/test_optional_sqlalchemy.py`):
-
-```python
-# tests/modules/enrichment/optional/test_optional_sqlalchemy.py
-import pytest
-pytest.importorskip("sqlalchemy")
-from sqlalchemy import create_engine
-
-@pytest.mark.integration
-@pytest.mark.extras
-def test_save_to_sql_with_real_sqlalchemy_and_sqlite(tmp_path):
-    db_path = tmp_path / "test.db"
-    engine = create_engine(f"sqlite:///{db_path}")
-    frame = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
-    frame.bynat.save_to_sql("data_table", con=engine, if_exists="replace")
-    round_trip = pd.read_sql("data_table", con=engine)
-    pd.testing.assert_frame_equal(round_trip, frame)
-```
-
-### 5.5 Example 5: Strict DataFrame and Immutability Assertions
-*Governing Rules:* `A-1`, `A-3`, `BYNAT-ASSERT-1`, `FF-1`, `FF-2`, `FF-3`, `ML-1`
-
-In `tests/cross_cutting/workflows/test_fill_missing_from_leakage.py`, statistical isolation is verified with deep copies and `pd.testing.assert_frame_equal`:
-
-```python
-# tests/cross_cutting/workflows/test_fill_missing_from_leakage.py
-import pandas as pd
-import pytest
-
-def test_fill_missing_from_preserves_reference_and_target_immutability():
-    reference = pd.DataFrame({"cat": ["A", "A", "B"], "val": [10.0, 20.0, 100.0]})
-    target = pd.DataFrame({"cat": ["A", "B"], "val": [None, None]})
-
-    ref_copy = reference.copy(deep=True)
-    target_copy = target.copy(deep=True)
-
-    result = target.bynat.fill_missing_from(
-        dataset=reference,
-        match_cols={"cat": "cat"},
-        targets=["val"],
-        strategy="mean",
-    )
-
-    pd.testing.assert_frame_equal(reference, ref_copy)
-    pd.testing.assert_frame_equal(target, target_copy)
-    assert result is not target
-    assert result["val"].tolist() == [15.0, 100.0]
-```
-
-### 5.6 Example 6: Property-Based Invariant Testing
-*Governing Rules:* `GEN-TYPE-4`, `BYNAT-METRIC-7`, `BYNAT-MARK-2`
-
-In `tests/cross_cutting/contracts/test_properties.py`, Hypothesis property tests verify structural invariants across randomly generated DataFrames:
-
-```python
-# tests/cross_cutting/contracts/test_properties.py
-import pytest
-from hypothesis import given, strategies as st
-import pandas as pd
-
-@pytest.mark.property
-@given(
-    df=st.data().draw(
-        st.builds(
-            pd.DataFrame,
-            st.dictionaries(
-                keys=st.sampled_from(["a", "b", "c"]),
-                values=st.lists(st.floats(allow_nan=True, allow_infinity=False), min_size=3, max_size=10),
-            )
-        )
-    )
-)
-def test_fill_missing_row_count_and_index_invariant(df):
-    result = df.bynat.fill_missing(target_cols=["a"], strategy="mean", fallback_global=True)
-    assert len(result) == len(df)
-    pd.testing.assert_index_equal(result.index, df.index)
-```
-
-### 5.7 Example 7: Strict Xfail Pinning for Tracked Production Defects
-*Governing Rules:* `A-5`, `A-12`, `S-4`, `MS-3a`, `BYNAT-CFG-5`
-
-In `tests/modules/stats/test_outliers.py`, tracked defect PD-02 (lack of `min_samples` validation in outlier methods) is pinned with `strict=True`:
-
-```python
-# tests/modules/stats/test_outliers.py
-import pytest
-from bynat.cleaning import stats
-
-@pytest.mark.parametrize("invalid_val", [True, False, 0, -1, 1.5, "five"])
-@pytest.mark.xfail(
-    strict=True,
-    reason="PD-02: handle_outliers/drop_outliers do not validate min_samples; see docs/temb/TEST-02-phase1-audit.md (MS-3a)",
-)
-def test_handle_outliers_rejects_invalid_min_samples(invalid_val):
-    df = pd.DataFrame({"val": [10.0, 12.0, 100.0], "grp": ["a", "a", "a"]})
-    with pytest.raises(ValueError, match="min_samples"):
-        stats.handle_outliers(df, target_cols=["val"], hierarchy_cols=["grp"], min_samples=invalid_val)
-```
-
----
-
-## 6. Governance Framework
-
-### 6.1 AI Agent Protocol
+### 5.1 AI Agent Protocol
 
 This protocol is binding on any autonomous AI agent or automated engineering system generating, refactoring, or auditing code in this repository:
 
 1. **Epistemic Honesty & Verification.** Agents MUST execute actual verification commands and inspect exit codes and output streams. Fabricating command outputs, simulating test runs, or extrapolating test passes without execution is strictly prohibited.
-2. **Authority Hierarchy Respect.** Agents MUST enforce the three-tier constitutional structure. Universal standards belong in Authority Level 1; project-specific constraints belong in Authority Level 2; concrete illustrations belong in Authority Level 3.
+2. **Authority Hierarchy Respect.** Universal standards belong in Authority Level 1; project-specific constraints belong in Authority Level 2.
 3. **Strict Scope Discipline.** When implementing an assigned scope, agents MUST NOT modify files outside the authorized workstream. Agents MUST NOT modify production code (`bynat/`) during test-only remediation tasks unless explicitly authorized.
 4. **No Assertion Weakening.** Agents MUST NOT relax comparison flags (e.g. adding `check_dtype=False`), remove assertions, delete failing test cases, or add blanket skips/xfails to achieve a passing test run.
 5. **No Production Test Hooks.** Agents MUST NOT add `_test_mode` flags, debug arguments, or conditional branches to production code to facilitate test execution.
 6. **Path Integrity.** Agents MUST ensure that 100% of repository file paths referenced in documentation or tests exist on disk.
 7. **Clean Reporting.** Agents MUST report exact commands executed, exit codes, and diff summaries.
 
-### 6.2 Human Review Checklist
-
-Reviewers of testing pull requests MUST verify the following criteria prior to approval:
-
-- [ ] Every new or modified behavior is covered by a test that fails without the change (Falsifiability, Rule `A-1`).
-- [ ] No unit under test is mocked or monkeypatched; mocks are applied only at external boundaries (Rule `A-2`).
-- [ ] Assertions verify public contracts, output values, and schemas rather than private internal implementation states (Rule `A-3`).
-- [ ] No blanket exception swallowing (`except Exception: pass`) or broad warning suppression directives are used (Rules `A-4`, `A-6`).
-- [ ] All skips and xfails define specific justifications; all xfails set `strict=True` and reference tracked issue IDs (Rule `A-5`).
-- [ ] Tests are strictly deterministic: random generators are seeded and non-contractual collection orderings are sorted (Rule `A-7`).
-- [ ] Tests are completely independent; no shared mutable state exists across tests (Rule `A-8`).
-- [ ] No live network requests, remote API credentials, or un-sandboxed disk writes are introduced (Rule `A-10`).
-- [ ] No test-only hooks or debugging flags are added to production code (Rule `A-11`).
-- [ ] No existing test was deleted, weakened, or relaxed without documented architectural justification (Rule `A-12`).
-- [ ] All DataFrame comparisons use `pd.testing.assert_*` helpers with default strictness; `DataFrame.equals()` is not used as the sole assertion (`BYNAT-ASSERT-1`).
-- [ ] The 20 required DataFrame edge cases (`DF-1`…`DF-20`) and transformation rules (`S-*`, `FM-*`, `FF-*`, `HO-*`, `DO-*`, `HF-*`, `MS-*`, `UG-*`, `MK-*`, `ML-*`) are satisfied.
-- [ ] Every test carries appropriate orthogonal markers (`unit`, `integration`, `property`, `extras`, `slow`) (`BYNAT-MARK-1`).
-- [ ] The 800-line per-file limit is respected across all test files (`BYNAT-ARCH-4`).
-- [ ] Related test files covering the same function, type, or functionality are grouped into dedicated functionality subdirectories without unnecessary nesting (`BYNAT-ARCH-11`).
-- [ ] All CI matrix legs, lint checks, type checks, and coverage gates pass cleanly.
-
-### 6.3 Authoritative References
+### 5.2 Authoritative References
 
 #### External Testing and Packaging Standards
 - **RFC 2119**: *Key words for use in RFCs to Indicate Requirement Levels*. [IETF RFC 2119](https://www.ietf.org/rfc/rfc2119.txt).

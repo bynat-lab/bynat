@@ -1,57 +1,19 @@
-"""Legacy JSON cache migration and quarantine logic."""
+"""Legacy JSON cache migration logic."""
 
 import json
 import logging
 import os
-import sqlite3
 import time
-import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from ._internal import quarantine_corrupt_cache_file
+from ._internal.sqlite_guard import sqlite3
 from ._storage import SQLiteStorage
 
-__all__ = [
-    "migrate_legacy_json_cache",
-    "quarantine_corrupt_cache_file",
-]
+__all__ = ["migrate_legacy_json_cache"]
 
-logger = logging.getLogger("bynat.caching.Caching")
-
-
-def quarantine_corrupt_cache_file(file_path: str) -> str | None:
-    """Move a corrupt cache file aside without overwriting a quarantine."""
-    quarantine_path = None
-
-    for _ in range(10):
-        candidate = f"{file_path}.corrupt.{time.time_ns()}.{uuid.uuid4().hex}"
-        try:
-            descriptor = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.close(descriptor)
-            quarantine_path = candidate
-            break
-        except FileExistsError:
-            continue
-
-    if quarantine_path is None:
-        return None
-
-    try:
-        os.replace(file_path, quarantine_path)
-        return quarantine_path
-    except FileNotFoundError:
-        # Another process may have quarantined the source first.
-        try:
-            os.remove(quarantine_path)
-        except OSError:
-            pass
-        return None
-    except OSError:
-        try:
-            os.remove(quarantine_path)
-        except OSError:
-            pass
-        return None
+logger = logging.getLogger(__name__)
 
 
 def migrate_legacy_json_cache(
@@ -62,7 +24,40 @@ def migrate_legacy_json_cache(
     initialize_fn: Callable[[], None] | None = None,
     connect_fn: Callable[[], sqlite3.Connection] | None = None,
 ) -> None:
-    """Import one legacy JSON cache into SQLite, without changing the API."""
+    """Import one legacy JSON cache into SQLite, without changing the API.
+
+    The JSON file is read only to migrate it, at most once: the source file
+    name is recorded in `migration_metadata` inside the same transaction, and
+    a recorded name is skipped. Existing SQLite rows take precedence through
+    `INSERT OR IGNORE`.
+
+    Behavior by payload:
+    - Missing file: nothing happens.
+    - Malformed JSON or a non-object top-level value: the file is quarantined
+      with `quarantine_corrupt_cache_file` and a warning is logged.
+    - A bucket whose value is not a JSON object, or a value that cannot be
+      serialized: a warning is logged and the source is left in place,
+      unmarked, for manual recovery.
+    - Unreadable file, or a locked database after the retry loop: a warning
+      or the underlying error is raised after rollback.
+
+    Args:
+        cache_dir_path (str): Directory holding the SQLite database.
+        func_name (str): Function identifier whose rows are written.
+        file_path (str): Path of the legacy JSON file.
+        storage (SQLiteStorage): Storage used when no connection factory is
+            given.
+        initialize_fn (Callable[[], None] | None): Schema initializer used
+            when no connection factory is given. Defaults to None.
+        connect_fn (Callable[[], sqlite3.Connection] | None): Zero-argument
+            connection factory. Defaults to None.
+
+    Raises:
+        sqlite3.OperationalError: If schema initialization or the import transaction
+            fails for a reason other than a lock that the retry loop could
+            not clear.
+
+    """
     source_name = os.path.basename(file_path)
 
     if not os.path.exists(file_path):
@@ -177,8 +172,3 @@ def migrate_legacy_json_cache(
     finally:
         if connection is not None:
             connection.close()
-
-
-# Internal aliases
-_quarantine_corrupt_cache_file = quarantine_corrupt_cache_file
-_migrate_legacy_json_cache = migrate_legacy_json_cache

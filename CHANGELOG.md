@@ -7,13 +7,99 @@
 - `fill_missing` now raises `ValueError` when any column in `hierarchy_cols` is missing from the DataFrame or when target and hierarchy columns overlap, matching `fill_missing_from`.
 
 ### Added
-- Integrated `bynat.analytics` with `Analyzer` exported cleanly via `__all__ = ["Analyzer"]` in both `bynat.analytics` and `bynat.analytics.analyzer`, providing `get_categorical_distribution`, `get_numerical_aggregation`, `get_time_series`, `get_kpi_value`, and `get_bins` independently of application-specific or Power BI integrations.
-- Added input type validation in `Analyzer.__init__` (`TypeError` for non-`pandas.DataFrame` inputs) and edge-case guards for boolean `bins`, timezone-aware datetimes in `get_time_series`, `observed=True` categorical groupby handling, nullable dtype filter masks, callable Series method validation, and non-scalar KPI aggregation fallbacks.
-- Added unit and contract test suite under `tests/modules/analytics/`.
+
+- **New validation API.** `bynat.validation` is now available, with `validate(df, rules)` checking a `pandas.DataFrame` against rules you write and telling you what fails. It reads your data and never changes it.
+  - Five rules ship with it: `RequiredColumns`, `NotNull`, `Unique`, `NumericRange` and `AllowedValues`.
+  - Rules run in the order you give them, and you get back a `ValidationReport` with one check per rule.
+  - Each finding has a stable reason code, such as `missing_value` or `duplicate_value`. Findings tied to rows report their row positions, counting from 0.
+  - Use it any of three ways: `validate(df, rules)` from `bynat.validation`, `BaseData(df).validate(rules)`, or `df.bynat.validate(rules)` after `import bynat`. All three give the same report.
+  - It needs only `pandas` and `numpy`, with no optional extras.
+ - **Easier-to-read validation reports.** `ValidationReport` now has a few helpers, so you can use a report without writing loops.
+  - `print(report)` shows a short pass/fail summary.
+  - `report.to_frame()` returns a DataFrame with one row per violation.
+  - `report.failed_rows(df)` returns the rows that failed, found by position. Pass a rule or a reason to narrow it down.
+  - `report.failed_rows(df, reason="duplicate_value", include_originals=True)` also includes the first occurrence of each duplicated key. The default remains False.
+  - `report.raise_if_failed()` raises a `ValidationError` importable from `bynat.validation` (a `ValueError` subclass) if any check failed. The message is the report, and the report is on its `.report` attribute.
+  - These are additions only. Existing reports, equality and `__repr__` behave exactly as before.
+- **Failure-first validation reports.** `print(report)` now shows the failed checks first and hides the ones that passed.
+  - If some checks passed, it adds a line at the end, for example `✓ 3 other checks passed`.
+  - If every check passed, it prints a single line: `Validation passed: N checks`.
+  - Want to see everything? Use `report.summary(show_passed=True)` to include the passing checks too.
+  - Use `report.summary(max_rows=N)` to choose how many row positions show for each violation. The default is 5.
+  - Failed reports with hidden passing checks append a hint to the count line pointing to `report.summary(show_passed=True)`; pass `show_hint=False` to suppress it.
+- **Column-first validation.** `validate`, `BaseData.validate` and `df.bynat.validate` now also accept a schema, so you can describe your rules per column, for example `{"id": ["required", "unique"], "age": {"range": (18, 99)}}`.
+  - Rules are emitted deterministically: column order, then written rule order.
+  - A schema gives the same report as the equivalent list of rules.
+  - Rules on a combination of columns still use the `Unique` class directly.
+- **New validation rules.** `Matches`, `DType` and `Custom` join the five rules you already have, so you can check text patterns, column types, and your own conditions.
+  - Mistakes in how you set up a rule fail right away, when you create it. That covers invalid patterns, unknown dtype kinds, and bad `Custom` reasons.
+  - If a `Custom` function raises an error, or returns something that isn't one True/False per row, you get a single `custom_error` finding. The remaining rules still run.
+  - They work as rule classes, in the schema shorthand, and through all three entry points.
+  - `Matches` checks values against a regular expression. Choose full or search matching, and case-sensitive or not. Values that aren't text are reported as `incompatible_value`, not converted.
+  - `DType` checks the kind of a column: `numeric`, `integer`, `float`, `bool`, `string`, `datetime` or `category`. Booleans don't count as numeric or integer. A mismatch gives one `wrong_dtype` finding, with no row positions.
+  - `Custom` takes one column or several. Row positions always point to the right rows of your full table, even when the index has repeated labels. It supports `missing_policy="ignore"` and `"fail"`, and a snake_case `reason` of your choice.
+- **Integer column labels.** Validation, schemas, and `suggest_rules` accept string and integer DataFrame column labels, keeping each label's type. A schema keyed by `0` targets the integer column, not `"0"`; NumPy integer labels are normalized to plain `int`. Booleans, floats, tuples, and NaN are rejected with a clear `TypeError`.
+- **Rule suggestions.** `bynat.validation.suggest_rules(df)`, `BaseData(df).suggest_rules()` and `df.bynat.suggest_rules()` look at your data and return a starter schema, written column by column.
+  - It builds on the profiling statistics, gives the same result every time, and returns plain Python types.
+  - It never changes your DataFrame, and passing the schema back to `validate` on the same data works.
+  - Treat suggestions as a starting point. They only reflect the data they saw, and the minimum and maximum they pick are not business rules, so review them before you rely on them.
+- **Every violation now explains itself.** Each violation has a short, plain-English `detail`, with a few example values in row order (3 by default, see `max_examples`). Every example is shown with `repr` and cut at 40 characters.
+  - `print(report)` adds the detail to each violation line. If the line would pass 100 characters, the detail moves to an indented line below it.
+  - `report.to_frame()` includes the `detail` too.
+- **Control the examples in violation details.** `validate`, `BaseData.validate` and `df.bynat.validate` now accept `unique_examples` and `max_examples`.
+  - `unique_examples=True` (the default) shows each example value once, in the order it first appears. Two values count as the same when their `repr` is the same.
+  - Pass `unique_examples=False` if you want repeated values to show up.
+  - `max_examples` sets how many examples each violation shows. The default is 3.
+- **Install all optional extras at once.** Added the `all` optional dependency group (`pip install "bynat[all]"`), which combines the dependencies of `translation`, `geocoding`, `currency`, `categorization`, `nlp`, and `sql`.
+- **Configurable mode tie-breaking.** Added `tie_breaker` (`"sorted"` default matching pandas' sorted mode output, or `"first"` selecting the earliest occurring tied value in the original data) to `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from` across the shared functions, `BaseData`, and `df.bynat`.
+- **Native C++20 accelerator kernels (`bynat._internal._native_ext`).** Switched packaging to `scikit-build-core` + `nanobind` (keeping runtime dependencies at `numpy` and `pandas` only) with automatic pure-Python fallback for numeric profiling statistics, grouped IQR outlier detection, ASCII Aho-Corasick literal keyword extraction/removal, bottom-up hierarchical mode rollups, and single-pass `NumericRange` validation scans. See `docs/PERFORMANCE_REPORT.md` for Release benchmarks and head-to-head comparisons against pandas.
 
 ### Changed
-- Renamed `bynat/analytics/Analytics.py` to `bynat/analytics/analyzer.py` to align with package naming conventions.
-- Replaced `print` diagnostics in `bynat.analytics.analyzer` with standard library logging (`logging.getLogger(__name__)`).
+
+- **Faster profiling and saving.** `profile()` is quicker on text columns, and `save_to_json` is quicker at noticing that a file hasn't changed. The results are the same as before.
+- **Broad Phase 1 & Phase 2 performance improvements.** Added `Violation._from_position_array`, per-validation `ValidationFrameCache`, `O(1)` mixed-object `AllowedValues` probing, and a boolean fast path for `Custom` rules; replaced full-cache `deepcopy` checkpoints in `CacheManager` with incremental `O(delta)` baseline updates; fused numeric quantiles and reused `value_counts()` for `distinct_count` in `profile()` while scoping unhashable duplicate fallbacks to `object` columns; replaced repeated raw-row mode sorts with bottom-up count rollups and sparse missing-row merges in `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from`; deduplicated `truncate_after_substring`, combined `extract_keywords` removal passes, switched `split_list_objects` to single-pass extraction, and combined `apply_filters` predicates into a single mask.
+
+### Fixed
+
+- **Duplicate-row counts follow cell values.** Profiling now treats all missing values as equal, including inside containers. Lists, tuples, dictionaries, and ndarrays remain distinct kinds; ndarray shape matters, while sets and frozensets count as the same kind.
+- **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
+- **Different values no longer share a cache entry.** The cache key format now tags non-string types so values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key and can't return another's result. Old entries stored under the legacy `str(value)` key format are read once on lookup while newly written entries use the new tagged format.
+- **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.
+
+## [0.7.0]
+
+### Breaking changes
+
+- **`inplace` is now reserved on variadic `df.bynat` methods.** In `0.6.6`, `extract_keywords`, `split_list_objects`, `truncate_after_substring`, `melt_transform_pivot`, and `extract_entities_nlp` forwarded extra keywords through flexible arguments, so `inplace` could be treated as method data or passed on as an option instead of controlling mutation. It now controls mutation on supported transformations, so code that relied on `inplace` as another argument may behave differently.
+
+### Added
+
+- **New analytics API.** `bynat.analytics` is now available, with `Analyzer` providing `get_categorical_distribution`, `get_numerical_aggregation`, `get_time_series`, `get_kpi_value` and `get_bins`. Each one summarizes a `pandas.DataFrame` into a dictionary (`{"data": ...}`) that is ready for charts, dashboards and APIs.
+  - Use it either as `df.bynat.<method>` after `import bynat`, or as `Analyzer(df)` from `bynat.analytics`. Both give the same results.
+  - It needs only `pandas` and `numpy`, supports optional `filters` and post-aggregation `rules`, and is not tied to Power BI or any other application.
+  - `Analyzer` checks that it receives a `pandas.DataFrame`. Distribution, aggregation, time-series and bin methods return empty data when a required column is missing or the frame has no rows.
+  - KPI results follow the aggregation you choose: `count` returns `0` for an empty frame, while a missing source column returns `None` for the other aggregations.
+  - Filter and aggregation problems are logged as warnings, and unsafe or unsupported computed rules are skipped.
+- **`inplace=True` on `df.bynat`.** Every transformation that supports `inplace` on `BaseData` now supports it on the accessor too, such as `drop_by_substring`, `rename_by_substring`, `reorder_columns`, `move_column`, `extract_keywords`, `fill_missing`, `handle_outliers`, `drop_outliers`, `convert_to_usd` and `extract_entities_nlp`.
+  - `inplace=True` changes your DataFrame directly and returns `None`, and every reference you hold to it sees the change.
+  - The default (`inplace=False`) returns a new DataFrame and leaves the original untouched.
+  - Pass it by keyword on any method, or positionally where `BaseData` accepts it positionally, for example `df.bynat.rename_all_DOTS("_", True)`.
+  - `handle_outliers`, `drop_outliers`, `fill_missing` and `fill_missing_from` still return the hierarchical statistics frame when `get_hierarchical_stats=True`, even with `inplace=True`.
+- **IDE support for the new methods.** Autocomplete and static type checking now cover the new analytics methods and the `inplace` signatures.
+- **Better autocomplete and type checking in your IDE.** Parameters that accept a fixed set of strings now suggest their valid values and flag typos before you run the code: `strategy` (`"median"`, `"mean"`, `"mode"`), `position` (`"before"`, `"after"`), `orient` and `if_exists` on the JSON/SQL save methods, and `orient` on the analytics methods. This works on `df.bynat`, on `BaseData`, and on the module-level functions.
+- **"Did you mean?" suggestions for column names.** If you mistype a column name, the error now suggests the closest match, for example `Did you mean 'address'?`. The same hint is added to the analytics log warnings.
+- **Rich display of profiling results in Jupyter.** `ProfileReport`, `DatasetProfile` and `ColumnProfile` now render as formatted tables directly in a notebook cell. Large reports are truncated to the first 50 columns with a "... N more columns" note.
+- **A clearer "Optional features" section in the README.** It lists each extra, the features it enables, and the exact install command.
+
+### Changed
+- **Clearer errors for missing optional dependencies.** When a feature needs a package you have not installed, the error now includes the exact command, for example `pip install 'bynat[translation]'`.
+- **Clearer error when Python has no `sqlite3` module.** `import bynat` now fails with a single explanatory message instead of a bare `ModuleNotFoundError`. The README now lists this requirement. It is included in standard Python builds, so most users are not affected.
+- **Docstrings now name the required extra.** Every function that needs an optional dependency says which extra to install.
+- **Analytics aggregation docs.** The `agg_func` docs now list common values (`mean`, `sum`, `median`, `min`, `max`, `count`). Other pandas aggregation names are still accepted.
+
+### Fixed
+
+- **README corrections about optional features.** The README implied that some features worked without extra packages. Only core cleaning, profiling, analytics and keyword extraction (which has a regex fallback) work with a base install. Categorization, SQL export, currency conversion, NLP and translation need their extras.
 
 ## [0.6.6]
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking changes
+- `fill_missing` and `fill_missing_from` now raise `ValueError` when no imputation source is configured (`hierarchy_cols` is `None` or empty and `fallback_global=False`).
+- `fill_missing` now raises `ValueError` when any column in `hierarchy_cols` is missing from the DataFrame or when target and hierarchy columns overlap, matching `fill_missing_from`.
+
 ### Added
 - Integrated `bynat.analytics` with `Analyzer` exported cleanly via `__all__ = ["Analyzer"]` in both `bynat.analytics` and `bynat.analytics.analyzer`, providing `get_categorical_distribution`, `get_numerical_aggregation`, `get_time_series`, `get_kpi_value`, and `get_bins` independently of application-specific or Power BI integrations.
 - Added input type validation in `Analyzer.__init__` (`TypeError` for non-`pandas.DataFrame` inputs) and edge-case guards for boolean `bins`, timezone-aware datetimes in `get_time_series`, `observed=True` categorical groupby handling, nullable dtype filter masks, callable Series method validation, and non-scalar KPI aggregation fallbacks.

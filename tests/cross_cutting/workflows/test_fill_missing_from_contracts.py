@@ -64,7 +64,7 @@ def test_fill_missing_from_validation():
     str_train = pd.DataFrame({"v": ["x", "y"]})
     str_target = pd.DataFrame({"v": ["x", None]})
     with pytest.raises(TypeError, match="must have a numeric dtype for strategy 'median'"):
-        str_target.bynat.fill_missing_from(str_train, "v", strategy="median")
+        str_target.bynat.fill_missing_from(str_train, "v", strategy="median", fallback_global=True)
 
     with pytest.raises(ValueError, match="min_samples must be an integer greater than or equal to 1"):
         target.bynat.fill_missing_from(valid_train, "v", min_samples=0)
@@ -220,4 +220,37 @@ def test_fill_missing_from_mode_strategy_edge_cases():
         tgt2, ref2, "tgt_cat", strategy="mode", hierarchy_cols=["g"], match_cols={"tgt_cat": "ref_cat"}, min_samples=1
     )
     assert res_match_mode["tgt_cat"].tolist() == ["cat1", "cat2"]
+
+
+@pytest.mark.parametrize("hierarchy_cols", [None, []], ids=["none", "empty-list"])
+def test_fill_missing_from_without_imputation_source_raises_value_error(hierarchy_cols):
+    ref = pd.DataFrame({"g": ["a", "b"], "v": [1.0, 2.0]})
+    for tgt in (
+        pd.DataFrame({"g": ["a", "b"], "v": [np.nan, 2.0]}),
+        pd.DataFrame({"g": ["a", "b"], "v": [1.0, 2.0]}),
+        pd.DataFrame(columns=["g", "v"]),
+    ):
+        before = tgt.copy(deep=True)
+        with pytest.raises(ValueError, match="No imputation source configured"):
+            tgt.bynat.fill_missing_from(ref, "v", hierarchy_cols=hierarchy_cols)
+        pd.testing.assert_frame_equal(tgt, before)
+
+
+def test_fill_missing_from_empty_hierarchy_with_fallback_global_succeeds():
+    ref = pd.DataFrame({"g": ["a", "b"], "v": [10.0, 30.0]})
+    tgt = pd.DataFrame({"g": ["a", "b"], "v": [np.nan, np.nan]})
+    result = tgt.bynat.fill_missing_from(ref, "v", hierarchy_cols=[], fallback_global=True)
+    assert result["v"].tolist() == [20.0, 20.0]
+
+
+@pytest.mark.parametrize("fallback_global", [False, True], ids=["no-global", "with-global"])
+def test_fill_missing_from_partial_missing_hierarchy_column_raises_value_error(fallback_global):
+    ref = pd.DataFrame({"g": ["a", "b"], "v": [10.0, 20.0]})
+    tgt = pd.DataFrame({"g": ["a", "b"], "v": [np.nan, np.nan]})
+
+    with pytest.raises(ValueError, match="Hierarchy column 'missing_h' does not exist in target"):
+        tgt.bynat.fill_missing_from(
+            ref, "v", hierarchy_cols=["g", "missing_h"], fallback_global=fallback_global
+        )
+
 

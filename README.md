@@ -825,7 +825,9 @@ Translation, geocoding, currency conversion, and NLP. See [Enrichment with exter
 
 - `min_samples=1`: a group only supplies an imputation statistic if it has at least this many non-null observations; otherwise missing rows fall through to the next (coarser) hierarchy level.
 - `fallback_global=False`: when `True`, any missing values that remain after the hierarchy is exhausted are filled using the column-wide statistic (same strategy).
-- Calling `fill_missing` with `hierarchy_cols=None` and `fallback_global=True` performs plain column-wide imputation.
+- At least one imputation source must be configured: either specify one or more columns in `hierarchy_cols` or set `fallback_global=True`. Calling `fill_missing` or `fill_missing_from` with `hierarchy_cols=None` (or empty) and `fallback_global=False` raises `ValueError`.
+- Calling `fill_missing` or `fill_missing_from` with `hierarchy_cols=None` and `fallback_global=True` performs plain column-wide imputation.
+- All columns listed in `hierarchy_cols` must exist in the DataFrame (and in the reference DataFrame for `fill_missing_from`, respecting `match_cols`); missing hierarchy columns raise `ValueError`.
 - Unfilled values remain `NaN` by default.
 
 #### Reference-based missing value imputation (`fill_missing_from`)

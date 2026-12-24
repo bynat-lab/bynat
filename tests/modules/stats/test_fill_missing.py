@@ -87,13 +87,14 @@ def test_fill_missing_non_numeric_target_with_fallback_global_raises_typeerror()
         stats.fill_missing(frame, "label", strategy="median", fallback_global=True)
 
 
-def test_fill_missing_non_numeric_target_without_hierarchy_is_unchanged():
+def test_fill_missing_non_numeric_target_without_source_raises_value_error():
     frame = pd.DataFrame({"g": ["a", "a", "b"], "label": ["x", None, "y"]})
     original = frame.copy(deep=True)
 
-    result = stats.fill_missing(frame, "label", strategy="median")
+    with pytest.raises(ValueError, match="No imputation source configured"):
+        stats.fill_missing(frame, "label", strategy="median")
 
-    pd.testing.assert_frame_equal(result, original)
+    pd.testing.assert_frame_equal(frame, original)
 
 
 def test_fill_missing_non_numeric_all_nan_target_does_not_raise():
@@ -203,9 +204,8 @@ def test_fill_missing_min_samples_and_fallback_global_reproduction():
     assert res_min2_fallback.loc[1, "salary"] == 505.0
     assert res_min2_fallback.loc[3, "salary"] == 505.0
 
-    res_none_default = stats.fill_missing(df1, "salary", strategy="median")
-    assert pd.isna(res_none_default.loc[2, "salary"])
-    assert pd.isna(res_none_default.loc[5, "salary"])
+    with pytest.raises(ValueError, match="No imputation source configured"):
+        stats.fill_missing(df1, "salary", strategy="median")
 
     res_none_global = stats.fill_missing(df1, "salary", strategy="median", fallback_global=True)
     assert res_none_global.loc[2, "salary"] == 42.0
@@ -318,4 +318,66 @@ def test_fill_missing_mode_all_nan_col():
     df = pd.DataFrame({"g": ["a", "b"], "v": [np.nan, np.nan]})
     result = stats.fill_missing(df, "v", strategy="mode", hierarchy_cols=["g"])
     pd.testing.assert_frame_equal(result, df)
+
+
+@pytest.mark.parametrize("hierarchy_cols", [None, []], ids=["none", "empty-list"])
+def test_fill_missing_without_imputation_source_raises_value_error(tmp_path, hierarchy_cols):
+    for frame_data in (
+        {"g": ["a", "a"], "v": [1.0, np.nan]},
+        {"g": ["a", "a"], "v": [1.0, 2.0]},
+    ):
+        df = pd.DataFrame(frame_data)
+        before = df.copy(deep=True)
+
+        with pytest.raises(ValueError, match="No imputation source configured"):
+            stats.fill_missing(df, "v", hierarchy_cols=hierarchy_cols)
+
+        with pytest.raises(ValueError, match="No imputation source configured"):
+            df.bynat.fill_missing("v", hierarchy_cols=hierarchy_cols)
+
+        base = BaseData(df, cache_dir=tmp_path)
+        with pytest.raises(ValueError, match="No imputation source configured"):
+            base.fill_missing("v", hierarchy_cols=hierarchy_cols)
+
+        pd.testing.assert_frame_equal(df, before)
+
+
+def test_fill_missing_empty_hierarchy_with_fallback_global_succeeds():
+    df = pd.DataFrame({"g": ["a", "a"], "v": [10.0, np.nan]})
+    result = df.bynat.fill_missing("v", hierarchy_cols=[], fallback_global=True)
+    assert result["v"].tolist() == [10.0, 10.0]
+
+
+@pytest.mark.parametrize(
+    ("hierarchy_cols", "missing_name"),
+    [
+        pytest.param("missing_h", "missing_h", id="single-string"),
+        pytest.param(["missing_h"], "missing_h", id="single-list"),
+        pytest.param(["g", "missing_h"], "missing_h", id="partial-list"),
+    ],
+)
+@pytest.mark.parametrize("fallback_global", [False, True], ids=["no-global", "with-global"])
+def test_fill_missing_missing_hierarchy_column_raises_value_error(
+    hierarchy_cols, missing_name, fallback_global
+):
+    df = pd.DataFrame({"g": ["a", "a"], "v": [1.0, np.nan]})
+    before = df.copy(deep=True)
+
+    with pytest.raises(ValueError, match=f"Hierarchy column '{missing_name}' does not exist"):
+        stats.fill_missing(
+            df,
+            "v",
+            hierarchy_cols=hierarchy_cols,
+            fallback_global=fallback_global,
+        )
+
+    pd.testing.assert_frame_equal(df, before)
+
+
+def test_fill_missing_overlapping_target_and_hierarchy_raises_value_error():
+    df = pd.DataFrame({"g": ["a", "a"], "v": [1.0, np.nan]})
+
+    with pytest.raises(ValueError, match="target columns cannot overlap hierarchy columns"):
+        stats.fill_missing(df, "g", hierarchy_cols=["g"])
+
 

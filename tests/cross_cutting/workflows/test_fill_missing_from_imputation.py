@@ -167,14 +167,14 @@ def test_fill_missing_from_edge_cases():
 
     empty_target = pd.DataFrame(columns=["g", "num"])
     empty_before = empty_target.copy(deep=True)
-    res_empty = empty_target.bynat.fill_missing_from(train, "num")
+    res_empty = empty_target.bynat.fill_missing_from(train, "num", hierarchy_cols=["g"])
     assert res_empty.empty
     assert list(res_empty.columns) == ["g", "num"]
     pd.testing.assert_frame_equal(empty_target, empty_before)
 
     clean_target = pd.DataFrame({"g": ["a", "b"], "num": [1.0, 2.0]})
     clean_before = clean_target.copy(deep=True)
-    res_clean = clean_target.bynat.fill_missing_from(train, "num")
+    res_clean = clean_target.bynat.fill_missing_from(train, "num", hierarchy_cols=["g"])
     assert res_clean["num"].tolist() == [1.0, 2.0]
     pd.testing.assert_frame_equal(clean_target, clean_before)
 

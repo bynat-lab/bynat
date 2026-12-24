@@ -249,6 +249,10 @@ def fill_missing(
         is set, in which case any remaining `NaN` values after exhausting the
         hierarchy are filled using the column-wide statistic.
 
+        At least one imputation source must be configured: either specify
+        one or more columns in `hierarchy_cols` or set `fallback_global=True`.
+        Every column listed in `hierarchy_cols` must exist in `df`.
+
     Args:
         *target_cols: Columns whose missing values should be filled.
         strategy (str): Aggregation strategy to use. Supported values are
@@ -272,6 +276,14 @@ def fill_missing(
     Returns:
         A new imputed dataframe, or `(imputed_dataframe, statistics)` when
         `get_hierarchical_stats=True`.
+
+    Raises:
+        ValueError: If `min_samples < 1`, if `strategy` is invalid, if any
+            column in `hierarchy_cols` does not exist in `df`, if neither
+            `hierarchy_cols` nor `fallback_global=True` is configured, or if
+            target and hierarchy columns overlap.
+        TypeError: If a target column has a non-numeric dtype with non-null
+            values when `strategy` is `median` or `mean`.
 
     Example:
     ```
@@ -309,17 +321,27 @@ def fill_missing(
     if strategy == 'mod':
         strategy = 'mode'
 
-    if isinstance(hierarchy_cols, str):
-        hierarchy_cols = [hierarchy_cols]
+    norm_hierarchy = _normalize_hierarchy(hierarchy_cols)
+    for h_col in norm_hierarchy:
+        if h_col not in result.columns:
+            raise ValueError(f"Hierarchy column '{h_col}' does not exist in dataframe.")
 
-    valid_group = [col for col in hierarchy_cols if col in result.columns] if hierarchy_cols else []
+    if not norm_hierarchy and not fallback_global:
+        raise ValueError(
+            "No imputation source configured: specify at least one column in "
+            "'hierarchy_cols' or set 'fallback_global=True'."
+        )
+
+    overlapping = sorted(set(valid_cols) & set(norm_hierarchy), key=str)
+    if overlapping:
+        raise ValueError(f"target columns cannot overlap hierarchy columns: {overlapping}")
 
     hierarchical_stats = (
         _compute_hierarchical_stats(
             df,
             *target_cols,
             strategy=strategy,
-            hierarchy_cols=valid_group,
+            hierarchy_cols=norm_hierarchy,
         )
         if get_hierarchical_stats
         else None
@@ -329,7 +351,7 @@ def fill_missing(
         if result[col].isna().sum() == 0:
             continue
 
-        current_group = valid_group.copy()
+        current_group = norm_hierarchy.copy()
 
         while len(current_group) > 0 and result[col].isna().sum() > 0:
             if strategy in ['median', 'mean']:
@@ -437,6 +459,11 @@ def fill_missing_from(
         When `hierarchy_cols=None` and `fallback_global=True`, plain column-wide
         imputation is performed using reference statistics.
 
+        At least one imputation source must be configured: either specify
+        one or more columns in `hierarchy_cols` or set `fallback_global=True`.
+        Every column listed in `hierarchy_cols` must exist in both `df` and
+        `dataset` (respecting `match_cols`).
+
     Args:
         dataset (pd.DataFrame | BaseData): Reference dataset used to compute
             imputation statistics. Must not be empty and is never modified.
@@ -471,8 +498,9 @@ def fill_missing_from(
     Raises:
         ValueError: If `dataset` is missing or empty, contains duplicate column
             names, if `df` contains duplicate column names, if specified
-            columns are missing from either dataset, if target and hierarchy
-            columns overlap, or if `min_samples < 1`.
+            columns are missing from either dataset, if neither
+            `hierarchy_cols` nor `fallback_global=True` is configured, if
+            target and hierarchy columns overlap, or if `min_samples < 1`.
         TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
             dict or contains non-string keys/values, or if columns have
             incompatible data types for numeric strategies.
@@ -588,6 +616,12 @@ def fill_missing_from(
             raise ValueError(
                 f"Hierarchy column '{ref_h_col}' (mapped from '{h_col}') does not exist in reference dataset."
             )
+
+    if not norm_hierarchy and not fallback_global:
+        raise ValueError(
+            "No imputation source configured: specify at least one column in "
+            "'hierarchy_cols' or set 'fallback_global=True'."
+        )
 
     overlapping = sorted(set(valid_cols) & set(norm_hierarchy))
     if overlapping:

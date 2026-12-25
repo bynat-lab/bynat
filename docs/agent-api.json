@@ -1,0 +1,1701 @@
+{
+  "schema_version": 1,
+  "source": "checkout",
+  "project_version": "0.7.0",
+  "requires_python": ">=3.11",
+  "exports": {
+    "bynat": [
+      "analytics",
+      "caching",
+      "cleaning",
+      "profiling",
+      "read_csv",
+      "read_json",
+      "validation"
+    ],
+    "bynat.analytics": [
+      "Analyzer"
+    ],
+    "bynat.caching": [
+      "CACHE_DIR_ENV_VAR",
+      "CacheManager",
+      "DEFAULT_CACHE_DIR",
+      "shared_cache_manager"
+    ],
+    "bynat.cleaning": [
+      "BaseData",
+      "CsvFile",
+      "JsonFile"
+    ],
+    "bynat.cleaning.enrich": [
+      "Geocoder",
+      "GoogleTranslatorProvider",
+      "NominatimGeocoder",
+      "RateSource",
+      "Translator",
+      "YFinanceRateSource"
+    ],
+    "bynat.cleaning.io": [
+      "read_csv",
+      "read_json",
+      "save_to_json",
+      "save_to_sql"
+    ],
+    "bynat.profiling": [
+      "ColumnProfile",
+      "DatasetProfile",
+      "ProfileReport",
+      "profile"
+    ],
+    "bynat.validation": [
+      "AllowedValues",
+      "CheckResult",
+      "Custom",
+      "DType",
+      "Matches",
+      "NotNull",
+      "NumericRange",
+      "RequiredColumns",
+      "Rule",
+      "Schema",
+      "SuggestionSchema",
+      "Unique",
+      "ValidationError",
+      "ValidationReport",
+      "Violation",
+      "suggest_rules",
+      "validate"
+    ]
+  },
+  "functions": {
+    "bynat.read_csv": {
+      "kind": "function",
+      "summary": "Read a CSV file into a plain `pandas.DataFrame`.",
+      "parameters": [
+        {
+          "name": "csv_file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "read_kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "bynat.read_json": {
+      "kind": "function",
+      "summary": "Read a JSON file into a plain `pandas.DataFrame`.",
+      "parameters": [
+        {
+          "name": "json_file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "key",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "bynat.caching.shared_cache_manager": {
+      "kind": "function",
+      "summary": "Return one process-wide `CacheManager` per resolved cache directory.",
+      "parameters": [
+        {
+          "name": "cache_dir",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "bynat.cleaning.io.read_csv": {
+      "kind": "function",
+      "summary": "Read a CSV file into a plain `pandas.DataFrame`.",
+      "parameters": [
+        {
+          "name": "csv_file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "read_kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "bynat.cleaning.io.read_json": {
+      "kind": "function",
+      "summary": "Read a JSON file into a plain `pandas.DataFrame`.",
+      "parameters": [
+        {
+          "name": "json_file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "key",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "bynat.cleaning.io.save_to_json": {
+      "kind": "function",
+      "summary": "Save the dataframe to a JSON file only when content has changed.",
+      "parameters": [
+        {
+          "name": "df",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "split",
+            "records",
+            "index",
+            "columns",
+            "values",
+            "table"
+          ]
+        },
+        {
+          "name": "append",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "force_ascii",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "indent",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 4
+        }
+      ]
+    },
+    "bynat.cleaning.io.save_to_sql": {
+      "kind": "function",
+      "summary": "Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.",
+      "parameters": [
+        {
+          "name": "df",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "table_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_type",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_user",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_password",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_host",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_port",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_driver",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "columns_types",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "chunk_size",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "fast_executemany",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "if_exists",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "append",
+          "choices": [
+            "fail",
+            "replace",
+            "append"
+          ]
+        },
+        {
+          "name": "index",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "bynat.profiling.profile": {
+      "kind": "function",
+      "summary": "Generate a structured data quality profile for a DataFrame.",
+      "parameters": [
+        {
+          "name": "df",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "columns",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "output_type",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "bynat.validation.suggest_rules": {
+      "kind": "function",
+      "summary": "Build a readable, copy-pasteable starter schema for a DataFrame.",
+      "parameters": [
+        {
+          "name": "df",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "max_allowed_values",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    "bynat.validation.validate": {
+      "kind": "function",
+      "summary": "Validate a DataFrame against rules or a column-first schema.",
+      "parameters": [
+        {
+          "name": "df",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "unique_examples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "max_examples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 3
+        }
+      ]
+    }
+  },
+  "accessor": {
+    "align_lat_lng": {
+      "kind": "method",
+      "summary": "Place the longitude column immediately after the latitude column.",
+      "parameters": [
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "cache_manager": {
+      "kind": "property",
+      "summary": "The `CacheManager` used by cached methods, created on first use."
+    },
+    "categorize_by_reference": {
+      "kind": "method",
+      "summary": "Categorize text into broader groups using a reference lexicon. Requires the `categorization` extra (`pip install 'bynat[categorization]'`).",
+      "parameters": [
+        {
+          "name": "source_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target_col",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "reference",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "default_category",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "Other"
+        }
+      ]
+    },
+    "clear_cache_for_column": {
+      "kind": "method",
+      "summary": "Delete a cached column bucket for one of the cached methods.",
+      "parameters": [
+        {
+          "name": "func_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        }
+      ]
+    },
+    "convert_to_usd": {
+      "kind": "method",
+      "summary": "Convert salary-like columns to USD using country and year rates. Requires the `currency` extra (`pip install 'bynat[currency]'`).",
+      "parameters": [
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "country_col",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "year_col",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "new_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "round_decimals",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "provider",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "drop_CLASS_columns": {
+      "kind": "method",
+      "summary": "Drop all columns that contain the substring \"__CLASS__\" from the data.",
+      "parameters": [
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "drop_by_substring": {
+      "kind": "method",
+      "summary": "Drop all columns that contain a specific substring within their names.",
+      "parameters": [
+        {
+          "name": "substring",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "drop_outliers": {
+      "kind": "method",
+      "summary": "Remove rows that contain outlier values based on hierarchical IQR rules.",
+      "parameters": [
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "hierarchy_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "min_samples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 5
+        },
+        {
+          "name": "fallback_global",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "get_hierarchical_stats",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "extract_entities_nlp": {
+      "kind": "method",
+      "summary": "Extract cached lexicon entities from text with spaCy lemmatization. Requires the `nlp` extra (`pip install 'bynat[nlp]'`) and a compatible spaCy model (default `en_core_web_sm`).",
+      "parameters": [
+        {
+          "name": "source_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "lexicon_source",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "spacy_model",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "en_core_web_sm"
+        },
+        {
+          "name": "exclude_pos",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "disable",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": [
+            "parser",
+            "ner"
+          ]
+        },
+        {
+          "name": "save_every",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 1000
+        },
+        {
+          "name": "noisy_terms",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "target_cols_and_json_keys",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "extract_keywords": {
+      "kind": "method",
+      "summary": "Extract case-insensitive keyword matches into Title Case columns. Works without any extra via a regex fallback; install the `categorization` extra (`pip install 'bynat[categorization]'`) for Aho-Corasick literal matching.",
+      "parameters": [
+        {
+          "name": "source_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "remove_extracted",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "use_regex",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target_cols_and_keywords",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "fill_missing": {
+      "kind": "method",
+      "summary": "Impute missing values by progressively relaxing a grouping hierarchy.",
+      "parameters": [
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "strategy",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "median",
+          "choices": [
+            "median",
+            "mean",
+            "mode",
+            "mod"
+          ]
+        },
+        {
+          "name": "hierarchy_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "min_samples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "fallback_global",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "tie_breaker",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "sorted",
+          "choices": [
+            "sorted",
+            "first"
+          ]
+        },
+        {
+          "name": "get_hierarchical_stats",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "fill_missing_coordinates": {
+      "kind": "method",
+      "summary": "Fill missing latitude and longitude values by geocoding fallback location text. Requires the `geocoding` extra (`pip install 'bynat[geocoding]'`) when rows need geocoding.",
+      "parameters": [
+        {
+          "name": "fallback_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "lat_col",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "long_col",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "save_every",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 1000
+        },
+        {
+          "name": "user_agent",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "data_cleaning_core_geocoder"
+        },
+        {
+          "name": "retry_not_found",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "provider",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "fill_missing_from": {
+      "kind": "method",
+      "summary": "Impute missing values using statistics calculated from a reference dataset.",
+      "parameters": [
+        {
+          "name": "dataset",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "match_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "strategy",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "median",
+          "choices": [
+            "median",
+            "mean",
+            "mode",
+            "mod"
+          ]
+        },
+        {
+          "name": "hierarchy_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "min_samples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "fallback_global",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "tie_breaker",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "sorted",
+          "choices": [
+            "sorted",
+            "first"
+          ]
+        },
+        {
+          "name": "get_hierarchical_stats",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "get_bins": {
+      "kind": "method",
+      "summary": "Create histogram bins for a numeric column.",
+      "parameters": [
+        {
+          "name": "col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "bins",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 10
+        },
+        {
+          "name": "filters",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "dict",
+            "list",
+            "series",
+            "split",
+            "tight",
+            "records",
+            "index"
+          ]
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "get_categorical_distribution": {
+      "kind": "method",
+      "summary": "Return distribution counts for a categorical column.",
+      "parameters": [
+        {
+          "name": "x_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "top_n",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "show_others",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "filters",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "dict",
+            "list",
+            "series",
+            "split",
+            "tight",
+            "records",
+            "index"
+          ]
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "get_hierarchical_stats": {
+      "kind": "method",
+      "summary": "Extract statistics for each progressively relaxed hierarchy level.",
+      "parameters": [
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "strategy",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "median"
+        },
+        {
+          "name": "hierarchy_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "tie_breaker",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "sorted",
+          "choices": [
+            "sorted",
+            "first"
+          ]
+        },
+        {
+          "name": "output_type",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "get_kpi_value": {
+      "kind": "method",
+      "summary": "Compute a single KPI metric.",
+      "parameters": [
+        {
+          "name": "column",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "agg_func",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "count"
+        },
+        {
+          "name": "round_value",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 2
+        },
+        {
+          "name": "filters",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "get_numerical_aggregation": {
+      "kind": "method",
+      "summary": "Aggregate a numeric column by category.",
+      "parameters": [
+        {
+          "name": "x_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "y_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "agg_func",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "mean"
+        },
+        {
+          "name": "round_value",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 2
+        },
+        {
+          "name": "top_n",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "show_others",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "filters",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "dict",
+            "list",
+            "series",
+            "split",
+            "tight",
+            "records",
+            "index"
+          ]
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "get_time_series": {
+      "kind": "method",
+      "summary": "Build a time-series aggregation from a date/datetime column.",
+      "parameters": [
+        {
+          "name": "date_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "time_period",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "M"
+        },
+        {
+          "name": "num_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "agg_func",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "count"
+        },
+        {
+          "name": "filters",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "dict",
+            "list",
+            "series",
+            "split",
+            "tight",
+            "records",
+            "index"
+          ]
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "handle_outliers": {
+      "kind": "method",
+      "summary": "Replace outlier values with missing values using hierarchical IQR rules.",
+      "parameters": [
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "hierarchy_cols",
+          "kind": "KEYWORD_ONLY",
+          "required": true
+        },
+        {
+          "name": "min_samples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 5
+        },
+        {
+          "name": "fallback_global",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "get_hierarchical_stats",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "impute_by_language": {
+      "kind": "method",
+      "summary": "Impute target values from a reference column and preferred language. Requires the `translation` extra (`pip install 'bynat[translation]'`).",
+      "parameters": [
+        {
+          "name": "reference_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target_lang",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": "en"
+        }
+      ]
+    },
+    "melt_transform_pivot": {
+      "kind": "method",
+      "summary": "Reshape, transform, and pivot selected columns back to wide form.",
+      "parameters": [
+        {
+          "name": "id_vars",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "value_vars",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "transform_func",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "aggfunc",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "first"
+        },
+        {
+          "name": "var_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "variable_name"
+        },
+        {
+          "name": "value_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "variable_value"
+        },
+        {
+          "name": "pivot_index",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "pivot_columns",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "kwargs",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "move_column": {
+      "kind": "method",
+      "summary": "Move a specific column to a new position relative to a target column.",
+      "parameters": [
+        {
+          "name": "col_to_move",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "col_target",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "position",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "after",
+          "choices": [
+            "before",
+            "after"
+          ]
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "profile": {
+      "kind": "method",
+      "summary": "Generate a structured data quality profile for a DataFrame.",
+      "parameters": [
+        {
+          "name": "columns",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "output_type",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "rename_all_DOTS": {
+      "kind": "method",
+      "summary": "Replace dots in column names with a unified separator.",
+      "parameters": [
+        {
+          "name": "unified_separator",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "_"
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "rename_by_substring": {
+      "kind": "method",
+      "summary": "Rename columns by replacing a specific substring with a new one.",
+      "parameters": [
+        {
+          "name": "old_substring",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "new_substring",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "reorder_columns": {
+      "kind": "method",
+      "summary": "Reorder the dataframe by moving a specified list of columns to the front.",
+      "parameters": [
+        {
+          "name": "first_cols",
+          "kind": "VAR_POSITIONAL",
+          "required": false
+        },
+        {
+          "name": "inplace",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "save_to_json": {
+      "kind": "method",
+      "summary": "Save the dataframe to a JSON file only when content has changed.",
+      "parameters": [
+        {
+          "name": "file_path",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "orient",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "records",
+          "choices": [
+            "split",
+            "records",
+            "index",
+            "columns",
+            "values",
+            "table"
+          ]
+        },
+        {
+          "name": "append",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "force_ascii",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "indent",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 4
+        }
+      ]
+    },
+    "save_to_sql": {
+      "kind": "method",
+      "summary": "Save the dataframe to a SQL database table using SQLAlchemy. Requires the `sql` extra (`pip install 'bynat[sql]'`) plus a driver for the database URL.",
+      "parameters": [
+        {
+          "name": "table_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_type",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_user",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_password",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_host",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_port",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_name",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "database_driver",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "columns_types",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "chunk_size",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "fast_executemany",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "if_exists",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "append",
+          "choices": [
+            "fail",
+            "replace",
+            "append"
+          ]
+        },
+        {
+          "name": "index",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    "split_list_objects": {
+      "kind": "method",
+      "summary": "Extract specific elements from lists stored within a column into new columns.",
+      "parameters": [
+        {
+          "name": "source_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "remove_source_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "explode_rows",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "cartesian_explode",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target_cols_and_indices",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "suggest_rules": {
+      "kind": "method",
+      "summary": "Build a readable, copy-pasteable starter schema for a DataFrame.",
+      "parameters": [
+        {
+          "name": "max_allowed_values",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 20
+        }
+      ]
+    },
+    "translate_categorical_column": {
+      "kind": "method",
+      "summary": "Translate all unique categories in one column automatically. Requires the `translation` extra (`pip install 'bynat[translation]'`).",
+      "parameters": [
+        {
+          "name": "target_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_lang",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "en"
+        },
+        {
+          "name": "save_every",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 1000
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "provider",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "translate_conditional_column": {
+      "kind": "method",
+      "summary": "Translate a target column when sampled text is in another language. Requires the `translation` extra (`pip install 'bynat[translation]'`).",
+      "parameters": [
+        {
+          "name": "partition_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "detect_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_col",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "target_lang",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": "en"
+        },
+        {
+          "name": "sample_size",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 10
+        },
+        {
+          "name": "number_of_samples",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 3
+        },
+        {
+          "name": "threshold",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 0.5
+        },
+        {
+          "name": "save_every",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 1000
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "random_state",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "provider",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": null
+        }
+      ]
+    },
+    "truncate_after_substring": {
+      "kind": "method",
+      "summary": "Remove specific substrings and everything following them from target columns.",
+      "parameters": [
+        {
+          "name": "regex",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "inplace",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target_cols_and_substrings",
+          "kind": "VAR_KEYWORD",
+          "required": false
+        }
+      ]
+    },
+    "validate": {
+      "kind": "method",
+      "summary": "Validate a DataFrame against a collection of declarative rules.",
+      "parameters": [
+        {
+          "name": "rules",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        },
+        {
+          "name": "unique_examples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "max_examples",
+          "kind": "KEYWORD_ONLY",
+          "required": false,
+          "default": 3
+        }
+      ]
+    },
+    "with_cache": {
+      "kind": "method",
+      "summary": "Return an accessor for the same frame that caches in another place.",
+      "parameters": [
+        {
+          "name": "cache",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "required": true
+        }
+      ]
+    }
+  }
+}

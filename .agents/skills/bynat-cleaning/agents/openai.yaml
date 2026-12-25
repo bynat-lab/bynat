@@ -1,4 +1,0 @@
-interface:
-  display_name: "bynat data cleaning"
-  short_description: "Clean tabular data in Python with bynat"
-  default_prompt: "Use $bynat-cleaning to profile my CSV and clean it without overwriting the source."

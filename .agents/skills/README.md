@@ -22,7 +22,6 @@ those as patterns and substitute your own harness's equivalent.
 
 | Skill | Entry point | Purpose |
 | --- | --- | --- |
-| bynat-cleaning | [SKILL.md](bynat-cleaning/SKILL.md) | Clean and profile tabular data in projects that use bynat. |
 | bynat-documentation-conventions | [SKILL.md](bynat-documentation-conventions/SKILL.md) | Repository conventions for `docs/ROADMAP.md`, `CHANGELOG.md`, and `README.md`; Python and test conventions; documentation change procedures; docstring audit; test-suite quality and architecture-migration workflows; graph refresh. |
 | bynat-readme-writing | [SKILL.md](bynat-readme-writing/SKILL.md) | README voice, section structure, where new content belongs, repetition rules, code accuracy, and minimal-change maintenance. |
 

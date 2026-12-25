@@ -166,18 +166,6 @@ bynat has five parts that work together:
 
 Cleaning methods that call outside services (translation, geocoding, NLP extraction, and exchange-rate lookup) use a shared `CacheManager`. See [Caching](#caching).
 
-### AI agents
-
-If your coding agent supports [Agent Skills](https://agentskills.io/), [install bynat](#installation) in your Python environment. Then use Node.js and npm to add the [bynat-cleaning skill](.agents/skills/bynat-cleaning/SKILL.md) from your project directory.
-
-```bash
-npx skills add bynat-lab/bynat --skill bynat-cleaning
-```
-
-Choose your agent when prompted. Try asking “Profile this CSV and fill missing salaries with each department’s median. Save a new file.” If your agent needs an explicit skill selection, choose `bynat-cleaning` first.
-
-For an MCP client, you can also run the [local bynat server](tools/bynat_mcp/README.md) to profile small tables, rename columns, fill missing values and flag outliers.
-
 ### Import styles
 
 There are three supported ways to import bynat. None is required; use whichever reads best in your code.

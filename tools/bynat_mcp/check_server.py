@@ -27,6 +27,13 @@ async def check():
             result = await client.call_tool("bynat_profile", {"rows": invalid})
             assert result.isError, invalid
 
+        result = await client.call_tool("bynat_rename_dots", {"rows": [{"a.b": "001"}]})
+        assert result.structuredContent == {"rows": [{"a_b": "001"}]}
+        collision = await client.call_tool(
+            "bynat_rename_dots", {"rows": [{"a.b": 1, "a_b": 2}]}
+        )
+        assert collision.isError
+
 
 if __name__ == "__main__":
     asyncio.run(check())

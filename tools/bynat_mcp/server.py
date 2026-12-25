@@ -53,5 +53,32 @@ def bynat_rename_dots(rows: Rows) -> dict[str, Any]:
     return {"rows": [{mapping[k]: v for k, v in row.items()} for row in rows]}
 
 
+def _grouped(rows: Rows, target: str, group: str) -> pd.DataFrame:
+    frame = _table(rows)
+    if target == group or target not in frame or group not in frame:
+        raise ValueError("Choose distinct existing target and group columns.")
+    if not pd.api.types.is_numeric_dtype(frame[target]) or pd.api.types.is_bool_dtype(
+        frame[target]
+    ):
+        raise ValueError(
+            "Supply numeric target values with at least one non-null number."
+        )
+    if frame[group].isna().any():
+        raise ValueError("Resolve missing group labels first.")
+    return frame
+
+
+@server.tool(annotations=LOCAL)
+def bynat_fill_missing(rows: Rows, target: str, group: str) -> dict[str, Any]:
+    """Fill null numeric values with the group median. Leave unsupported groups null."""
+    frame = _grouped(rows, target, group)
+    filled = frame.bynat.fill_missing(target, hierarchy_cols=[group])
+    output = [row.copy() for row in rows]
+    changed = frame[target].isna() & filled[target].notna()
+    for i in frame.index[changed]:
+        output[i][target] = float(filled.at[i, target])
+    return {"rows": output, "filled_count": int(changed.sum())}
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

@@ -34,6 +34,19 @@ async def check():
         )
         assert collision.isError
 
+        sample = [{"team": "A", "pay": value} for value in (1, 2, None)]
+        sample.append({"team": "B", "pay": None})
+        args = {"rows": sample, "target": "pay", "group": "team"}
+        result = await client.call_tool("bynat_fill_missing", args)
+        assert not result.isError, result.content
+        assert result.structuredContent["filled_count"] == 1
+        assert [r["pay"] for r in result.structuredContent["rows"]] == [1, 2, 1.5, None]
+        for target in ("unknown", "team"):
+            error = await client.call_tool(
+                "bynat_fill_missing", {**args, "target": target}
+            )
+            assert error.isError
+
 
 if __name__ == "__main__":
     asyncio.run(check())

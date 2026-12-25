@@ -131,7 +131,11 @@ from bynat import validation
 from bynat.validation import validate
 
 frame = pd.DataFrame({"a": [1.0, None, 3.0]})
-default_result = frame.bynat.fill_missing("a")
+try:
+    frame.bynat.fill_missing("a")
+    default_raised_value_error = False
+except ValueError:
+    default_raised_value_error = True
 fallback_result = frame.bynat.fill_missing("a", fallback_global=True)
 
 distribution = importlib.metadata.distribution("bynat")
@@ -154,8 +158,8 @@ info = {
     "validation_validate_callable": callable(validate),
     "cleaning_exports": sorted(name for name in cleaning.__all__ if hasattr(cleaning, name)),
     "smoke": {
-        "rows": int(default_result.shape[0]),
-        "default_nulls": int(default_result["a"].isna().sum()),
+        "rows": int(fallback_result.shape[0]),
+        "default_raised_value_error": default_raised_value_error,
         "fallback_nulls": int(fallback_result["a"].isna().sum()),
     },
     "sys_path": list(sys.path),
@@ -582,7 +586,7 @@ def _verify_installed(
         failures.append("bynat.validation.validate is not callable in the installed distribution")
     if set(probe["cleaning_exports"]) != CLEANING_EXPORTS:
         failures.append(f"bynat.cleaning exports differ: {probe['cleaning_exports']}")
-    if probe["smoke"] != {"rows": 3, "default_nulls": 1, "fallback_nulls": 0}:
+    if probe["smoke"] != {"rows": 3, "default_raised_value_error": True, "fallback_nulls": 0}:
         failures.append(f"installed-package smoke check failed: {probe['smoke']}")
     sys_path = [str(Path(entry).resolve()) for entry in probe["sys_path"] if entry]
     if str(ROOT.resolve()) in sys_path:

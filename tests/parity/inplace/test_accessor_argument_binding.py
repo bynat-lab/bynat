@@ -146,9 +146,12 @@ def test_accessor_inplace_keyword_only_methods_reject_a_positional_flag(name):
     parameter = inspect.signature(getattr(BynatAccessor, name)).parameters["inplace"]
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
 
-    result = KEYWORD_ONLY_FLAG_CALLS[name](frame)
-
-    assert result is not frame
+    if name == "handle_outliers":
+        with pytest.raises(TypeError, match="True"):
+            KEYWORD_ONLY_FLAG_CALLS[name](frame)
+    else:
+        result = KEYWORD_ONLY_FLAG_CALLS[name](frame)
+        assert result is not frame
     pd.testing.assert_frame_equal(frame, before)
 
 

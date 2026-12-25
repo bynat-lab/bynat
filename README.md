@@ -1161,7 +1161,7 @@ Translation, geocoding, currency conversion, and NLP. See [Enrichment with exter
 | `handle_outliers` | `*target_cols`, keyword-only `hierarchy_cols`, `min_samples=5`, `get_hierarchical_stats=False` | Replaces hierarchical-IQR outliers with `NaN`, relaxing the grouping hierarchy step by step. |
 | `drop_outliers` | `*target_cols`, keyword-only `hierarchy_cols`, `min_samples=5`, `get_hierarchical_stats=False` | Drops rows that contain hierarchical-IQR outliers. Rows are dropped by position, so duplicated index labels are safe. |
 | `fill_missing` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"`, `get_hierarchical_stats=False` | Fills missing values step by step through a grouping hierarchy, using `median`, `mean`, `mode`, or the alias `mod`. |
-| `fill_missing_from` | `dataset`, `*target_cols`, `match_cols=None`, `targets=None`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"`, `get_hierarchical_stats=False` | Imputes missing values using statistics calculated exclusively from a reference DataFrame. |
+| `fill_missing_from` | `dataset`, `*target_cols`, `match_cols=None`, `strategy="median"`, `hierarchy_cols=None`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"`, `get_hierarchical_stats=False` | Imputes missing values using statistics calculated exclusively from a reference DataFrame. |
 | `get_hierarchical_stats` | `*target_cols`, `strategy="median"`, `hierarchy_cols=None`, `tie_breaker="sorted"`, `output_type=None` | Returns one statistic row per group, hierarchy level, target, and strategy. See [Hierarchical statistics](#hierarchical-statistics) for the output schema and `output_type` values. |
 
 #### Hierarchical missing value imputation
@@ -1169,7 +1169,9 @@ Translation, geocoding, currency conversion, and NLP. See [Enrichment with exter
 - `min_samples=1`: a group only supplies an imputation statistic if it has at least this many non-null observations; otherwise missing rows fall through to the next (coarser) hierarchy level.
 - `fallback_global=False`: when `True`, any missing values that remain after the hierarchy is exhausted are filled using the column-wide statistic (same strategy).
 - `tie_breaker="sorted"`: for `strategy="mode"` (and `"mod"`), `"sorted"` (default) matches pandas' sorted mode output, while `"first"` selects the tied value that appears earliest in the original data (or in the reference `dataset` for `fill_missing_from`).
-- Calling `fill_missing` with `hierarchy_cols=None` and `fallback_global=True` performs plain column-wide imputation.
+- At least one imputation source must be configured: either specify one or more columns in `hierarchy_cols` or set `fallback_global=True`. Calling `fill_missing` or `fill_missing_from` with `hierarchy_cols=None` (or empty) and `fallback_global=False` raises `ValueError`.
+- Calling `fill_missing` or `fill_missing_from` with `hierarchy_cols=None` and `fallback_global=True` performs plain column-wide imputation.
+- All columns listed in `hierarchy_cols` must exist in the DataFrame (and in the reference DataFrame for `fill_missing_from`, respecting `match_cols`); missing hierarchy columns raise `ValueError`.
 - Unfilled values remain `NaN` by default.
 
 #### Reference-based missing value imputation (`fill_missing_from`)

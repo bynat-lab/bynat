@@ -53,6 +53,9 @@ assets/
 graphify-out/
 .graphify_*
 
+# Local project review
+/PROJECT_REVIEW.md
+
 # For Agents
 AGENTS.md
 uv.lock

@@ -286,10 +286,10 @@ The following requirements apply to all public frame-to-frame transformations ac
 | **FM-4** | `min_samples` default (1) | Single observation supplies valid statistic | Exact expected fill |
 | **FM-5** | `min_samples` boundary ($N$ vs $N-1$) | $N$ fills; $N-1$ falls through | Exact filled value and NaN fallthrough |
 | **FM-6** | Invalid `min_samples` (`True`, `0`, `-1`, `"2"`) | Raises `ValueError` | `pytest.raises(ValueError)` |
-| **FM-7** | `hierarchy_cols=None`, `fallback_global=False` | No imputation performed | All NaN values preserved |
+| **FM-7** | `hierarchy_cols=None`, `fallback_global=False` | Raises `ValueError` ("No imputation source configured") | `pytest.raises(ValueError)` |
 | **FM-8** | `hierarchy_cols=None`, `fallback_global=True` | Column-wide statistic fills missing values | Exact column-wide fill |
 | **FM-9** | `hierarchy_cols` supplied as string | Automatically converted to single-item list | Matches list-based execution |
-| **FM-10**| Missing hierarchy columns in frame | Missing columns ignored; valid ones used | Result matches valid-column execution |
+| **FM-10**| Missing hierarchy columns in frame | Raises `ValueError` naming missing column | `pytest.raises(ValueError)` |
 | **FM-11**| No valid target columns remain | Logs warning; returns unchanged copy | Warning captured; `assert_frame_equal` |
 | **FM-11a**| Some target columns missing, others valid | Missing columns skipped; valid ones filled | Valid columns filled; missing unchanged |
 | **FM-12**| Input frame has no missing values | Returns independent copy without modification | `assert_frame_equal` on result and input |
@@ -311,6 +311,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 | ID | Required Case | Expected Behavior | Required Assertion |
 |---|---|---|---|
 | **FF-1** | Column-wide imputation (`hierarchy_cols=None`, `fallback_global=True`) | Fills missing target from reference column | Exact values match reference statistic |
+| **FF-1a**| `hierarchy_cols=None`, `fallback_global=False` | Raises `ValueError` ("No imputation source configured") | `pytest.raises(ValueError)` |
 | **FF-2** | **Statistical Isolation (Zero Leakage)** | Target frame values NEVER influence statistics | Reference statistics verified unchanged |
 | **FF-3** | **Reference Immutability** | Reference dataset MUST NOT be modified | `assert_frame_equal` on reference before/after |
 | **FF-4** | Target index and row order preservation | Target index and un-imputed values preserved | `assert_index_equal` and exact values |
@@ -384,7 +385,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 - **MS-1:** Default thresholds: `fill_missing` and `fill_missing_from` default to `min_samples=1`; `handle_outliers` and `drop_outliers` default to `min_samples=5`. [BP]
 - **MS-2:** Boundary contract: a group with exactly `min_samples` non-null observations supplies a statistic; a group with `min_samples - 1` non-null observations falls through. [BP]
 - **MS-3:** Invalid thresholds (`True`, `False`, `0`, negative numbers, floats, strings) MUST raise `ValueError` in `fill_missing` and `fill_missing_from`. [BP]
-- **MS-3a:** *(Blocked on Production Scope: PD-02)* `handle_outliers` and `drop_outliers` currently fail to validate `min_samples`. This contract is pinned by 12 strict `xfail` tests in `tests/regression/tracked_defects/test_tracked_defects_pd02.py`. [BP]
+- **MS-3a:** `handle_outliers` and `drop_outliers` validate `min_samples` (int >= 1; booleans, strings and floats rejected) through the shared helper. This contract is pinned by `tests/regression/tracked_defects/test_tracked_defects_pd02.py`. [BP]
 - **MS-4:** Only non-null observations count toward the `min_samples` threshold. [BP]
 
 #### 3.3.8 Unseen Groups Standards (UG-1 through UG-4)
@@ -400,7 +401,7 @@ The following requirements apply to all public frame-to-frame transformations ac
 | **MK-1:** No valid target columns remain | Warning logged; unchanged copy | Warning logged; unchanged copy | Warning logged; empty DataFrame |
 | **MK-2:** Some target columns missing, others valid | Missing skipped silently | Missing skipped silently | Missing skipped silently |
 | **MK-3:** Target column missing from reference | Not applicable | Raises `ValueError` | Not applicable |
-| **MK-4:** Hierarchy column missing from frame | Column ignored silently | Raises `ValueError` | Column ignored silently |
+| **MK-4:** Hierarchy column missing from frame | Raises `ValueError` | Raises `ValueError` | Column ignored silently |
 | **MK-5:** Hierarchy column missing from reference | Not applicable | Raises `ValueError` | Not applicable |
 | **MK-6:** Column in `match_cols` missing | Not applicable | Raises `ValueError` | Not applicable |
 

@@ -29,10 +29,16 @@ EARLY_EXITS = {
     "truncate_after_substring": lambda frame: frame.truncate_after_substring(),
     "fill_missing_coordinates": lambda frame: frame.fill_missing_coordinates(lat_col="missing", long_col="lng"),
     "convert_to_usd": lambda frame: frame.convert_to_usd("id", country_col="missing", year_col="year"),
-    "handle_outliers": lambda frame: frame.handle_outliers("id", hierarchy_cols=[]),
-    "drop_outliers": lambda frame: frame.drop_outliers("id", hierarchy_cols=[]),
-    "fill_missing": lambda frame: frame.fill_missing("missing"),
-    "fill_missing_from": lambda frame: frame.fill_missing_from(frame, "missing"),
+    "handle_outliers": lambda frame: frame.handle_outliers(
+        "id", hierarchy_cols=[], fallback_global=True
+    ),
+    "drop_outliers": lambda frame: frame.drop_outliers(
+        "id", hierarchy_cols=[], fallback_global=True
+    ),
+    "fill_missing": lambda frame: frame.fill_missing("latitude", hierarchy_cols=["id"]),
+    "fill_missing_from": lambda frame: frame.fill_missing_from(
+        frame, "id", fallback_global=True
+    ),
     "categorize_by_reference": lambda frame: frame.categorize_by_reference("missing", target_col="c", reference={}),
     "extract_entities_nlp": lambda frame: frame.extract_entities_nlp(
         "missing", lexicon_source={"skills": ["python"]}, skills="skills"
@@ -71,7 +77,7 @@ def test_early_exits_return_an_independent_copy(tmp_path, method_name):
 def test_early_exit_with_stats_returns_a_copy(tmp_path):
     frame = _frame(tmp_path, {"g": ["a"] * 3, "v": [1.0, 2.0, 3.0]})
 
-    result, stats = frame.handle_outliers("v", hierarchy_cols=[], get_hierarchical_stats=True)
+    result, stats = frame.handle_outliers("v", hierarchy_cols=[], fallback_global=True, get_hierarchical_stats=True)
 
     assert result is not frame
     assert type(result) is type(frame)

@@ -168,6 +168,8 @@ Cleaning methods that call outside services (translation, geocoding, NLP extract
 
 ### AI agents
 
+Start with [llms.txt](llms.txt) for links to task guides, tested examples and the JSON API reference.
+
 If your coding agent supports [Agent Skills](https://agentskills.io/), [install bynat](#installation) in your Python environment. Then use Node.js and npm to add the [bynat-cleaning skill](.agents/skills/bynat-cleaning/SKILL.md) from your project directory.
 
 ```bash

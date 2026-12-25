@@ -3,6 +3,7 @@
 import inspect
 import json
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -58,3 +59,22 @@ def test_agent_api_describes_calling_conventions():
     path, kwargs = api["functions"]["bynat.read_csv"]["parameters"]
     assert path["required"] and "default" not in path
     assert kwargs["kind"] == "VAR_KEYWORD" and not kwargs["required"]
+
+
+def test_llms_index_points_to_checkout_docs():
+    index = (ROOT / "llms.txt").read_text(encoding="utf-8")
+    assert index.startswith("# bynat\n\n> ")
+    targets = re.findall(r"^- \[[^\]]+\]\(([^)]+)\)", index, re.MULTILINE)
+    assert "docs/agent-api.json" in targets
+    assert ".agents/skills/bynat-cleaning/SKILL.md" in targets
+    for target in targets:
+        path, _, anchor = target.partition("#")
+        document = ROOT / path
+        assert document.is_file(), target
+        if anchor:
+            headings = re.findall(
+                r"^#+ (.+)$", document.read_text(encoding="utf-8"), re.MULTILINE
+            )
+            assert anchor in {
+                heading.lower().replace(" ", "-") for heading in headings
+            }, target

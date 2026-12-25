@@ -56,6 +56,7 @@
 - **Install all optional extras at once.** Added the `all` optional dependency group (`pip install "bynat[all]"`), which combines the dependencies of `translation`, `geocoding`, `currency`, `categorization`, `nlp`, and `sql`.
 - **Configurable mode tie-breaking.** Added `tie_breaker` (`"sorted"` default matching pandas' sorted mode output, or `"first"` selecting the earliest occurring tied value in the original data) to `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from` across the shared functions, `BaseData`, and `df.bynat`.
 - **Native C++20 accelerator kernels (`bynat._internal._native_ext`).** Switched packaging to `scikit-build-core` + `nanobind` (keeping runtime dependencies at `numpy` and `pandas` only) with automatic pure-Python fallback for numeric profiling statistics, grouped IQR outlier detection, ASCII Aho-Corasick literal keyword extraction/removal, bottom-up hierarchical mode rollups, and single-pass `NumericRange` validation scans. See `docs/PERFORMANCE_REPORT.md` for Release benchmarks and head-to-head comparisons against pandas.
+- **Prebuilt wheels.** bynat now ships native wheels for Linux (`manylinux_2_28` and `musllinux`, x86_64 and aarch64), macOS (arm64 and x86_64) and Windows (x86_64 and ARM64) for CPython 3.11 through 3.14. Any other platform installs from the source distribution: with a C++20 compiler the native kernels are built, without one bynat falls back to pure Python and produces the same results.
 
 ### Changed
 

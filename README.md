@@ -176,6 +176,8 @@ npx skills add bynat-lab/bynat --skill bynat-cleaning
 
 Choose your agent when prompted. Try asking “Profile this CSV and fill missing salaries with each department’s median. Save a new file.” If your agent needs an explicit skill selection, choose `bynat-cleaning` first.
 
+For an MCP client, you can also run the [local bynat server](tools/bynat_mcp/README.md) to profile small tables, rename columns, fill missing values and flag outliers.
+
 ### Import styles
 
 There are three supported ways to import bynat. None is required; use whichever reads best in your code.

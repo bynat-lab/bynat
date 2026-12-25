@@ -1,7 +1,6 @@
 """Exercise the server over stdio using the same dependencies as server.py."""
 
 import asyncio
-import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -10,7 +9,9 @@ from mcp.client.stdio import stdio_client
 
 async def check():
     server = Path(__file__).with_name("server.py")
-    params = StdioServerParameters(command=sys.executable, args=["-I", str(server)])
+    params = StdioServerParameters(
+        command="uv", args=["run", "--script", str(server.resolve())]
+    )
     async with (
         stdio_client(params) as (read, write),
         ClientSession(read, write) as client,

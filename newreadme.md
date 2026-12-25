@@ -178,6 +178,12 @@ Choose your agent when prompted. Try asking “Profile this CSV and fill missing
 
 For an MCP client, you can also run the [local bynat server](tools/bynat_mcp/README.md) to profile small tables, rename columns, fill missing values and flag outliers.
 
+#### Look up a call before generating code
+
+The [JSON API reference](docs/agent-api.json) describes this checkout. Check the installed method with `inspect.signature` when working with a released wheel. For example, the published 0.7.0 wheel lacks `df.bynat.validate` even though this checkout has the same project version.
+
+Use `exports` to find public import names and `functions` to look up a function by its full path. For a pandas call such as `df.bynat.fill_missing("salary", hierarchy_cols=["department"])`, look up `accessor.fill_missing`. Each entry lists parameters in call order, with Python parameter kinds, defaults and literal choices where available. A missing `default` differs from a default of `null` (Python `None`). The `required` flag reflects the Python signature. Check the [method reference](#cleaning-method-reference) for constraints such as the grouping or fallback needed for imputation.
+
 ### Import styles
 
 There are three supported ways to import bynat. None is required; use whichever reads best in your code.
@@ -1364,6 +1370,7 @@ python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
 python tools/gen_accessor_stub.py --check
+python -m tools.gen_agent_api --check
 python tools/check_architecture.py
 ```
 

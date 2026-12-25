@@ -1,0 +1,32 @@
+"""Exercise the server over stdio using the same dependencies as server.py."""
+
+import asyncio
+import sys
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def check():
+    server = Path(__file__).with_name("server.py")
+    params = StdioServerParameters(command=sys.executable, args=["-I", str(server)])
+    async with (
+        stdio_client(params) as (read, write),
+        ClientSession(read, write) as client,
+    ):
+        await client.initialize()
+        names = {tool.name for tool in (await client.list_tools()).tools}
+        assert "bynat_profile" in names
+        rows = [{"id": "01", "pay": 10}, {"id": "02", "pay": None}]
+        result = await client.call_tool("bynat_profile", {"rows": rows})
+        assert not result.isError, result.content
+        assert result.structuredContent["dataset"]["missing_count"] == 1
+        assert result.structuredContent["columns"]["id"]["distinct_count"] == 2
+        for invalid in ([], [{}], [{"a": 1}, {"b": 2}], [{"a": [1]}]):
+            result = await client.call_tool("bynat_profile", {"rows": invalid})
+            assert result.isError, invalid
+
+
+if __name__ == "__main__":
+    asyncio.run(check())

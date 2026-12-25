@@ -76,38 +76,51 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Covers 8 native wheel platforms: Linux manylinux (x86_64, ARM64), Linux musllinux (x86_64, ARM64), macOS (ARM64, x86_64), and Windows (x86_64, ARM64).
+      # The musllinux targets cover Alpine-based Linux container images.
+      # Any platform not listed here installs from the sdist through the pure-Python override.
       matrix:
         include:
-          - name: Linux x86_64
-            slug: linux-x86_64
+          - name: Linux x86_64 (manylinux)
+            slug: linux-manylinux-x86_64
             os: ubuntu-24.04
-            archs_env: CIBW_ARCHS_LINUX
-            archs_val: x86_64
-          - name: Linux ARM64
-            slug: linux-arm64
+            archs: x86_64
+            cibw_build: "*-manylinux_*"
+          - name: Linux ARM64 (manylinux)
+            slug: linux-manylinux-aarch64
             os: ubuntu-24.04-arm
-            archs_env: CIBW_ARCHS_LINUX
-            archs_val: aarch64
+            archs: aarch64
+            cibw_build: "*-manylinux_*"
+          - name: Linux x86_64 (musllinux)
+            slug: linux-musllinux-x86_64
+            os: ubuntu-24.04
+            archs: x86_64
+            cibw_build: "*-musllinux_*"
+          - name: Linux ARM64 (musllinux)
+            slug: linux-musllinux-aarch64
+            os: ubuntu-24.04-arm
+            archs: aarch64
+            cibw_build: "*-musllinux_*"
           - name: macOS ARM64
             slug: macos-arm64
             os: macos-15
-            archs_env: CIBW_ARCHS_MACOS
-            archs_val: arm64
+            archs: arm64
+            cibw_build: "*"
           - name: macOS x86_64
             slug: macos-x86_64
             os: macos-15-intel
-            archs_env: CIBW_ARCHS_MACOS
-            archs_val: x86_64
+            archs: x86_64
+            cibw_build: "*"
           - name: Windows x86_64
             slug: windows-amd64
             os: windows-latest
-            archs_env: CIBW_ARCHS_WINDOWS
-            archs_val: AMD64
+            archs: AMD64
+            cibw_build: "*"
           - name: Windows ARM64
             slug: windows-arm64
             os: windows-11-arm
-            archs_env: CIBW_ARCHS_WINDOWS
-            archs_val: ARM64
+            archs: ARM64
+            cibw_build: "*"
 
     steps:
       - name: Check out repository
@@ -117,7 +130,8 @@ jobs:
         uses: pypa/cibuildwheel@v3
         env:
           BYNAT_REQUIRE_NATIVE: "1"
-          ${{ matrix.archs_env }}: ${{ matrix.archs_val }}
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_BUILD: ${{ matrix.cibw_build }}
         with:
           output-dir: wheelhouse
 
@@ -157,6 +171,7 @@ jobs:
           dist = Path("dist")
           sdists = sorted(dist.glob("*.tar.gz"))
           wheels = sorted(dist.glob("*.whl"))
+          assert len(wheels) == 32, f"expected 32 native wheels, found {len(wheels)}: {sorted(w.name for w in wheels)}"
           assert len(sdists) == 1, f"expected 1 sdist, found {sdists}"
 
           py_tags = ("cp311", "cp312", "cp313", "cp314")
@@ -178,6 +193,12 @@ jobs:
                   suffix = f"-{py_tag}-{py_tag}-{plat_tag}.whl"
                   matches = [w for w in wheels if w.name.endswith(suffix)]
                   assert len(matches) == 1, f"expected 1 wheel for {suffix}, found {matches}"
+
+          musl_suffixes = ("_x86_64.whl", "_aarch64.whl")
+          for py_tag in py_tags:
+              for suffix in musl_suffixes:
+                  matches = [w for w in wheels if "musllinux" in w.name and f"-{py_tag}-{py_tag}-" in w.name and w.name.endswith(suffix)]
+                  assert len(matches) == 1, f"expected 1 musllinux wheel for {py_tag} {suffix}, found {matches}"
 
           for wheel in wheels:
               with zipfile.ZipFile(wheel) as zf:

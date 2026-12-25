@@ -92,8 +92,8 @@ def _resolve_and_validate(
 
     Raises:
         ValueError: If inputs are invalid.
-        TypeError: If `require_numeric` is true and a valid target is
-            non-numeric.
+        TypeError: If a target column name is not a string, or if
+            `require_numeric` is true and a valid target is non-numeric.
     """
     resolved_targets: list = []
     for col in target_cols:
@@ -105,6 +105,11 @@ def _resolve_and_validate(
                     resolved_targets.append(nested_col)
         else:
             resolved_targets.append(col)
+    for col in resolved_targets:
+        if not isinstance(col, str):
+            raise TypeError(
+                f"Target column names must be strings, got {type(col).__name__}: {col!r}."
+            )
     resolved_targets = list(dict.fromkeys(resolved_targets))
 
     if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
@@ -545,6 +550,8 @@ def handle_outliers(
         ValueError: If `min_samples` is invalid, a hierarchy column is missing,
             no target column exists, targets overlap the hierarchy, or the
             hierarchy is empty while `fallback_global=False`.
+        TypeError: If a target column name is not a string or a valid target
+            column does not have a numeric dtype.
     """
     valid_targets, norm_hierarchy = _resolve_and_validate(
         df,
@@ -647,6 +654,8 @@ def drop_outliers(
         ValueError: If `min_samples` is invalid, a hierarchy column is missing,
             no target column exists, targets overlap the hierarchy, or the
             hierarchy is empty while `fallback_global=False`.
+        TypeError: If a target column name is not a string or a valid target
+            column does not have a numeric dtype.
     """
     valid_targets, norm_hierarchy = _resolve_and_validate(
         df,
@@ -1117,6 +1126,17 @@ def fill_missing_from(
         ),
         require_numeric=strategy in ('median', 'mean'),
     )
+    for col in resolved_targets:
+        ref_col = match_cols[col] if (match_cols and col in match_cols) else col
+        if ref_col not in dataset.columns:
+            raise ValueError(
+                f"Reference column '{ref_col}' for target '{col}' does not exist in reference dataset."
+                + suggest_closest(ref_col, dataset.columns)
+            )
+        if strategy in ('median', 'mean') and not pd.api.types.is_numeric_dtype(dataset[ref_col]):
+            raise TypeError(
+                f"Reference column '{ref_col}' must have a numeric dtype for strategy '{strategy}', got {dataset[ref_col].dtype}."
+            )
     result = df.copy()
 
     if get_hierarchical_stats:
@@ -1391,8 +1411,8 @@ def get_hierarchical_stats(
 
     tie_breaker = _validate_tie_breaker(tie_breaker)
 
-    resolved_targets = list(dict.fromkeys(col for col in target_cols if col in df.columns))
-    if not resolved_targets:
+    valid_cols = list(dict.fromkeys(col for col in target_cols if col in df.columns))
+    if not valid_cols:
         logger.warning("No valid target columns found for statistics extraction.")
         if default_output:
             return convert_default_output(stats_df, resolved_output_type)
@@ -1403,7 +1423,7 @@ def get_hierarchical_stats(
     valid_group = list(
         dict.fromkeys(col for col in hierarchy_cols if col in df.columns)
     ) if hierarchy_cols else []
-    overlapping_cols = [col for col in resolved_targets if col in valid_group]
+    overlapping_cols = [col for col in valid_cols if col in valid_group]
     if overlapping_cols:
         raise ValueError(
             "target columns cannot overlap hierarchy columns: "
@@ -1425,7 +1445,7 @@ def get_hierarchical_stats(
     ]
 
     if numeric_strategies:
-        aggregation_cols = resolved_targets.copy()
+        aggregation_cols = valid_cols.copy()
         level_aggregates = []
         current_group = valid_group.copy()
         while current_group:
@@ -1440,7 +1460,7 @@ def get_hierarchical_stats(
         for current_strategy in canonical_strategies:
             if current_strategy not in numeric_strategies:
                 continue
-            for col in resolved_targets:
+            for col in valid_cols:
                 for hierarchy_columns, grouped in level_aggregates:
                     group_keys = list(
                         zip(*(grouped[group_col].tolist() for group_col in hierarchy_columns))
@@ -1459,7 +1479,7 @@ def get_hierarchical_stats(
                         )
 
     if 'mode' in canonical_strategies:
-        for col in resolved_targets:
+        for col in valid_cols:
             for current_group, modes_df in _iter_hierarchical_modes(
                 source_df, valid_group, col, tie_breaker
             ):

@@ -1493,6 +1493,8 @@ class BaseData(pd.DataFrame):
             ValueError: If `min_samples` is invalid, a hierarchy column is missing,
                 no target exists, targets overlap the hierarchy, or the hierarchy
                 is empty while `fallback_global=False`.
+            TypeError: If a target column name is not a string or a valid target
+                column does not have a numeric dtype.
         """
         outcome = _stats.handle_outliers(
             self,
@@ -1605,6 +1607,8 @@ class BaseData(pd.DataFrame):
             ValueError: If `min_samples` is invalid, a hierarchy column is missing,
                 no target exists, targets overlap the hierarchy, or the hierarchy
                 is empty while `fallback_global=False`.
+            TypeError: If a target column name is not a string or a valid target
+                column does not have a numeric dtype.
         """
         outcome = _stats.drop_outliers(
             self,

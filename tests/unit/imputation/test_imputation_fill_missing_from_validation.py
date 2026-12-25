@@ -42,7 +42,7 @@ def test_fill_missing_from_validation():
         target.bynat.fill_missing_from(valid_train, "v", match_cols={"v": "nonexistent"})
 
     missing_ref_col = pd.DataFrame({"other": [1, 2]})
-    with pytest.raises(KeyError, match="'g'"):
+    with pytest.raises(ValueError, match="Reference column 'v' for target 'v' does not exist"):
         target.bynat.fill_missing_from(
             missing_ref_col, "v", hierarchy_cols=["g"], fallback_global=True
         )
@@ -213,3 +213,34 @@ def test_fill_missing_from_partial_missing_hierarchy_column_raises_value_error(f
         tgt.bynat.fill_missing_from(
             ref, "v", hierarchy_cols=["g", "missing_h"], fallback_global=fallback_global
         )
+
+
+def test_fill_missing_from_missing_reference_column_raises_with_suggestion():
+    ref = pd.DataFrame({"g": ["a", "b"], "value": [1.0, 2.0]})
+    tgt = pd.DataFrame({"g": ["a", "b"], "valeu": [np.nan, 2.0]})
+
+    with pytest.raises(
+        ValueError,
+        match=r"Reference column 'valeu' for target 'valeu' does not exist in reference dataset\..*Did you mean 'value'",
+    ):
+        _stats.fill_missing_from(tgt, ref, "valeu", hierarchy_cols=["g"])
+
+
+def test_fill_missing_from_non_numeric_reference_column_with_median_raises_typeerror():
+    ref = pd.DataFrame({"g": ["a", "b"], "v": ["x", "y"]})
+    tgt = pd.DataFrame({"g": ["a", "b"], "v": [np.nan, 2.0]})
+
+    with pytest.raises(
+        TypeError,
+        match=rf"Reference column 'v' must have a numeric dtype for strategy 'median', got {ref['v'].dtype}\.",
+    ):
+        _stats.fill_missing_from(tgt, ref, "v", strategy="median", hierarchy_cols=["g"])
+
+
+def test_fill_missing_from_mode_allows_non_numeric_reference_column():
+    ref = pd.DataFrame({"g": ["a", "a", "b"], "v": ["x", "x", "y"]})
+    tgt = pd.DataFrame({"g": ["a", "b"], "v": [None, None]})
+
+    result = _stats.fill_missing_from(tgt, ref, "v", strategy="mode", hierarchy_cols=["g"])
+
+    assert result["v"].tolist() == ["x", "y"]

@@ -127,3 +127,18 @@ def test_outlier_methods_reject_invalid_min_samples(method_name, value):
     frame = pd.DataFrame({"g": ["a"] * 6, "v": [1, 2, 3, 4, 5, 100]})
     with pytest.raises(ValueError, match="min_samples"):
         getattr(_stats, method_name)(frame, "v", hierarchy_cols=["g"], min_samples=value)
+
+
+@pytest.mark.parametrize("bad_target", [True, 123], ids=["bool-true", "int"])
+def test_resolve_and_validate_rejects_non_string_target_names(bad_target):
+    frame = pd.DataFrame({"g": ["a"] * 6, "v": [1.0, 2.0, 3.0, 4.0, 5.0, 100.0]})
+    reference = pd.DataFrame({"g": ["a", "b"], "v": [1.0, 2.0]})
+
+    for fn, args in (
+        (_stats.fill_missing, (frame, "v", bad_target)),
+        (_stats.fill_missing_from, (frame, reference, "v", bad_target)),
+        (_stats.handle_outliers, (frame, "v", bad_target)),
+        (_stats.drop_outliers, (frame, "v", bad_target)),
+    ):
+        with pytest.raises(TypeError, match=str(bad_target)):
+            fn(*args, hierarchy_cols=["g"])

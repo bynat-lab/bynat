@@ -190,9 +190,12 @@ jobs:
 
           for py_tag in py_tags:
               for plat_tag in plat_tags:
-                  suffix = f"-{py_tag}-{py_tag}-{plat_tag}.whl"
-                  matches = [w for w in wheels if w.name.endswith(suffix)]
-                  assert len(matches) == 1, f"expected 1 wheel for {suffix}, found {matches}"
+                  matches = [
+                      w for w in wheels
+                      if f"-{py_tag}-{py_tag}-" in w.name
+                      and plat_tag in w.stem.rsplit("-", 1)[1].split(".")
+                  ]
+                  assert len(matches) == 1, f"expected 1 wheel for {py_tag} {plat_tag}, found {matches}"
 
           musl_suffixes = ("_x86_64.whl", "_aarch64.whl")
           for py_tag in py_tags:

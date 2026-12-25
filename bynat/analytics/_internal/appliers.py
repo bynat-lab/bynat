@@ -2,7 +2,7 @@
 
 import logging
 import operator
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
@@ -152,7 +152,7 @@ def apply_computed_rules(dataframe: pd.DataFrame, rules: list[dict[str, Any]] | 
                 if not is_safe_expression(rule["where"]):
                     continue
 
-                mask = result_dataframe.eval(rule["where"])
+                mask = cast("pd.Series[bool]", result_dataframe.eval(rule["where"]))
                 result_dataframe.loc[mask, rule["set_col"]] = rule["set_value"]
 
             elif "expression" in rule:

@@ -68,6 +68,9 @@ jobs:
       - name: Check generated accessor stub is current
         run: python tools/gen_accessor_stub.py --check
 
+      - name: Check the agent API reference
+        run: python -m tools.gen_agent_api --check
+
       - name: Type check typing samples with Pyright
         run: python -m pyright tests/contracts/api/typing_samples/
 

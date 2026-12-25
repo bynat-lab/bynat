@@ -4,7 +4,7 @@ Use this server when your MCP client has a small table of JSON records. It runs 
 
 ## Connect a client
 
-Clone this repository and install [uv](https://docs.astral.sh/uv/). In a client that accepts an `mcpServers` configuration, add this entry and replace the path with the absolute path to the script. On Windows, a path such as `D:/projects/bynat/tools/bynat_mcp/server.py` works.
+Check out the `dev` branch of this repository and install [uv](https://docs.astral.sh/uv/). In a client that accepts an `mcpServers` configuration, add this entry and replace the path with the absolute path to the script. On Windows, a path such as `D:/projects/bynat/tools/bynat_mcp/server.py` works.
 
 ```json
 {

@@ -78,6 +78,23 @@ To work from a repository checkout, install in editable mode:
 python -m pip install -e .
 ```
 
+### Prebuilt wheels
+
+On the platforms below, `pip install bynat` downloads a prebuilt wheel (a ready-to-install package), so nothing is compiled on your machine. On any other platform, pip builds bynat from the source distribution. If you have a C++20 compiler, the native kernels are compiled. If you don't, bynat falls back to pure Python. Both paths give the same results, and the native one is faster.
+
+| Platform | Wheel |
+| --- | --- |
+| Linux x86_64 | `manylinux_2_28`, glibc 2.28 or newer |
+| Linux aarch64 | `manylinux_2_28`, glibc 2.28 or newer |
+| Linux x86_64, Alpine | `musllinux` |
+| Linux aarch64, Alpine | `musllinux` |
+| macOS Apple silicon | `macosx_11_0_arm64` |
+| macOS Intel | `macosx_11_0_x86_64` |
+| Windows x86_64 | `win_amd64` |
+| Windows ARM64 | `win_arm64` |
+
+The wheels cover CPython 3.11 through 3.14.
+
 ### Requirements
 
 - Python `>=3.11`
@@ -96,20 +113,15 @@ Core cleaning, profiling, validation, and analytics run on just `numpy` and `pan
 | `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
 | `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
 | `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
-| `all` | All optional integrations above (`deep-translator`, `langdetect`, `geopy`, `Babel`, `pycountry`, `yfinance`, `pyahocorasick`, `spacy`, `SQLAlchemy`) | `pip install 'bynat[all]'` |
+| `all` | Every extra above, in one go | `pip install 'bynat[all]'` |
 
 Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.
 
-Install an extra when you need it:
+Install an extra when you need it, or everything at once with `all`:
 
 ```bash
 python -m pip install "bynat[translation]"
-```
-
-Or install all available optional dependencies at once:
-
-```bash
-pip install "bynat[all]"
+python -m pip install "bynat[all]"
 ```
 
 Optional integrations are imported only when a method uses them. Basic imports and core DataFrame operations work without them. If a method needs a missing integration, it raises an `ImportError` that names the extra to install.
@@ -173,7 +185,7 @@ Start with [llms.txt](llms.txt) for links to task guides, tested examples and th
 If your coding agent supports [Agent Skills](https://agentskills.io/), [install bynat](#installation) in your Python environment. Then use Node.js and npm to add the [bynat-cleaning skill](.agents/skills/bynat-cleaning/SKILL.md) from your project directory.
 
 ```bash
-npx skills add bynat-lab/bynat --skill bynat-cleaning
+npx skills add https://github.com/bynat-lab/bynat/tree/dev/.agents/skills/bynat-cleaning --skill bynat-cleaning
 ```
 
 Choose your agent when prompted. Try asking “Profile this CSV and fill missing salaries with each department’s median. Save a new file.” If your agent needs an explicit skill selection, choose `bynat-cleaning` first.
@@ -1415,7 +1427,9 @@ To bring a module into scope:
 
 ### Building packages
 
-Building a wheel or source archive requires the configured setuptools build backend and wheel tooling.
+`bynat` uses `scikit-build-core` with `nanobind` as its build backend, compiling the native extension with CMake 3.25 or newer and a C++20 compiler. If the required compiler is unavailable or the native build fails, the build still produces a working pure-Python wheel instead of failing.
+
+For the step-by-step release and PyPI publishing runbook, see [docs/RELEASING.md](docs/RELEASING.md).
 
 ---
 

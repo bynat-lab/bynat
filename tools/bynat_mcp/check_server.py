@@ -47,6 +47,10 @@ async def check():
             )
             assert error.isError
 
+        sample = [{"team": "A", "pay": value} for value in (1, 2, 3, 4, 5, None, 100)]
+        result = await client.call_tool("bynat_find_outliers", {**args, "rows": sample})
+        assert result.structuredContent == {"positions": [6]}
+
 
 if __name__ == "__main__":
     asyncio.run(check())

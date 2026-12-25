@@ -80,5 +80,14 @@ def bynat_fill_missing(rows: Rows, target: str, group: str) -> dict[str, Any]:
     return {"rows": output, "filled_count": int(changed.sum())}
 
 
+@server.tool(annotations=LOCAL)
+def bynat_find_outliers(rows: Rows, target: str, group: str) -> dict[str, Any]:
+    """Return zero-based IQR outlier positions in groups with at least five samples."""
+    frame = _grouped(rows, target, group)
+    masked = frame.bynat.handle_outliers(target, hierarchy_cols=[group], min_samples=5)
+    flagged = frame[target].notna() & masked[target].isna()
+    return {"positions": frame.index[flagged].tolist()}
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

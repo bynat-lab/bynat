@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
@@ -66,7 +66,7 @@ jobs:
           PY
 
       - name: Upload sdist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-sdist
           path: dist/*.tar.gz
@@ -124,7 +124,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Build native wheels with cibuildwheel
         uses: pypa/cibuildwheel@v3.4.1
@@ -136,7 +136,7 @@ jobs:
           output-dir: wheelhouse
 
       - name: Upload wheel artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: wheels-${{ matrix.slug }}
           path: wheelhouse/*.whl
@@ -146,13 +146,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Download all release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           path: dist
           merge-multiple: true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
@@ -232,10 +232,45 @@ jobs:
       id-token: write
     steps:
       - name: Download verified release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8.0.2
         with:
           path: dist
           merge-multiple: true
+
+      - name: Verify the distribution set before publishing
+        run: |
+          python3 -m venv .verify-venv
+          trap 'rm -rf .verify-venv' EXIT
+          .verify-venv/bin/python -m pip install --upgrade twine
+          .verify-venv/bin/python - <<'PY'
+          from pathlib import Path
+          import sys
+
+          dist = Path("dist")
+          sdists = sorted(dist.glob("*.tar.gz"))
+          wheels = sorted(dist.glob("*.whl"))
+
+          if len(sdists) != 1:
+              sys.exit(
+                  f"ERROR: expected exactly 1 sdist (*.tar.gz) in dist/, found {len(sdists)}: {[p.name for p in sdists]}"
+              )
+
+          if not wheels:
+              sys.exit(
+                  "ERROR: no wheels (*.whl) found in dist/; refusing sdist-only release."
+              )
+
+          unrepaired = [
+              w.name for w in wheels if "-linux_" in w.name and "py3-none-any" not in w.name
+          ]
+          if unrepaired:
+              sys.exit(
+                  f"ERROR: unrepaired Linux wheel(s) refused before publishing: {unrepaired}"
+              )
+
+          print(f"Found {len(sdists)} sdist(s) and {len(wheels)} wheel(s) in dist/.")
+          PY
+          .verify-venv/bin/python -m twine check --strict dist/*
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

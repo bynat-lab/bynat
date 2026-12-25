@@ -42,5 +42,16 @@ def bynat_profile(rows: Rows) -> dict[str, Any]:
     return bynat.profiling.profile(_table(rows)).to_dict()
 
 
+@server.tool(annotations=LOCAL)
+def bynat_rename_dots(rows: Rows) -> dict[str, Any]:
+    """Replace dots in column names with underscores. Reject duplicate output names."""
+    frame = _table(rows)
+    names = frame.bynat.rename_all_DOTS().columns
+    if not names.is_unique:
+        raise ValueError("Rename conflicting columns before replacing dots.")
+    mapping = dict(zip(frame.columns, names, strict=True))
+    return {"rows": [{mapping[k]: v for k, v in row.items()} for row in rows]}
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

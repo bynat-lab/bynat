@@ -1,0 +1,42 @@
+{
+  "columns": [
+    {
+      "dtype": "int64",
+      "name": "row_id"
+    },
+    {
+      "dtype": "float64",
+      "name": "metric_low_na"
+    },
+    {
+      "dtype": "float64",
+      "name": "metric_mid_na"
+    },
+    {
+      "dtype": "float64",
+      "name": "metric_high_na"
+    },
+    {
+      "dtype": "object",
+      "name": "label_sparse"
+    },
+    {
+      "dtype": "datetime64[ns]",
+      "name": "event_date"
+    }
+  ],
+  "data_file": "missing_value_report_10000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 10000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 10000,
+  "seed": 42,
+  "sha256": "39fc21f06a493903407093faaba2a85406ec48cdd9ba68061b6bdb027db55b57",
+  "workload": "missing_value_report"
+}

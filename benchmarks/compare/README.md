@@ -1,0 +1,103 @@
+# Comparative Benchmark Datasets (`benchmarks/compare`)
+
+`benchmarks/compare/datasets.py` is the single source of truth for all comparative benchmark inputs across `bynat` and baseline implementations. Every dataset generator is seeded deterministically with `numpy.random.default_rng(seed)` (default `seed=42`), pins exact pandas dtypes across pandas 2.x and 3.x (explicit `dtype="object"` for non-categorical strings and `dtype="datetime64[ns]"` for timestamps), and returns `(df, sha256)`.
+
+## Supported Row Counts
+
+- Generator row counts (`SUPPORTED_ROW_COUNTS`): `10_000`, `100_000`, `1_000_000`
+- Committed fixture row counts (`FIXTURE_ROW_COUNTS`): `10_000`, `100_000` (12 fixtures total in `benchmarks/compare/fixtures/`)
+
+## Workload Schemas
+
+| Workload | Column | Dtype | Null Rate | Cardinality / Distribution |
+|---|---|---|---:|---|
+| `grouped_outliers` | `country` | `object` | 0% | 30 uniform groups (`c0`..`c29`) |
+| `grouped_outliers` | `title` | `object` | 0% | 200 uniform groups (`t0`..`t199`) |
+| `grouped_outliers` | `company` | `object` | 0% | 2,000 uniform groups (`k0`..`k1999`) |
+| `grouped_outliers` | `salary` | `float64` | 5% | `lognormal(mean=10.0, sigma=1.0)` |
+| `grouped_outliers` | `bonus` | `float64` | 0% | `normal(loc=100.0, scale=30.0)` |
+| `grouped_mode_imputation` | `region` | `object` | 0% | 10 uniform groups (`r0`..`r9`) |
+| `grouped_mode_imputation` | `department` | `object` | 0% | 50 uniform groups (`d0`..`d49`) |
+| `grouped_mode_imputation` | `team` | `object` | 0% | 500 uniform groups (`tm0`..`tm499`) |
+| `grouped_mode_imputation` | `role_level` | `object` | 10% | 8 weighted levels (`L1`..`L8`: `[0.30, 0.22, 0.16, 0.12, 0.08, 0.06, 0.04, 0.02]`) |
+| `grouped_mode_imputation` | `work_mode` | `category` | 5% | Unordered `["remote", "hybrid", "onsite"]` (`[0.50, 0.35, 0.15]`) |
+| `keyword_extraction` | `title` | `object` | 0% | Sampled from 5,000 distinct 3–8 term texts |
+| `keyword_extraction` | `body` | `object` | 2% | Sampled from 5,000 distinct 3–8 term texts |
+| `profiling` | `id` | `int64` | 0% | Sequential `0..rows-1` |
+| `profiling` | `amount` | `float64` | 5% | `lognormal(mean=6.0, sigma=1.2)` |
+| `profiling` | `score` | `float64` | 2% | `normal(loc=50.0, scale=15.0)` |
+| `profiling` | `country` | `object` | 3% | 30 uniform groups (`c0`..`c29`) |
+| `profiling` | `tier` | `category` | 2% | Ordered `["bronze", "silver", "gold", "platinum"]` (`[0.45, 0.30, 0.18, 0.07]`) |
+| `profiling` | `is_active` | `bool` | 0% | Bernoulli(`p=0.70`) |
+| `profiling` | `created_at` | `datetime64[ns]` | 1% | Uniform daily dates in `[2020-01-01, +5 years)` |
+| `six_rule_validation` | `record_id` | `int64` | 0% | Sequential `0..rows-1` with ~1% deterministic duplicate injection |
+| `six_rule_validation` | `age` | `float64` | 3% | Integers in `[18, 79]` with ~2% out-of-range (`-5.0` / `150.0`) |
+| `six_rule_validation` | `salary` | `float64` | 2% | `lognormal(mean=10.0, sigma=0.8)` |
+| `six_rule_validation` | `status` | `object` | 1% | `("active", "pending", "closed", "suspended", "INVALID")` (`[0.50, 0.25, 0.15, 0.08, 0.02]`) |
+| `six_rule_validation` | `code` | `object` | 0% | `("AB-100", "CD-200", "EF-300", "ZZ-999", "bad-code")` (`[0.30, 0.25, 0.25, 0.15, 0.05]`) |
+| `six_rule_validation` | `department` | `object` | 0% | 20 uniform groups (`dept_0`..`dept_19`) |
+| `missing_value_report` | `row_id` | `int64` | 0% | Sequential `0..rows-1` |
+| `missing_value_report` | `metric_low_na` | `float64` | 5% | `normal(loc=0.0, scale=1.0)` |
+| `missing_value_report` | `metric_mid_na` | `float64` | 25% | `normal(loc=100.0, scale=25.0)` |
+| `missing_value_report` | `metric_high_na` | `float64` | 50% | `lognormal(mean=4.0, sigma=1.0)` |
+| `missing_value_report` | `label_sparse` | `object` | 40% | 50 uniform categories (`cat_0`..`cat_49`) |
+| `missing_value_report` | `event_date` | `datetime64[ns]` | 15% | Uniform daily dates in `[2022-01-01, +3 years)` |
+
+### Keyword Extraction Vocabulary Parameters
+
+- `KEYWORD_DISTINCT_TEXTS = 5_000` strictly distinct strings built deterministically in insertion order.
+- Each string joins `3` to `8` (`KEYWORD_MIN_WORDS`..`KEYWORD_MAX_WORDS`) space-separated terms sampled from `KEYWORD_LIST + KEYWORD_FILLER_WORDS`.
+- `KEYWORD_LIST` (15 terms): `python`, `java`, `c++`, `.net`, `sql`, `excel`, `data analyst`, `data`, `machine learning`, `aws`, `docker`, `kubernetes`, `react`, `node`, `go`.
+- `KEYWORD_FILLER_WORDS` (8 terms): `senior`, `junior`, `engineer`, `developer`, `remote`, `team`, `the`, `and`.
+
+## Deterministic Hashing (`hash_dataframe`)
+
+`hash_dataframe(df)` computes a cross-process, cross-platform SHA-256 hex digest using `hashlib.sha256` and `struct` (never Python's salted `hash()`, locale settings, or file paths):
+
+1. Format header: `b"BYNAT_DF_HASH_V1\x00"`
+2. Shape: little-endian `(nrows, ncols)` (`<QQ`)
+3. Index: `RangeIndex` (`start`, `stop`, `step`, optional name), `MultiIndex` (`nlevels` + per-level name/values), or generic `Index` (name + values)
+4. Per column in exact order:
+   - Column name with type tag and length-prefixed UTF-8 bytes
+   - Canonical dtype tag and little-endian value payload:
+     - `float`: `-0.0` normalized to `+0.0`; all `NaN` payloads normalized to canonical quiet `NaN`
+     - `int` / `bool`: little-endian raw bytes (`uint8` for `bool`)
+     - `datetime64[ns]`: timezone flag + little-endian `int64` nanoseconds (`NaT` = `-2**63`)
+     - `category`: `ordered` flag, category list (typed UTF-8), and `<i4` codes (`-1` = null)
+     - `object` / string fallback: `b"\x00"` for nulls (`None`, `NaN`, `pd.NA`), `b"\x01"` + `<I` byte length + UTF-8 bytes for non-nulls
+
+## Fixture Format
+
+Fixtures require **zero extra dependencies** beyond `pandas`, `numpy`, and the Python standard library (no `pyarrow` or `fastparquet`):
+
+- `<workload>_<rows>.csv.gz`: UTF-8 CSV with `na_rep="__BYNAT_NA__"`, ISO-8601 timestamps (`%Y-%m-%dT%H:%M:%S`), LF line endings, compressed via `gzip.GzipFile(filename="", mtime=0, compresslevel=6)` for byte-for-byte determinism.
+- `<workload>_<rows>.schema.json`: Exact column dtypes (including categorical levels and ordering), index metadata, `na_rep`, relative `data_file` name, seed, and expected `sha256`.
+- `manifest.json`: Sorted index of all fixture entries using relative filenames only.
+
+## Usage
+
+### Python API
+
+```python
+from benchmarks.compare.datasets import generate_dataset, load_fixture
+
+df, digest = generate_dataset("profiling", rows=100_000, seed=42)
+loaded_df, loaded_digest = load_fixture("profiling", rows=100_000)
+assert digest == loaded_digest
+```
+
+### CLI
+
+```bash
+# Print SHA-256 summary for default workloads/row counts (10k & 100k)
+python -m benchmarks.compare.datasets
+
+# Write all 12 committed fixtures (10k & 100k x 6 workloads)
+python -m benchmarks.compare.datasets --write-fixtures
+
+# Verify all fixtures against their schemas and manifest.json
+python -m benchmarks.compare.datasets --verify-fixtures
+
+# Generate 1,000,000-row datasets and print their hashes
+python -m benchmarks.compare.datasets --rows 1000000
+```

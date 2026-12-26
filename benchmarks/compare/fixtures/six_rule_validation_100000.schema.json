@@ -1,0 +1,42 @@
+{
+  "columns": [
+    {
+      "dtype": "int64",
+      "name": "record_id"
+    },
+    {
+      "dtype": "float64",
+      "name": "age"
+    },
+    {
+      "dtype": "float64",
+      "name": "salary"
+    },
+    {
+      "dtype": "object",
+      "name": "status"
+    },
+    {
+      "dtype": "object",
+      "name": "code"
+    },
+    {
+      "dtype": "object",
+      "name": "department"
+    }
+  ],
+  "data_file": "six_rule_validation_100000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 100000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 100000,
+  "seed": 42,
+  "sha256": "205436d6f62d35559857d1b3f38d2cf426c3fd6c5e018ecdaed33e0ccbd93c2d",
+  "workload": "six_rule_validation"
+}

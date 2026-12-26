@@ -178,6 +178,26 @@ bynat has five parts that work together:
 
 Cleaning methods that call outside services (translation, geocoding, NLP extraction, and exchange-rate lookup) use a shared `CacheManager`. See [Caching](#caching).
 
+### AI agents
+
+Start with [llms.txt](llms.txt) for links to task guides, tested examples and the JSON API reference.
+
+If your coding agent supports [Agent Skills](https://agentskills.io/), [install bynat](#installation) in your Python environment. Then use Node.js and npm to add the [bynat-cleaning skill](.agents/skills/bynat-cleaning/SKILL.md) from your project directory.
+
+```bash
+npx skills add https://github.com/bynat-lab/bynat/tree/dev/.agents/skills/bynat-cleaning --skill bynat-cleaning
+```
+
+Choose your agent when prompted. Try asking “Profile this CSV and fill missing salaries with each department’s median. Save a new file.” If your agent needs an explicit skill selection, choose `bynat-cleaning` first.
+
+For an MCP client, you can also run the [local bynat server](tools/bynat_mcp/README.md) to profile small tables, rename columns, fill missing values and flag outliers.
+
+#### Look up a call before generating code
+
+The [JSON API reference](docs/agent-api.json) describes this checkout. Check the installed method with `inspect.signature` when working with a released wheel. For example, the published 0.7.0 wheel lacks `df.bynat.validate` even though this checkout has the same project version.
+
+Use `exports` to find public import names and `functions` to look up a function by its full path. For a pandas call such as `df.bynat.fill_missing("salary", hierarchy_cols=["department"])`, look up `accessor.fill_missing`. Each entry lists parameters in call order, with Python parameter kinds, defaults and literal choices where available. A missing `default` differs from a default of `null` (Python `None`). The `required` flag reflects the Python signature. Check the [method reference](#cleaning-method-reference) for constraints such as the grouping or fallback needed for imputation.
+
 ### Import styles
 
 There are three supported ways to import bynat. None is required; use whichever reads best in your code.
@@ -1364,6 +1384,7 @@ python -m compileall -q bynat
 ruff check bynat tests benchmarks
 python -m mypy
 python tools/gen_accessor_stub.py --check
+python -m tools.gen_agent_api --check
 python tools/check_architecture.py
 ```
 
@@ -1408,7 +1429,7 @@ To bring a module into scope:
 
 `bynat` uses `scikit-build-core` with `nanobind` as its build backend, compiling the native extension with CMake 3.25 or newer and a C++20 compiler. If the required compiler is unavailable or the native build fails, the build still produces a working pure-Python wheel instead of failing.
 
-For the step-by-step release and PyPI publishing runbook, see [docs/RELEASING.md](docs/RELEASING.md).
+For the complete manual release and external verification procedure, see [the release runbook](docs/RELEASING.md).
 
 ---
 

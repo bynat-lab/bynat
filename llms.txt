@@ -8,22 +8,22 @@ These links describe the repository checkout. Check the installed signatures bef
 
 ## Start here
 
-- [Installation](newreadme.md#installation) covers Python requirements and optional dependencies.
-- [Quick start](newreadme.md#quick-start) shows the same cleanup through both interfaces.
+- [Installation](README.md#installation) covers Python requirements and optional dependencies.
+- [Quick start](README.md#quick-start) shows the same cleanup through both interfaces.
 - [Agent skill](.agents/skills/bynat-cleaning/SKILL.md) explains how to choose and verify cleaning operations.
 - [Machine-readable API](docs/agent-api.json) lists public exports, function parameters and pandas accessor members.
-- [Reading the API reference](newreadme.md#look-up-a-call-before-generating-code) explains parameter kinds, defaults and constraints.
+- [Reading the API reference](README.md#look-up-a-call-before-generating-code) explains parameter kinds, defaults and constraints.
 
 ## Working with tables
 
-- [Profiling](newreadme.md#data-profiling) covers missing values, duplicates and column statistics.
-- [Cleaning methods](newreadme.md#cleaning-method-reference) covers column names, text, missing values and outliers.
-- [Validation](newreadme.md#data-validation) explains schema rules and violation reports.
-- [Analytics](newreadme.md#analytics) covers aggregations, distributions and time series.
-- [Caching](newreadme.md#caching) explains how to reuse lookups.
+- [Profiling](README.md#data-profiling) covers missing values, duplicates and column statistics.
+- [Cleaning methods](README.md#cleaning-method-reference) covers column names, text, missing values and outliers.
+- [Validation](README.md#data-validation) explains schema rules and violation reports.
+- [Analytics](README.md#analytics) covers aggregations, distributions and time series.
+- [Caching](README.md#caching) explains how to reuse lookups.
 
 ## Optional
 
 - [Tested examples](.agents/skills/bynat-cleaning/references/examples.md) show grouped imputation and outlier detection with bynat 0.7.0.
 - [Local MCP server](tools/bynat_mcp/README.md) exposes four tools for small tables of JSON records.
-- [Operational notes](newreadme.md#limitations-and-operational-notes) cover data handling and external services.
+- [Operational notes](README.md#limitations-and-operational-notes) cover data handling and external services.

@@ -296,3 +296,54 @@ Representative raw `pyperf` JSONs for Claim 2:
 - **Optional libraries:** `ydata-profiling` and `great-expectations` remain unmeasured (`missing_dependency`).
 - **Missingness-only API:** Consider whether a lightweight missingness-count API is needed if `missing_value_report` is ever to be compared directly against `df.isna().sum()`.
 - **CI runner capacity:** Resolve the Phase 2.1 `macos-15` GitHub Actions runner-capacity issue on commit `e13b817`.
+
+---
+
+## 12. CI Performance Regression Guard (Phase 6)
+
+The CI regression guard lives in [`.github/workflows/bench.yml`](../.github/workflows/bench.yml) and runs on `pull_request` (scoped to `bynat/**`, `benchmarks/**`, and `.github/workflows/bench.yml`) plus manual `workflow_dispatch`. It has no `push:` trigger.
+
+### Guard Policy vs. Official Claim Threshold
+
+- **CI regression threshold:** **`+15.0%`** above the versioned baseline median in [`benchmarks/results/baseline.json`](../benchmarks/results/baseline.json) (`DEFAULT_REGRESSION_THRESHOLD = 0.15`).
+- **Official claim threshold:** **`1.5x` speedup** vs. `pandas` in [`benchmarks/compare/CLAIMS.md`](../benchmarks/compare/CLAIMS.md).
+- These two thresholds are strictly distinct. Passing the CI regression guard does **not** establish a performance claim: `grouped_outliers` remains **`NOT_ESTABLISHED`**, while `keyword_extraction` remains **`ESTABLISHED`**.
+
+### Workload Scope & Execution
+
+Each `regression-guard` run on `ubuntu-24.04` builds an isolated native wheel (`BYNAT_REQUIRE_NATIVE=1`), verifies `NATIVE_AVAILABLE is True` and `NATIVE_LOAD_STATUS == "loaded"`, and records both official claim workloads at `100,000` rows with equivalence gating enabled (`2` processes × `5` values = `10` replicates/cell, `2` warmups, affinity `0`).
+
+If equivalence fails for any workload or cell, or if a baseline cell is missing or invalid, the guard fails without comparing timings.
+
+### Stale-Baseline Policy
+
+The guard checks `baseline_release` against the current `bynat` release using `CHANGELOG.md` release order (falling back to semver distance if a version heading is absent). If the baseline lags by more than **`2` releases** (`MAX_BASELINE_RELEASE_AGE = 2`), the guard fails with `STALE` status.
+
+### Current Seeded Baseline
+
+[`benchmarks/results/baseline.json`](../benchmarks/results/baseline.json) is currently seeded from the verified Phase 4 Windows 11 native artifact ([`benchmarks/compare/results/native_claims/results.json`](../benchmarks/compare/results/native_claims/results.json), `bynat 0.7.0`, `100,000` rows):
+
+- `grouped_outliers` (`bynat`, `100,000` rows): `110.28 ms` (`NOT_ESTABLISHED`)
+- `keyword_extraction` (`bynat`, `100,000` rows): `167.62 ms` (`ESTABLISHED`)
+
+### Manual Baseline Refresh Procedure
+
+Baselines are never auto-committed or overwritten silently.
+
+1. Run `.github/workflows/bench.yml` via `workflow_dispatch` with `refresh_baseline: true`.
+2. Download the `benchmark-regression-guard` artifact and review `out/candidate_baseline.json` and the raw `pyperf` files.
+3. Commit the reviewed file to `benchmarks/results/baseline.json` in a deliberate PR.
+
+For local refreshes (explicit confirmation required):
+
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.compare.guard `
+  --refresh-baseline benchmarks/compare/results/native_claims/results.json `
+  --confirm-refresh `
+  --release 0.7.0 `
+  --environment-type github_ubuntu_24_04 `
+  --provenance-note "Describe source run and reason for refresh."
+```
+
+Running `--refresh-baseline` without `--confirm-refresh` exits nonzero and refuses to modify the baseline file.
+

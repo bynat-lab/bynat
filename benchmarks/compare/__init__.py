@@ -50,6 +50,16 @@ if TYPE_CHECKING:
         write_all_fixtures,
         write_fixture,
     )
+    from benchmarks.compare.guard import (
+        BASELINE_SCHEMA_VERSION,
+        DEFAULT_BASELINE_PATH,
+        DEFAULT_REGRESSION_THRESHOLD,
+        MAX_BASELINE_RELEASE_AGE,
+        check_baseline_age,
+        compare_against_baseline,
+        format_markdown_report,
+        refresh_baseline,
+    )
     from benchmarks.compare.record import (
         DEFAULT_RESULTS_DIR,
         RESULT_SCHEMA_VERSION,
@@ -134,18 +144,33 @@ _RECORD_EXPORTS = (
     "record_benchmarks",
 )
 
+_GUARD_EXPORTS = (
+    "BASELINE_SCHEMA_VERSION",
+    "DEFAULT_BASELINE_PATH",
+    "DEFAULT_REGRESSION_THRESHOLD",
+    "MAX_BASELINE_RELEASE_AGE",
+    "check_baseline_age",
+    "compare_against_baseline",
+    "format_markdown_report",
+    "refresh_baseline",
+)
+
 _EXPORT_MODULES = {
     **dict.fromkeys(_DATASET_EXPORTS, "benchmarks.compare.datasets"),
     **dict.fromkeys(_WORKLOAD_EXPORTS, "benchmarks.compare.workloads"),
     **dict.fromkeys(_ADAPTER_EXPORTS, "benchmarks.compare.adapters"),
     **dict.fromkeys(_EQUIVALENCE_EXPORTS, "benchmarks.compare.check_equivalence"),
+    **dict.fromkeys(_GUARD_EXPORTS, "benchmarks.compare.guard"),
     **dict.fromkeys(_RECORD_EXPORTS, "benchmarks.compare.record"),
 }
 
 __all__ = [
     "ADAPTERS",
     "ALL_LIBRARIES",
+    "BASELINE_SCHEMA_VERSION",
+    "DEFAULT_BASELINE_PATH",
     "DEFAULT_FIXTURES_DIR",
+    "DEFAULT_REGRESSION_THRESHOLD",
     "DEFAULT_RESULTS_DIR",
     "DEFAULT_SEED",
     "FIXTURE_FORMAT_VERSION",
@@ -157,6 +182,7 @@ __all__ = [
     "KEYWORD_LIST",
     "KEYWORD_MAX_WORDS",
     "KEYWORD_MIN_WORDS",
+    "MAX_BASELINE_RELEASE_AGE",
     "RESULT_SCHEMA_VERSION",
     "SUPPORTED_ROW_COUNTS",
     "WORKLOAD_CONTRACTS",
@@ -171,13 +197,16 @@ __all__ = [
     "WorkloadContract",
     "WorkloadSpec",
     "build_reproducibility_fingerprint",
+    "check_baseline_age",
     "check_workload_equivalence",
     "collect_machine_metadata",
     "collect_run_metadata",
     "collect_software_metadata",
+    "compare_against_baseline",
     "compare_fingerprints",
     "compare_outputs",
     "compute_timing_summary",
+    "format_markdown_report",
     "generate_dataset",
     "generate_grouped_mode_imputation",
     "generate_grouped_outliers",
@@ -191,6 +220,7 @@ __all__ = [
     "load_fixture",
     "load_workload_input",
     "record_benchmarks",
+    "refresh_baseline",
     "run_equivalence_suite",
     "write_all_fixtures",
     "write_fixture",

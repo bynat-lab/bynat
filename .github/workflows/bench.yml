@@ -1,0 +1,132 @@
+name: Benchmark Regression Guard
+
+on:
+  pull_request:
+    paths:
+      - "bynat/**"
+      - "benchmarks/**"
+      - ".github/workflows/bench.yml"
+  workflow_dispatch:
+    inputs:
+      refresh_baseline:
+        description: "Generate a candidate baseline.json artifact for manual review (never auto-committed)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  regression-guard:
+    name: regression-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python 3.14.5
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14.5"
+
+      - name: Install native build tools if missing
+        run: |
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends cmake ninja-build
+          fi
+
+      - name: Build isolated native wheel environment
+        env:
+          BYNAT_REQUIRE_NATIVE: "1"
+        run: |
+          python -m venv /tmp/bench-native-venv
+          /tmp/bench-native-venv/bin/python -m pip install --upgrade pip
+          /tmp/bench-native-venv/bin/python -m pip install \
+            "pandas==3.1.2" \
+            "numpy==2.5.5" \
+            "pyperf==2.11.0" \
+            "psutil==7.2.2"
+          /tmp/bench-native-venv/bin/python -m pip install --no-build-isolation --no-deps "$GITHUB_WORKSPACE"
+          SITE_PKGS="$(/tmp/bench-native-venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          printf '%s\n' "$GITHUB_WORKSPACE" > "$SITE_PKGS/zz_repo_benchmarks.pth"
+
+      - name: Verify native extension provenance
+        run: |
+          cd /tmp
+          /tmp/bench-native-venv/bin/python - <<'PY'
+          from pathlib import Path
+          import bynat
+          from bynat._internal import _native_ext, native_kernels
+
+          bynat_path = Path(bynat.__file__).resolve()
+          ext_path = Path(_native_ext.__file__).resolve()
+          assert str(bynat_path).startswith("/tmp/bench-native-venv/"), f"Unexpected bynat path: {bynat_path}"
+          assert native_kernels.NATIVE_AVAILABLE is True, "NATIVE_AVAILABLE must be True"
+          assert native_kernels.NATIVE_LOAD_STATUS == "loaded", f"Unexpected load status: {native_kernels.NATIVE_LOAD_STATUS!r}"
+          assert ext_path.suffix == ".so", f"Expected .so native extension, got {ext_path}"
+          assert "site-packages" in ext_path.parts, f"Native extension not in site-packages: {ext_path}"
+          print(f"Verified native bynat: {bynat_path}")
+          print(f"Verified native ext:   {ext_path}")
+          PY
+
+      - name: Record equivalence-gated claim workload benchmarks
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out/current"
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.record \
+            --require-native \
+            --workloads grouped_outliers keyword_extraction \
+            --rows 100000 \
+            --libraries pandas \
+            --processes 2 \
+            --values 5 \
+            --warmups 2 \
+            --loops 1 \
+            --affinity 0 \
+            --output-dir "$GITHUB_WORKSPACE/out/current"
+
+      - name: Compare against baseline
+        if: ${{ inputs.refresh_baseline != true }}
+        run: |
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.guard \
+            --compare "$GITHUB_WORKSPACE/out/current/results.json" \
+            --baseline "$GITHUB_WORKSPACE/benchmarks/results/baseline.json" \
+            --threshold 0.15 \
+            --max-release-age 2 \
+            --markdown-out "$GITHUB_WORKSPACE/out/guard_summary.md" \
+            --json-out "$GITHUB_WORKSPACE/out/guard_report.json"
+
+      - name: Generate candidate baseline artifact (manual dispatch only)
+        if: ${{ inputs.refresh_baseline == true }}
+        run: |
+          cd /tmp
+          RELEASE_VER="$(/tmp/bench-native-venv/bin/python -c 'import importlib.metadata; print(importlib.metadata.version("bynat"))')"
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.guard \
+            --refresh-baseline "$GITHUB_WORKSPACE/out/current/results.json" \
+            --confirm-refresh \
+            --release "$RELEASE_VER" \
+            --environment-type github_ubuntu_24_04 \
+            --provenance-note "Manual bench.yml workflow_dispatch candidate baseline generated on ubuntu-24.04 (100k rows, 10 replicates/cell). Review and commit manually." \
+            --baseline "$GITHUB_WORKSPACE/out/candidate_baseline.json"
+
+      - name: Append guard summary to step summary
+        if: always()
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/out/guard_summary.md" ]; then
+            cat "$GITHUB_WORKSPACE/out/guard_summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: benchmark-regression-guard
+          path: out/
+          retention-days: 14

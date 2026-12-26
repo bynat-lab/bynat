@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import importlib
 import importlib.metadata
 import importlib.util
 import json
@@ -148,7 +149,7 @@ def _safe_package_version(dist_name: str) -> str | None:
 
 def _read_cpu_model() -> str | None:
     system = platform.system()
-    if system == "Windows":
+    if sys.platform == "win32":
         try:
             import winreg
 
@@ -180,7 +181,7 @@ def _read_cpu_model() -> str | None:
 def _read_physical_cores() -> int | None:
     if importlib.util.find_spec("psutil") is not None:
         try:
-            import psutil  # type: ignore[import-untyped]
+            psutil = importlib.import_module("psutil")
 
             count = psutil.cpu_count(logical=False)
             if isinstance(count, int) and count > 0:
@@ -237,7 +238,7 @@ def _read_physical_cores() -> int | None:
 def _read_ram_bytes() -> int | None:
     if importlib.util.find_spec("psutil") is not None:
         try:
-            import psutil
+            psutil = importlib.import_module("psutil")
 
             total = psutil.virtual_memory().total
             if isinstance(total, int) and total > 0:
@@ -391,7 +392,7 @@ def _supports_affinity() -> bool:
 def _extract_pyperf_values(raw_path: Path) -> list[float]:
     """Extract replicate timing values (seconds) from a raw ``pyperf`` JSON file."""
     if importlib.util.find_spec("pyperf") is not None:
-        import pyperf  # type: ignore[import-untyped]
+        pyperf = importlib.import_module("pyperf")
 
         bench = pyperf.Benchmark.load(str(raw_path))
         return [float(v) for v in bench.get_values()]
@@ -420,7 +421,7 @@ def _run_pyperf_worker(
     fixtures_dir: Path,
     pyperf_args: Sequence[str],
 ) -> int:
-    import pyperf
+    pyperf = importlib.import_module("pyperf")
 
     df, _ = load_workload_input(
         workload,

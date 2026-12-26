@@ -660,8 +660,8 @@ class PolarsAdapter(BenchmarkAdapter):
                 group_cols = hierarchy[:depth]
                 cnt = pl.col(col).count().over(group_cols)
                 valid = cnt >= min_samples
-                q1 = pl.col(col).quantile(0.25).over(group_cols)
-                q3 = pl.col(col).quantile(0.75).over(group_cols)
+                q1 = pl.col(col).quantile(0.25, interpolation="linear").over(group_cols)
+                q3 = pl.col(col).quantile(0.75, interpolation="linear").over(group_cols)
                 iqr = q3 - q1
                 is_outlier = (
                     (~pl.col("__processed"))
@@ -680,6 +680,9 @@ class PolarsAdapter(BenchmarkAdapter):
 
         out_df: pd.DataFrame = result.to_pandas()
         out_df.index = orig_df.index
+        for col in orig_df.columns:
+            if orig_df[col].dtype == object and out_df[col].dtype != object:
+                out_df[col] = out_df[col].astype(object)
         return out_df
 
     def _grouped_mode_imputation(
@@ -692,6 +695,12 @@ class PolarsAdapter(BenchmarkAdapter):
 
         result = pdf.with_row_index("__row_idx")
         for col in contract.target_columns:
+            orig_dtype = orig_df[col].dtype
+            cat_order: dict[str, int] | None = (
+                {str(cat): idx for idx, cat in enumerate(orig_dtype.categories)}
+                if isinstance(orig_dtype, pd.CategoricalDtype)
+                else None
+            )
             filled = pl.col(col).cast(pl.Utf8)
             work = result.with_columns(filled.alias("__filled"))
             for depth in range(len(hierarchy), 0, -1):
@@ -706,10 +715,19 @@ class PolarsAdapter(BenchmarkAdapter):
                     .group_by(group_cols)
                     .agg(pl.len().alias("__grp_n"))
                 )
+                ranked = counts.join(group_totals, on=group_cols, how="inner").filter(
+                    pl.col("__grp_n") >= min_samples
+                )
+                if cat_order is not None:
+                    ranked = ranked.with_columns(
+                        pl.col("__val")
+                        .replace_strict(cat_order, return_dtype=pl.Int64)
+                        .alias("__tie_key")
+                    )
+                else:
+                    ranked = ranked.with_columns(pl.col("__val").alias("__tie_key"))
                 modes = (
-                    counts.join(group_totals, on=group_cols, how="inner")
-                    .filter(pl.col("__grp_n") >= min_samples)
-                    .sort(["__freq", "__val"], descending=[True, False])
+                    ranked.sort(["__freq", "__tie_key"], descending=[True, False])
                     .group_by(group_cols)
                     .agg(pl.col("__val").first().alias("__mode"))
                 )
@@ -729,7 +747,17 @@ class PolarsAdapter(BenchmarkAdapter):
                     work.filter(pl.col(col).is_not_null())
                     .group_by(pl.col(col).cast(pl.Utf8).alias("__val"))
                     .agg(pl.len().alias("__freq"))
-                    .sort(["__freq", "__val"], descending=[True, False])
+                )
+                if cat_order is not None:
+                    g_mode_df = g_mode_df.with_columns(
+                        pl.col("__val")
+                        .replace_strict(cat_order, return_dtype=pl.Int64)
+                        .alias("__tie_key")
+                    )
+                else:
+                    g_mode_df = g_mode_df.with_columns(pl.col("__val").alias("__tie_key"))
+                g_mode_df = g_mode_df.sort(
+                    ["__freq", "__tie_key"], descending=[True, False]
                 )
                 if g_mode_df.height > 0:
                     g_mode = g_mode_df["__val"][0]
@@ -742,7 +770,7 @@ class PolarsAdapter(BenchmarkAdapter):
 
         out_df: pd.DataFrame = result.drop("__row_idx").to_pandas()
         out_df.index = orig_df.index
-        for col in contract.target_columns:
+        for col in orig_df.columns:
             orig_dtype = orig_df[col].dtype
             if isinstance(orig_dtype, pd.CategoricalDtype):
                 out_df[col] = pd.Categorical(
@@ -750,7 +778,7 @@ class PolarsAdapter(BenchmarkAdapter):
                     categories=orig_dtype.categories,
                     ordered=orig_dtype.ordered,
                 )
-            else:
+            elif out_df[col].dtype != orig_dtype:
                 out_df[col] = out_df[col].astype(orig_dtype)
         return out_df
 
@@ -799,6 +827,9 @@ class PolarsAdapter(BenchmarkAdapter):
 
         out_df: pd.DataFrame = pdf.with_columns(exprs).to_pandas()
         out_df.index = orig_df.index
+        for col in orig_df.columns:
+            if orig_df[col].dtype == object and out_df[col].dtype != object:
+                out_df[col] = out_df[col].astype(object)
         return out_df
 
     def _profiling(self, pl: Any, pdf: Any) -> dict[str, Any]:

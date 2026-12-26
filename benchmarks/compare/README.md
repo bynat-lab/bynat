@@ -4,7 +4,7 @@
 
 ## Supported Row Counts
 
-- Generator row counts (`SUPPORTED_ROW_COUNTS`): `10_000`, `100_000`, `1_000_000`
+- Generator row counts (`SUPPORTED_ROW_COUNTS`): `10_000`, `100_000`, `500_000`, `1_000_000`
 - Committed fixture row counts (`FIXTURE_ROW_COUNTS`): `10_000`, `100_000` (12 fixtures total in `benchmarks/compare/fixtures/`)
 
 ## Workload Schemas

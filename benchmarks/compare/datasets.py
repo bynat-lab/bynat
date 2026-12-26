@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 DEFAULT_SEED: int = 42
-SUPPORTED_ROW_COUNTS: tuple[int, ...] = (10_000, 100_000, 1_000_000)
+SUPPORTED_ROW_COUNTS: tuple[int, ...] = (10_000, 100_000, 500_000, 1_000_000)
 FIXTURE_ROW_COUNTS: tuple[int, ...] = (10_000, 100_000)
 DEFAULT_FIXTURES_DIR: Path = Path(__file__).resolve().parent / "fixtures"
 

@@ -172,3 +172,39 @@ python -m benchmarks.compare.check_equivalence --rows 10000 --libraries pandas -
 # Fail with exit code 1 if any optional dependency is missing
 python -m benchmarks.compare.check_equivalence --rows 10000 --fail-on-missing-dependency
 ```
+
+## Reproducible Benchmark Recording (Phase 4)
+
+`benchmarks/compare/record.py` runs `pyperf.Runner` measurements strictly gated by Phase 3 output equivalence (`check_workload_equivalence`) and writes a versioned, machine-readable `results.json` report alongside raw per-cell `pyperf` JSON outputs under `benchmarks/compare/results/raw/`.
+
+### Equivalence Gating Rule
+
+- Every candidate `(workload, rows, library)` cell is checked against the `bynat` reference adapter before timing.
+- Only candidates with `equivalence_status == "passed"` are timed.
+- Failed, unsupported, and missing-dependency candidates are **never timed** and are recorded with explicit `timing_status` values: `skipped_equivalence_failed`, `skipped_unsupported`, or `skipped_missing_dependency`.
+- The CLI exits with status `1` if any gated candidate fails equivalence.
+
+### Result Schema (`schema_version = 1`)
+
+- `schema_version`: Integer schema version (`RESULT_SCHEMA_VERSION = 1`); breaking structural changes increment this value.
+- `run`: `harness_git_sha`, `harness_git_dirty`, `bynat_version`, `bynat_native_available`, and `pyperf_config` (`processes`, `values`, `warmups`, `loops`, `affinity`, `affinity_applied`).
+- `machine`: `cpu_model`, `physical_cores`, `logical_cores`, `ram_bytes`, `ram_gb`, `os_system`, `os_release`, `os_version`, `os_platform`, `machine_arch`, `power_plan_or_governor`, `polars_max_threads`, `omp_num_threads`.
+- `software`: `python_version`, `numpy_version`, `pandas_version`, `polars_version`, `pyperf_version`.
+- `equivalence_gate`: `{ "passed": bool, "counts": { ... } }`.
+- `timing_counts`: `{ "recorded", "skipped_equivalence_failed", "skipped_unsupported", "skipped_missing_dependency" }`.
+- `results`: List of `BenchmarkCell` dicts with replicate timings, quantile summary (`median_seconds`, `p25_seconds`, `p75_seconds`, `iqr_seconds`, `min_seconds`), relative `raw_pyperf_file`, `reason`, and `caveats`.
+- **Explicit `null` policy**: Any metadata field that cannot be collected reliably on the current host or environment is emitted as `null` (`None`), never fabricated or omitted.
+
+### CLI Usage
+
+```bash
+# Record equivalence-gated pyperf benchmarks across 10k and 100k rows
+python -m benchmarks.compare.record --rows 10000 100000 --libraries pandas --output-dir benchmarks/compare/results
+
+# Custom pyperf settings
+python -m benchmarks.compare.record --workloads grouped_outliers keyword_extraction --rows 100000 --processes 3 --values 3 --warmups 1 --loops 1
+```
+
+### Outstanding Environment Note
+
+- The Phase 2.1 `macos-15` runner capacity limitation observed on commit `e13b817` remains unresolved pending runner availability.

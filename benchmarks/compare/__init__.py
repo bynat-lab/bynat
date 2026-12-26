@@ -50,6 +50,16 @@ if TYPE_CHECKING:
         write_all_fixtures,
         write_fixture,
     )
+    from benchmarks.compare.record import (
+        DEFAULT_RESULTS_DIR,
+        RESULT_SCHEMA_VERSION,
+        BenchmarkCell,
+        collect_machine_metadata,
+        collect_run_metadata,
+        collect_software_metadata,
+        compute_timing_summary,
+        record_benchmarks,
+    )
     from benchmarks.compare.workloads import (
         ALL_LIBRARIES,
         WORKLOAD_CONTRACTS,
@@ -113,17 +123,30 @@ _EQUIVALENCE_EXPORTS = (
     "run_equivalence_suite",
 )
 
+_RECORD_EXPORTS = (
+    "BenchmarkCell",
+    "DEFAULT_RESULTS_DIR",
+    "RESULT_SCHEMA_VERSION",
+    "collect_machine_metadata",
+    "collect_run_metadata",
+    "collect_software_metadata",
+    "compute_timing_summary",
+    "record_benchmarks",
+)
+
 _EXPORT_MODULES = {
     **dict.fromkeys(_DATASET_EXPORTS, "benchmarks.compare.datasets"),
     **dict.fromkeys(_WORKLOAD_EXPORTS, "benchmarks.compare.workloads"),
     **dict.fromkeys(_ADAPTER_EXPORTS, "benchmarks.compare.adapters"),
     **dict.fromkeys(_EQUIVALENCE_EXPORTS, "benchmarks.compare.check_equivalence"),
+    **dict.fromkeys(_RECORD_EXPORTS, "benchmarks.compare.record"),
 }
 
 __all__ = [
     "ADAPTERS",
     "ALL_LIBRARIES",
     "DEFAULT_FIXTURES_DIR",
+    "DEFAULT_RESULTS_DIR",
     "DEFAULT_SEED",
     "FIXTURE_FORMAT_VERSION",
     "FIXTURE_NA_REP",
@@ -134,12 +157,14 @@ __all__ = [
     "KEYWORD_LIST",
     "KEYWORD_MAX_WORDS",
     "KEYWORD_MIN_WORDS",
+    "RESULT_SCHEMA_VERSION",
     "SUPPORTED_ROW_COUNTS",
     "WORKLOAD_CONTRACTS",
     "WORKLOAD_GENERATORS",
     "WORKLOAD_SPECS",
     "AdapterResult",
     "BenchmarkAdapter",
+    "BenchmarkCell",
     "ColumnSpec",
     "EquivalenceCheckResult",
     "EquivalenceStatus",
@@ -147,8 +172,12 @@ __all__ = [
     "WorkloadSpec",
     "build_reproducibility_fingerprint",
     "check_workload_equivalence",
+    "collect_machine_metadata",
+    "collect_run_metadata",
+    "collect_software_metadata",
     "compare_fingerprints",
     "compare_outputs",
+    "compute_timing_summary",
     "generate_dataset",
     "generate_grouped_mode_imputation",
     "generate_grouped_outliers",
@@ -161,6 +190,7 @@ __all__ = [
     "hash_dataframe",
     "load_fixture",
     "load_workload_input",
+    "record_benchmarks",
     "run_equivalence_suite",
     "write_all_fixtures",
     "write_fixture",

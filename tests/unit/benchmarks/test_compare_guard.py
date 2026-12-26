@@ -176,3 +176,10 @@ def test_committed_baseline_file_is_valid() -> None:
     assert ("grouped_outliers", 100_000, "bynat") in keys
     assert ("keyword_extraction", 100_000, "bynat") in keys
     assert payload["claim_verdicts"]["grouped_outliers"] == "NOT_ESTABLISHED"
+
+
+def test_bench_workflow_uses_isolated_pep517_build() -> None:
+    text = (_repo_root() / ".github" / "workflows" / "bench.yml").read_text(encoding="utf-8")
+    assert "--no-build-isolation" not in text
+    assert "--no-editable --no-deps" in text
+    assert "\n  push:" not in text

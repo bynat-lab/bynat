@@ -127,3 +127,48 @@ python -m benchmarks.compare.datasets --compare-fingerprints fp_a.json fp_b.json
   - `hash_dataframe(df)` guarantees deterministic cross-version, cross-process, and cross-OS SHA-256 digests for NumPy-backed `int64`, `float64`, `bool`, `object`, `category` (including `ordered` flag and category order), and `datetime64[ns]`.
   - Pandas nullable extension dtypes (`Int64`, `boolean`) containing `pd.NA` are outside the benchmark schemas and are not supported by `hash_dataframe`.
   - Remote CI compares the 12 committed fixtures (`10,000` and `100,000` rows × 6 workloads); `1,000,000`-row datasets are verified locally across `pandas 2.2.3` and `3.1.2` and are not committed as fixtures.
+
+## Comparative Harness & Output Equivalence (Phase 3)
+
+Phase 3 adds the workload contracts, library adapters, and strict output-equivalence checker. **Phase 3 verifies output equivalence only** — it contains no timing or `pyperf` benchmark code.
+
+### Modules
+
+- `benchmarks/compare/workloads.py`: Canonical `WorkloadContract` specs (`WORKLOAD_CONTRACTS`), `ALL_LIBRARIES`, `get_workload_contract()`, and `load_workload_input()` (reusing `load_fixture` / `generate_dataset`).
+- `benchmarks/compare/adapters.py`: `BenchmarkAdapter` base class, `AdapterResult`, `ADAPTERS`, `get_adapter()`, and concrete adapters for all 8 libraries with lazy imports for optional packages (`polars`, `ydata-profiling`, `great-expectations`).
+- `benchmarks/compare/check_equivalence.py`: Strict output comparators (`compare_dataframes`, `compare_profile_summaries`, `compare_validation_summaries`, `compare_outputs`), orchestration (`check_workload_equivalence`, `run_equivalence_suite`), and CLI reporting.
+
+### Support Matrix & Claim Status
+
+Only `grouped_outliers` and `keyword_extraction` (at `>=100k` rows with `remove_extracted=True` and `NATIVE_AVAILABLE=True`) are claim workloads per [`benchmarks/CLAIMS.md`](../CLAIMS.md). All other workloads remain exploratory.
+
+| Workload | Claim Status | Supported Libraries | Unsupported Libraries |
+|---|---|---|---|
+| `grouped_outliers` | `claim` | `bynat`, `pandas`, `polars` | `skrub`, `feature-engine`, `ydata-profiling`, `great-expectations`, `missingno` |
+| `grouped_mode_imputation` | `exploratory` | `bynat`, `pandas`, `polars` | `skrub`, `feature-engine`, `ydata-profiling`, `great-expectations`, `missingno` |
+| `keyword_extraction` | `claim` | `bynat`, `pandas`, `polars`* | `skrub`, `feature-engine`, `ydata-profiling`, `great-expectations`, `missingno` |
+| `profiling` | `exploratory` | `bynat`, `pandas`, `polars`, `ydata-profiling` | `skrub`, `feature-engine`, `great-expectations`, `missingno` |
+| `six_rule_validation` | `exploratory` | `bynat`, `pandas`, `polars`, `great-expectations` | `skrub`, `feature-engine`, `ydata-profiling`, `missingno` |
+| `missing_value_report` | `exploratory` | `bynat`, `pandas`, `polars` | `skrub`, `feature-engine`, `ydata-profiling`, `great-expectations`, `missingno` |
+
+\* `PolarsAdapter` uses Polars' Rust regex engine without look-around assertions, so `keyword_extraction` uses `\b` word boundaries and attaches an explicit caveat noting divergence from `(?<!\w)...(?!\w)` on punctuation-bounded tokens such as `c++` and `.net`. `skrub`, `feature-engine`, and `missingno` are explicitly unsupported with documented reasons (e.g., `missingno` is visualization-only; `skrub.TableReport` is a lazy constructor).
+
+### Equivalence Rules
+
+- **DataFrames (`dataframe` and `missing_summary`)**: exact shape, column names and order, index equality and name, exact dtype (plus `CategoricalDtype` categories and `ordered` flag), exact missing-value mask, `np.isclose(rtol=1e-9, atol=1e-12)` for floats, `int64` nanosecond view for `datetime64[ns]`, and exact elementwise equality for all other dtypes.
+- **Profiles (`profile_summary`)**: exact dataset counts (`row_count`, `column_count`, `missing_count`, `duplicate_rows`), exact column order, exact `kind`/`count`/`missing_count`/`distinct_count`, and `math.isclose(rel_tol=1e-9, abs_tol=1e-12)` on `missing_proportion` and `numeric_stats` (`min`, `max`, `mean`, `std`, `median`).
+- **Validation (`validation_summary`)**: exact overall `passed`, exact rule key order, and per-rule exact `passed`, `failed_count`, and sorted `failed_positions`.
+- **Status discipline**: `unsupported` and `missing_dependency` are reported separately and are never collapsed into `passed`.
+
+### CLI Usage
+
+```bash
+# Check all 6 workloads against all candidate libraries on 10k fixtures
+python -m benchmarks.compare.check_equivalence --rows 10000
+
+# Check pandas parity only and write a machine-readable JSON report
+python -m benchmarks.compare.check_equivalence --rows 10000 --libraries pandas --json-out report.json
+
+# Fail with exit code 1 if any optional dependency is missing
+python -m benchmarks.compare.check_equivalence --rows 10000 --fail-on-missing-dependency
+```

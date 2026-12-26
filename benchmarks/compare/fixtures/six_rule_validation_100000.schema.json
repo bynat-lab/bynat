@@ -37,6 +37,6 @@
   "na_rep": "__BYNAT_NA__",
   "rows": 100000,
   "seed": 42,
-  "sha256": "205436d6f62d35559857d1b3f38d2cf426c3fd6c5e018ecdaed33e0ccbd93c2d",
+  "sha256": "9153fff14466458be0dc7805336f147904fe580e2207838b2d2b156dc6ff94d6",
   "workload": "six_rule_validation"
 }

@@ -67,6 +67,10 @@ _PACK_U32 = struct.Struct("<I").pack
 _PACK_U64 = struct.Struct("<Q").pack
 _PACK_2U64 = struct.Struct("<QQ").pack
 _PACK_3I64 = struct.Struct("<qqq").pack
+_LN2: float = 0.6931471805599453
+_INV_LN2: float = 1.4426950408889634
+_LN2_HI: float = 0.6931471805599453
+_LN2_LO: float = 2.3190468138462996e-17
 
 
 @dataclass(frozen=True)
@@ -301,6 +305,86 @@ def _sample_categorical(
     return pd.Series(pd.Categorical.from_codes(codes, dtype=cat_dtype))
 
 
+def _portable_log(x: np.ndarray) -> np.ndarray:
+    m, e = np.frexp(x)
+    t = (m - 1.0) / (m + 1.0)
+    t2 = t * t
+    poly: np.ndarray | float = 1.0 / 21.0
+    for coeff in (
+        1.0 / 19.0,
+        1.0 / 17.0,
+        1.0 / 15.0,
+        1.0 / 13.0,
+        1.0 / 11.0,
+        1.0 / 9.0,
+        1.0 / 7.0,
+        1.0 / 5.0,
+        1.0 / 3.0,
+        1.0,
+    ):
+        poly = poly * t2 + coeff
+    return 2.0 * t * poly + e.astype(np.float64) * _LN2
+
+
+def _portable_exp(x: np.ndarray) -> np.ndarray:
+    k = np.rint(x * _INV_LN2)
+    r = (x - k * _LN2_HI) - k * _LN2_LO
+    poly: np.ndarray | float = 1.0 / 3_628_800.0
+    for coeff in (
+        1.0 / 362_880.0,
+        1.0 / 40_320.0,
+        1.0 / 5_040.0,
+        1.0 / 720.0,
+        1.0 / 120.0,
+        1.0 / 24.0,
+        1.0 / 6.0,
+        0.5,
+        1.0,
+        1.0,
+    ):
+        poly = poly * r + coeff
+    return np.ldexp(poly, k.astype(np.int32))
+
+
+def _portable_normal(
+    rng: np.random.Generator,
+    size: int,
+    *,
+    loc: float = 0.0,
+    scale: float = 1.0,
+) -> np.ndarray:
+    out = np.empty(size, dtype=np.float64)
+    filled = 0
+    while filled < size:
+        need = size - filled
+        batch = max(int(need * 0.7) + 16, 32)
+        u1 = 2.0 * rng.random(batch) - 1.0
+        u2 = 2.0 * rng.random(batch) - 1.0
+        s = u1 * u1 + u2 * u2
+        valid = (s > 0.0) & (s < 1.0)
+        if not np.any(valid):
+            continue
+        u1v, u2v, sv = u1[valid], u2[valid], s[valid]
+        fac = np.sqrt(-2.0 * _portable_log(sv) / sv)
+        z = np.empty(2 * len(sv), dtype=np.float64)
+        z[0::2] = u1v * fac
+        z[1::2] = u2v * fac
+        take = min(need, len(z))
+        out[filled : filled + take] = z[:take]
+        filled += take
+    return loc + scale * out
+
+
+def _portable_lognormal(
+    rng: np.random.Generator,
+    size: int,
+    *,
+    mean: float = 0.0,
+    sigma: float = 1.0,
+) -> np.ndarray:
+    return _portable_exp(_portable_normal(rng, size, loc=mean, scale=sigma))
+
+
 def _update_bytes(hasher: Any, data: bytes) -> None:
     hasher.update(_PACK_U32(len(data)))
     hasher.update(data)
@@ -454,9 +538,9 @@ def generate_grouped_outliers(
     title = _sample_object_groups(rng, [f"t{i}" for i in range(200)], rows)
     company = _sample_object_groups(rng, [f"k{i}" for i in range(2_000)], rows)
 
-    salary = rng.lognormal(mean=10.0, sigma=1.0, size=rows).astype(np.float64)
+    salary = _portable_lognormal(rng, rows, mean=10.0, sigma=1.0)
     salary[rng.random(rows) < 0.05] = np.nan
-    bonus = rng.normal(loc=100.0, scale=30.0, size=rows).astype(np.float64)
+    bonus = _portable_normal(rng, rows, loc=100.0, scale=30.0)
 
     df = pd.DataFrame(
         {
@@ -555,9 +639,9 @@ def generate_profiling(
     rng = np.random.default_rng(seed)
 
     row_id = np.arange(rows, dtype=np.int64)
-    amount = rng.lognormal(mean=6.0, sigma=1.2, size=rows).astype(np.float64)
+    amount = _portable_lognormal(rng, rows, mean=6.0, sigma=1.2)
     amount[rng.random(rows) < 0.05] = np.nan
-    score = rng.normal(loc=50.0, scale=15.0, size=rows).astype(np.float64)
+    score = _portable_normal(rng, rows, loc=50.0, scale=15.0)
     score[rng.random(rows) < 0.02] = np.nan
     country = _sample_object_groups(
         rng,
@@ -621,7 +705,7 @@ def generate_six_rule_validation(
         age[oor_idx[half:]] = 150.0
     age[rng.random(rows) < 0.03] = np.nan
 
-    salary = rng.lognormal(mean=10.0, sigma=0.8, size=rows).astype(np.float64)
+    salary = _portable_lognormal(rng, rows, mean=10.0, sigma=0.8)
     salary[rng.random(rows) < 0.02] = np.nan
 
     status = _sample_object_groups(
@@ -663,11 +747,11 @@ def generate_missing_value_report(
     rng = np.random.default_rng(seed)
 
     row_id = np.arange(rows, dtype=np.int64)
-    metric_low_na = rng.normal(loc=0.0, scale=1.0, size=rows).astype(np.float64)
+    metric_low_na = _portable_normal(rng, rows, loc=0.0, scale=1.0)
     metric_low_na[rng.random(rows) < 0.05] = np.nan
-    metric_mid_na = rng.normal(loc=100.0, scale=25.0, size=rows).astype(np.float64)
+    metric_mid_na = _portable_normal(rng, rows, loc=100.0, scale=25.0)
     metric_mid_na[rng.random(rows) < 0.25] = np.nan
-    metric_high_na = rng.lognormal(mean=4.0, sigma=1.0, size=rows).astype(np.float64)
+    metric_high_na = _portable_lognormal(rng, rows, mean=4.0, sigma=1.0)
     metric_high_na[rng.random(rows) < 0.50] = np.nan
     label_sparse = _sample_object_groups(
         rng,

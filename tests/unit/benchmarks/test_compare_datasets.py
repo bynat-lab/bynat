@@ -15,6 +15,8 @@ from benchmarks.compare.datasets import (
     KEYWORD_MIN_WORDS,
     WORKLOAD_GENERATORS,
     WORKLOAD_SPECS,
+    _portable_exp,
+    _portable_log,
     generate_dataset,
     hash_dataframe,
 )
@@ -184,3 +186,10 @@ def test_hash_dataframe_categorical_datetime_and_string_distinctions() -> None:
     assert hash_dataframe(obj_none) == hash_dataframe(obj_nan)
     assert hash_dataframe(obj_none) == hash_dataframe(obj_na)
     assert hash_dataframe(obj_none) != hash_dataframe(str_col)
+
+
+def test_portable_math_matches_numpy_precision() -> None:
+    xs = np.linspace(-20.0, 20.0, 1000)
+    assert np.allclose(_portable_exp(xs), np.exp(xs), rtol=1e-12, atol=0.0)
+    us = np.linspace(1e-12, 1.0, 1000)
+    assert np.allclose(_portable_log(us), np.log(us), rtol=0.0, atol=2e-12)

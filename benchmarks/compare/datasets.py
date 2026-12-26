@@ -11,6 +11,7 @@ import gzip
 import hashlib
 import json
 import math
+import platform
 import struct
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -851,7 +852,7 @@ def _reconstruct_column(raw: pd.Series, col_meta: dict[str, Any]) -> pd.Series:
     if dtype_name == "int64":
         return pd.Series(raw.astype(np.int64), dtype="int64")
     if dtype_name == "float64":
-        return pd.to_numeric(raw, errors="raise").astype("float64")
+        return pd.Series(raw.astype("float64"), dtype="float64")
     if dtype_name == "bool":
         mapped = raw.map({"True": True, "False": False})
         if mapped.isna().any():
@@ -926,6 +927,110 @@ def load_fixture(
     return df, actual_hash
 
 
+def build_reproducibility_fingerprint(
+    *,
+    workloads: Sequence[str] | None = None,
+    row_counts: Sequence[int] = FIXTURE_ROW_COUNTS,
+    seed: int = DEFAULT_SEED,
+    fixtures_dir: Path | None = DEFAULT_FIXTURES_DIR,
+) -> dict[str, Any]:
+    """Build a JSON-serializable reproducibility fingerprint for selected datasets."""
+    selected_workloads = (
+        list(WORKLOAD_GENERATORS.keys()) if workloads is None else list(workloads)
+    )
+    resolved_fixtures = Path(fixtures_dir) if fixtures_dir is not None else None
+    datasets: list[dict[str, Any]] = []
+
+    for workload in selected_workloads:
+        for rows in row_counts:
+            df, generated_hash = generate_dataset(workload, rows=rows, seed=seed)
+            fixture_hash: str | None = None
+            if resolved_fixtures is not None:
+                schema_path = resolved_fixtures / f"{workload}_{rows}.schema.json"
+                if schema_path.exists():
+                    _, loaded_hash = load_fixture(
+                        workload,
+                        rows,
+                        fixtures_dir=resolved_fixtures,
+                        verify_hash=True,
+                    )
+                    if loaded_hash != generated_hash:
+                        raise ValueError(
+                            f"Fixture hash mismatch for {workload} ({rows} rows): "
+                            f"generated={generated_hash}, fixture={loaded_hash}."
+                        )
+                    fixture_hash = loaded_hash
+            datasets.append(
+                {
+                    "workload": workload,
+                    "rows": rows,
+                    "seed": seed,
+                    "schema": [_column_schema_metadata(c, df[c]) for c in df.columns],
+                    "sha256": generated_hash,
+                    "fixture_sha256": fixture_hash,
+                }
+            )
+
+    return {
+        "format_version": FIXTURE_FORMAT_VERSION,
+        "environment": {
+            "python_version": platform.python_version(),
+            "pandas_version": pd.__version__,
+            "numpy_version": np.__version__,
+            "platform_system": platform.system(),
+            "platform_machine": platform.machine(),
+        },
+        "seed": seed,
+        "datasets": datasets,
+    }
+
+
+def compare_fingerprints(fingerprints: Sequence[dict[str, Any]]) -> list[str]:
+    """Compare two or more reproducibility fingerprints and return mismatch messages."""
+    if len(fingerprints) < 2:
+        raise ValueError("compare_fingerprints requires at least 2 fingerprints.")
+
+    baseline = fingerprints[0]
+    base_entries = baseline["datasets"]
+    base_keys = [(entry["workload"], entry["rows"]) for entry in base_entries]
+    mismatches: list[str] = []
+
+    for idx, candidate in enumerate(fingerprints[1:], start=1):
+        if candidate.get("format_version") != baseline.get("format_version"):
+            mismatches.append(
+                f"Fingerprint[{idx}] format_version "
+                f"{candidate.get('format_version')!r} "
+                f"!= baseline {baseline.get('format_version')!r}."
+            )
+        cand_entries = candidate["datasets"]
+        cand_keys = [(entry["workload"], entry["rows"]) for entry in cand_entries]
+        if cand_keys != base_keys:
+            mismatches.append(
+                f"Fingerprint[{idx}] dataset keys/order {cand_keys!r} "
+                f"!= baseline {base_keys!r}."
+            )
+            continue
+
+        for base_entry, cand_entry in zip(base_entries, cand_entries, strict=True):
+            label = f"{base_entry['workload']} ({base_entry['rows']} rows)"
+            for field in ("workload", "rows", "seed", "schema", "sha256"):
+                if base_entry[field] != cand_entry[field]:
+                    mismatches.append(
+                        f"Fingerprint[{idx}] mismatch for {label} field {field!r}: "
+                        f"baseline={base_entry[field]!r}, "
+                        f"candidate={cand_entry[field]!r}."
+                    )
+            base_fix = base_entry.get("fixture_sha256")
+            cand_fix = cand_entry.get("fixture_sha256")
+            if base_fix != cand_fix:
+                mismatches.append(
+                    f"Fingerprint[{idx}] mismatch for {label} field 'fixture_sha256': "
+                    f"baseline={base_fix!r}, candidate={cand_fix!r}."
+                )
+
+    return mismatches
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Generate, inspect, or verify pinned bynat benchmark datasets.",
@@ -939,6 +1044,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "--verify-fixtures",
         action="store_true",
         help="Load fixtures and verify SHA-256 hashes against schemas and manifest.",
+    )
+    parser.add_argument(
+        "--export-fingerprint",
+        type=Path,
+        default=None,
+        help="Export a JSON reproducibility fingerprint for cross-machine checks.",
+    )
+    parser.add_argument(
+        "--compare-fingerprints",
+        nargs="+",
+        type=Path,
+        default=None,
+        help="Compare two or more exported JSON fingerprint files.",
     )
     parser.add_argument(
         "--fixtures-dir",
@@ -1010,8 +1128,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    if args.write_fixtures and args.verify_fixtures:
-        parser.error("--write-fixtures and --verify-fixtures are mutually exclusive.")
+    active_modes = sum(
+        bool(flag)
+        for flag in (
+            args.write_fixtures,
+            args.verify_fixtures,
+            args.export_fingerprint is not None,
+            args.compare_fingerprints is not None,
+        )
+    )
+    if active_modes > 1:
+        parser.error(
+            "--write-fixtures, --verify-fixtures, --export-fingerprint, and "
+            "--compare-fingerprints are mutually exclusive."
+        )
 
     selected_workloads = (
         list(WORKLOAD_GENERATORS.keys())
@@ -1043,6 +1173,54 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.workloads,
             args.rows,
         )
+
+    if args.export_fingerprint is not None:
+        fingerprint = build_reproducibility_fingerprint(
+            workloads=selected_workloads,
+            row_counts=selected_rows,
+            seed=args.seed,
+            fixtures_dir=args.fixtures_dir,
+        )
+        out_path = Path(args.export_fingerprint)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps(fingerprint, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        env = fingerprint["environment"]
+        print(
+            f"EXPORTED | {len(fingerprint['datasets'])} datasets "
+            f"| python={env['python_version']} pandas={env['pandas_version']} "
+            f"numpy={env['numpy_version']} os={env['platform_system']} -> {out_path}"
+        )
+        return 0
+
+    if args.compare_fingerprints is not None:
+        loaded_fps = [
+            json.loads(Path(path).read_text(encoding="utf-8"))
+            for path in args.compare_fingerprints
+        ]
+        if len(loaded_fps) < 2:
+            parser.error("--compare-fingerprints requires at least 2 paths.")
+        mismatches = compare_fingerprints(loaded_fps)
+        env_labels = [
+            f"{fp['environment']['platform_system']}"
+            f"(py={fp['environment']['python_version']},"
+            f"pd={fp['environment']['pandas_version']})"
+            for fp in loaded_fps
+        ]
+        count = len(loaded_fps[0]["datasets"])
+        if mismatches:
+            print(f"MISMATCH | {len(mismatches)} issue(s) across {env_labels}")
+            for msg in mismatches:
+                print(f"  - {msg}")
+            return 1
+        print(
+            f"MATCH    | {count} datasets identical across {len(loaded_fps)} "
+            f"environments: {', '.join(env_labels)}"
+        )
+        return 0
 
     print(f"{'workload':<24} | {'rows':>9} | {'seed':>4} | sha256")
     print("-" * 112)

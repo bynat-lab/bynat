@@ -100,4 +100,26 @@ python -m benchmarks.compare.datasets --verify-fixtures
 
 # Generate 1,000,000-row datasets and print their hashes
 python -m benchmarks.compare.datasets --rows 1000000
+
+# Export a reproducibility fingerprint for cross-machine comparison
+python -m benchmarks.compare.datasets --export-fingerprint fingerprint.json
+
+# Compare two or more exported fingerprints (exits 0 on exact match, 1 otherwise)
+python -m benchmarks.compare.datasets --compare-fingerprints fp_a.json fp_b.json
 ```
+
+## Compatibility & Reproducibility Verification
+
+- **Verified locally (Windows):**
+  - `Python 3.11.16`, `pandas 2.2.3`, `numpy 1.26.4`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus exact round-trip verification of all 12 committed fixtures.
+  - `Python 3.13.2`, `pandas 2.3.3`, `numpy 2.3.4`: all 6 workloads at `10,000` and `100,000` rows, plus exact round-trip verification of all 12 committed fixtures.
+  - `Python 3.14.5`, `pandas 3.1.2`, `numpy 2.5.5`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus exact round-trip verification of all 12 committed fixtures.
+  - All verified environments produce identical schemas and SHA-256 hashes.
+- **Canonical hashing guarantees & limitations:**
+  - `hash_dataframe(df)` guarantees deterministic cross-version and cross-process SHA-256 digests for NumPy-backed `int64`, `float64`, `bool`, `object`, `category` (including `ordered` flag and category order), and `datetime64[ns]`.
+  - Pandas nullable extension dtypes (`Int64`, `boolean`) containing `pd.NA` are outside the benchmark schemas and are not supported by `hash_dataframe`.
+- **IEEE-754 `float64` round-trip note:**
+  - Fixture loading uses `Series.astype("float64")` rather than `pd.to_numeric` to avoid 1-ULP precision drift observed with `pandas 2.2.x`'s C `xstrtod` parser.
+- **Cross-machine verification (CI workflow):**
+  - [`.github/workflows/benchmark-reproducibility.yml`](../../.github/workflows/benchmark-reproducibility.yml) exports and compares all 6 runner fingerprints across `ubuntu-latest`, `macos-15`, and `windows-latest` for both `pandas 2.2.3` and `pandas 3.1.2` (failing explicitly if fewer or more than 6 fingerprint files are present).
+  - Remote runner execution is pending push to GitHub; local verification covers Windows only.

@@ -145,3 +145,42 @@ def test_unsupported_row_counts_raise_value_error(bad_rows: int) -> None:
 def test_unknown_workload_raises_value_error() -> None:
     with pytest.raises(ValueError, match="Unknown workload"):
         generate_dataset("nonexistent_workload", rows=10_000)
+
+
+def test_hash_dataframe_categorical_datetime_and_string_distinctions() -> None:
+    cat_ordered = pd.DataFrame(
+        {"c": pd.Categorical(["a", "b", None], categories=["a", "b"], ordered=True)}
+    )
+    cat_unordered = pd.DataFrame(
+        {"c": pd.Categorical(["a", "b", None], categories=["a", "b"], ordered=False)}
+    )
+    cat_reordered = pd.DataFrame(
+        {"c": pd.Categorical(["a", "b", None], categories=["b", "a"], ordered=True)}
+    )
+    assert hash_dataframe(cat_ordered) != hash_dataframe(cat_unordered)
+    assert hash_dataframe(cat_ordered) != hash_dataframe(cat_reordered)
+
+    dt_nat = pd.DataFrame(
+        {"t": pd.Series([pd.Timestamp("2022-01-01"), pd.NaT], dtype="datetime64[ns]")}
+    )
+    dt_non_null = pd.DataFrame(
+        {
+            "t": pd.Series(
+                [pd.Timestamp("2022-01-01"), pd.Timestamp("2022-01-02")],
+                dtype="datetime64[ns]",
+            )
+        }
+    )
+    dt_utc = pd.DataFrame(
+        {"t": dt_nat["t"].dt.tz_localize("UTC")}
+    )
+    assert hash_dataframe(dt_nat) != hash_dataframe(dt_non_null)
+    assert hash_dataframe(dt_nat) != hash_dataframe(dt_utc)
+
+    obj_none = pd.DataFrame({"s": pd.Series(["x", None], dtype="object")})
+    obj_nan = pd.DataFrame({"s": pd.Series(["x", np.nan], dtype="object")})
+    obj_na = pd.DataFrame({"s": pd.Series(["x", pd.NA], dtype="object")})
+    str_col = pd.DataFrame({"s": pd.Series(["x", pd.NA], dtype="string")})
+    assert hash_dataframe(obj_none) == hash_dataframe(obj_nan)
+    assert hash_dataframe(obj_none) == hash_dataframe(obj_na)
+    assert hash_dataframe(obj_none) != hash_dataframe(str_col)

@@ -19,6 +19,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from benchmarks.compare.redact import normalize_env_path, redact_run_metadata
+
 BASELINE_SCHEMA_VERSION: int = 1
 DEFAULT_BASELINE_PATH: Path = (
     Path(__file__).resolve().parents[1] / "results" / "baseline.json"
@@ -470,16 +472,21 @@ def refresh_baseline(
             }
         )
 
+    source_results_file = (
+        normalize_env_path(current_results_path)
+        if current_results_path.is_absolute()
+        else current_results_path.as_posix()
+    )
     baseline_payload: dict[str, Any] = {
         "schema_version": BASELINE_SCHEMA_VERSION,
         "baseline_release": release_version,
         "environment_type": environment_type,
         "provenance_note": provenance_note,
-        "source_results_file": current_results_path.as_posix(),
+        "source_results_file": source_results_file,
         "regression_threshold": DEFAULT_REGRESSION_THRESHOLD,
         "max_release_age": MAX_BASELINE_RELEASE_AGE,
         "claim_verdicts": dict(_CLAIM_VERDICTS),
-        "run": dict(run_info),
+        "run": redact_run_metadata(run_info),
         "machine": dict(current.get("machine") or {}),
         "software": dict(current.get("software") or {}),
         "cells": selected_cells,

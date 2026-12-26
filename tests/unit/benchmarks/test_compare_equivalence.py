@@ -43,7 +43,7 @@ def test_run_equivalence_suite_json_serializable_and_separates_statuses() -> Non
     counts = parsed["counts"]
     assert counts["failed"] == 0
     assert counts["passed"] >= 6
-    assert counts["unsupported"] == 28
+    assert counts["unsupported"] == 38
     assert counts["passed"] + counts["unsupported"] + counts["missing_dependency"] == len(
         parsed["results"]
     )
@@ -61,7 +61,7 @@ def test_cli_pandas_writes_valid_json_and_exits_zero(tmp_path: Path) -> None:
     assert out_json.is_file()
     report = json.loads(out_json.read_text(encoding="utf-8"))
     assert report["passed"] is True
-    assert report["counts"]["passed"] == 6
+    assert report["counts"]["passed"] == 7
     assert report["counts"]["failed"] == 0
 
 

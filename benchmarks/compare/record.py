@@ -28,6 +28,7 @@ import pandas as pd
 from benchmarks.compare.adapters import ADAPTERS, BenchmarkAdapter, get_adapter
 from benchmarks.compare.check_equivalence import check_workload_equivalence
 from benchmarks.compare.datasets import DEFAULT_FIXTURES_DIR, DEFAULT_SEED
+from benchmarks.compare.redact import normalize_env_path, redact_pyperf_file
 from benchmarks.compare.workloads import (
     ALL_LIBRARIES,
     WORKLOAD_CONTRACTS,
@@ -317,7 +318,7 @@ def collect_run_metadata(*, pyperf_config: dict[str, Any]) -> dict[str, Any]:
         import bynat
 
         if getattr(bynat, "__file__", None):
-            bynat_file = str(Path(bynat.__file__).resolve())
+            bynat_file = normalize_env_path(Path(bynat.__file__).resolve())
     except Exception:
         bynat_file = None
 
@@ -334,7 +335,9 @@ def collect_run_metadata(*, pyperf_config: dict[str, Any]) -> dict[str, Any]:
             from bynat._internal import _native_ext
 
             if getattr(_native_ext, "__file__", None):
-                native_ext_file = str(Path(_native_ext.__file__).resolve())
+                native_ext_file = normalize_env_path(
+                    Path(_native_ext.__file__).resolve()
+                )
     except Exception:
         pass
 
@@ -528,6 +531,7 @@ def _default_time_cell(
             f"pyperf worker failed for ({workload}, {rows}, {library}) "
             f"with exit code {completed.returncode}."
         )
+    redact_pyperf_file(raw_output)
     return _extract_pyperf_values(raw_output)
 
 
@@ -753,6 +757,10 @@ def record_benchmarks(
         "timing_counts": timing_counts,
         "results": [cell.to_dict() for cell in cells],
     }
+
+    if raw_dir.is_dir():
+        for raw_file in sorted(raw_dir.glob("*.pyperf.json")):
+            redact_pyperf_file(raw_file)
 
     results_path = output_dir / "results.json"
     results_path.write_text(

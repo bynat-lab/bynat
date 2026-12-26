@@ -11,7 +11,7 @@ For original claim definitions, thresholds, and falsification conditions, see [`
 | Claim / Workload | Scope | Threshold | Verified Ratio (`competitor / bynat`) | Verdict |
 |---|---|---|---:|---|
 | **Claim 2 — `keyword_extraction`** (`extract_keywords(..., remove_extracted=True)`) | `100,000` and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | **`18.96x`** (`100k`), **`16.46x`** (`500k`) | **`ESTABLISHED`** |
-| **Claim 1A — `grouped_outliers`** (`handle_outliers(..., hierarchy_cols=...)`) | `10,000`, `100,000`, and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | `1.27x` (`10k`), `1.17x` (`100k`), `1.17x` (`500k`) | **`NOT_ESTABLISHED`** |
+| **Claim 1A — `grouped_outliers`** (`handle_outliers(..., hierarchy_cols=...)`) | `10,000`, `100,000`, and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | `1.32x` (`10k`), `1.16x` (`100k`), `1.24x` (`500k`) *(`claim1_attribution/results.json`, `n=25`)* | **`NOT_ESTABLISHED`** |
 | **Sub-workload 1B — `grouped_mode_imputation`** | Exploratory only (not a claim) | N/A | `1.74x` (`10k`), `3.15x` (`100k`) vs. `pandas` | **`exploratory`** |
 
 - **Claim 2** does **not** apply at `10,000` rows (excluded from claim scope), does **not** apply when `remove_extracted=False`, requires the compiled C++20 native extension (`NATIVE_AVAILABLE=True`), and excludes `Polars` because Rust's `regex` engine rejects look-around patterns and diverges on punctuation-bounded tokens.
@@ -160,13 +160,42 @@ Results are grouped by comparability class. Do not combine tables or construct o
 
 *Cross-run note at `10,000` rows:* `native_polars_10k/results.json` also recorded `bynat` `46.26 ms` vs. `pandas` `499.52 ms` (`10.80x`, non-overlapping); `polars` failed equivalence there as well (`3,772` `title` diffs, `3,740` `body` diffs, `6` `skill` mask diffs). At `500,000` rows, `polars` diverged on `189,449` `title` rows, `185,849` `body` rows, and `456` `skill` rows.
 
-#### `grouped_outliers` (`handle_outliers(..., hierarchy_cols=...)`)
+#### `grouped_outliers` (`handle_outliers(..., hierarchy_cols=...)`) — Attribution Table
 
-| Rows | Source Artifact | `n` | Input Hash | `bynat` Median `[p25, p75]` (IQR) | `pandas 3.1.2` Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median `[p25, p75]` (IQR) | Ratio vs. `polars (pd rt)` | Non-Overlapping IQRs |
-|---:|---|---:|---|---|---|---:|---|---:|:---:|
-| `10,000` | `native_polars_10k/results.json` | 25 | `022de492dbe6...` | `13.51 ms` `[13.16, 13.63]` (`0.47 ms`) | `17.19 ms` `[17.07, 17.48]` (`0.41 ms`) | **`1.27x`** *(also `1.34x` in `native_claims`)* | `31.37 ms` `[30.69, 33.03]` (`2.34 ms`) | `2.32x` *(includes rt)* | Yes |
-| `100,000` | `native_polars_100k/results.json` | 25 | `aa2c43baf2b5...` | `111.02 ms` `[109.33, 118.14]` (`8.81 ms`) | `130.00 ms` `[128.45, 132.10]` (`3.65 ms`) | **`1.17x`** *(also `1.04x` in `native_claims`)* | `479.24 ms` `[343.61, 546.18]` (`202.57 ms`) | `4.32x` *(includes rt)* | Yes |
-| `500,000` | `native_claims_500k/results.json` | 9 | `b42c99681fda...` | `472.56 ms` `[461.15, 509.31]` (`48.16 ms`) | `553.12 ms` `[544.41, 576.16]` (`31.75 ms`) | **`1.17x`** | `1,922.49 ms` `[1,886.70, 1,962.72]` (`76.02 ms`) | `4.07x` *(includes rt)* | Yes |
+All Claim 1A verdicts use idiomatic vectorized `pandas` (`groupby.transform`) only. `pandas_loop` (explicit Python per-group loop using `.quantile()` without `.transform()`) is included solely to attribute implementation sensitivity and **must never** be substituted for idiomatic `pandas`.
+
+**Primary attribution run** (`benchmarks/compare/results/claim1_attribution/results.json`, `n = 25`, `processes=5`, `values=5`, `warmups=2`, `loops=1`, `affinity=0`, `NATIVE_AVAILABLE=True`):
+
+| Rows | Input Hash | `bynat` Median `[p25, p75]` (IQR) | `pandas` (idiomatic) Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `pandas_loop` Median `[p25, p75]` (IQR) | Ratio vs. `pandas_loop` | Eq Status | Non-Overlapping IQRs |
+|---:|---|---|---|---:|---|---:|---|:---:|
+| `10,000` | `022de492dbe6...` | `14.43 ms` `[14.03, 14.85]` (`0.82 ms`) | `19.06 ms` `[18.51, 20.10]` (`1.59 ms`) | **`1.32x`** | `607.74 ms` `[605.91, 616.02]` (`10.10 ms`) | `42.12x` | `passed` | Yes |
+| `100,000` | `aa2c43baf2b5...` | `123.90 ms` `[121.94, 131.92]` (`9.98 ms`) | `143.15 ms` `[141.78, 147.02]` (`5.23 ms`) | **`1.16x`** | `12,451.80 ms` `[12,385.91, 12,609.00]` (`223.09 ms`) | `100.50x` | `passed` | Yes |
+| `500,000` | `b42c99681fda...` | `439.54 ms` `[436.31, 450.62]` (`14.31 ms`) | `543.84 ms` `[537.46, 549.99]` (`12.53 ms`) | **`1.24x`** | `18,894.14 ms` `[18,820.46, 19,040.52]` (`220.05 ms`) | `42.99x` | `passed` | Yes |
+
+**Prior recorded runs (preserved for transparency; not overwritten):**
+
+| Rows | Source Artifact | `n` | `bynat` Median `[p25, p75]` (IQR) | `pandas 3.1.2` Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median `[p25, p75]` (IQR) | Ratio vs. `polars (pd rt)` |
+|---:|---|---:|---|---|---:|---|---:|
+| `10,000` | `benchmarks/compare/results/native_claims/results.json` | 25 | `12.75 ms` `[12.59, 12.95]` (`0.35 ms`) | `17.12 ms` `[17.03, 17.71]` (`0.68 ms`) | `1.34x` | *(not run)* | — |
+| `10,000` | `benchmarks/compare/results/native_polars_10k/results.json` | 25 | `13.51 ms` `[13.16, 13.63]` (`0.47 ms`) | `17.19 ms` `[17.07, 17.48]` (`0.41 ms`) | `1.27x` | `31.37 ms` `[30.69, 33.03]` (`2.34 ms`) | `2.32x` *(includes rt)* |
+| `100,000` | `benchmarks/compare/results/native_claims/results.json` | 25 | `110.28 ms` `[105.70, 112.02]` (`6.32 ms`) | `114.93 ms` `[113.50, 123.15]` (`9.65 ms`) | `1.04x` | *(not run)* | — |
+| `100,000` | `benchmarks/compare/results/native_polars_100k/results.json` | 25 | `111.02 ms` `[109.33, 118.14]` (`8.81 ms`) | `130.00 ms` `[128.45, 132.10]` (`3.65 ms`) | `1.17x` | `479.24 ms` `[343.61, 546.18]` (`202.57 ms`) | `4.32x` *(includes rt)* |
+| `500,000` | `benchmarks/compare/results/native_claims_500k/results.json` | 9 | `472.56 ms` `[461.15, 509.31]` (`48.16 ms`) | `553.12 ms` `[544.41, 576.16]` (`31.75 ms`) | `1.17x` | `1,922.49 ms` `[1,886.70, 1,962.72]` (`76.02 ms`) | `4.07x` *(includes rt)* |
+
+**Non-claim cardinality sensitivity probe (`grouped_outliers_200`, `100,000` rows, `200` distinct `company` groups instead of `2,000`):**
+
+Recorded in `benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json` (`n = 25`, `hash = 232e8e8c06df...`, `NATIVE_AVAILABLE=True`). **Not an official claim workload.**
+
+| Implementation | Eq Status | `n` | Median | `p25` | `p75` | IQR | Ratio vs. `bynat` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `bynat` | `reference` | 25 | `99.35 ms` | `97.71 ms` | `101.01 ms` | `3.30 ms` | `1.00x` |
+| `pandas` (idiomatic) | `passed` | 25 | `118.57 ms` | `115.58 ms` | `121.76 ms` | `6.18 ms` | `1.19x` |
+| `pandas_loop` | `passed` | 25 | `12,492.48 ms` | `12,439.95 ms` | `12,567.36 ms` | `127.42 ms` | `125.74x` |
+
+**Attribution interpretation:**
+- **Implementation choice (supported):** Replacing idiomatic vectorized `groupby.transform` (`1.16x`–`1.32x`) with an explicit Python per-group loop (`42.12x`–`100.50x`) demonstrates that `pandas` reference implementation style dramatically alters the reported speedup ratio.
+- **Dataset cardinality (weak effect):** Reducing deepest-level cardinality 10× (from `2,000` to `200` groups at `100,000` rows) moved the idiomatic-`pandas` ratio only from `1.16x` to `1.19x`, which does not explain a `2.11x`–`2.72x` gap.
+- **Hardware and library builds (untested / cannot be isolated here):** The December 25 report ran on a different machine (`Intel Core i7-9750H`, Windows 10, Python `3.14.4`) with `not recorded` script details and dataset parameters; hardware, thermal state, and build-flag differences cannot be isolated from this repository's runs. Consequently, the December 25 report must not be treated as equivalent to the current benchmark harness.
 
 ### (b) Exploratory Grouped Imputation (`grouped_mode_imputation`)
 

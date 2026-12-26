@@ -20,12 +20,14 @@ from benchmarks.compare.datasets import (
     FIXTURE_ROW_COUNTS,
     KEYWORD_LIST,
     generate_dataset,
+    generate_grouped_outliers,
     load_fixture,
 )
 
 ALL_LIBRARIES: tuple[str, ...] = (
     "bynat",
     "pandas",
+    "pandas_loop",
     "polars",
     "skrub",
     "feature-engine",
@@ -81,7 +83,7 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             "[Q1 - 1.5*IQR, Q3 + 1.5*IQR] at the deepest valid hierarchy level "
             "are replaced with NaN."
         ),
-        supported_libraries=("bynat", "pandas", "polars"),
+        supported_libraries=("bynat", "pandas", "pandas_loop", "polars"),
         unsupported_reasons={
             "skrub": (
                 "No cascading hierarchical grouped IQR outlier nulling primitive."
@@ -129,6 +131,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "polars"),
         unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
             "skrub": (
                 "No cascading hierarchical grouped mode imputation primitive."
             ),
@@ -173,6 +178,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "polars"),
         unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
             "skrub": (
                 "No deterministic keyword extraction with source-column token "
                 "removal and ordered priority matching."
@@ -224,6 +232,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "polars", "ydata-profiling"),
         unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
             "skrub": (
                 "TableReport is a lazy constructor that defers computation and "
                 "is not comparable to eager profiling."
@@ -302,6 +313,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "polars", "great-expectations"),
         unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
             "skrub": (
                 "Data preparation library only; does not provide rule-based "
                 "row-level validation reports."
@@ -348,6 +362,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "polars"),
         unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
             "missingno": (
                 "Visualization-only library producing matplotlib figures rather "
                 "than a structured missingness table."
@@ -369,6 +386,53 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             ),
         },
         notes="Exploratory workload per benchmarks/CLAIMS.md.",
+    ),
+    "grouped_outliers_200": WorkloadContract(
+        name="grouped_outliers_200",
+        claim_status="exploratory",
+        description=(
+            "Cardinality sensitivity probe for cascading hierarchical IQR "
+            "outlier nulling across ['country', 'title', 'company'] with "
+            "200 distinct 'company' groups instead of 2,000 (min_samples=5, "
+            "fallback_global=False)."
+        ),
+        target_columns=("salary", "bonus"),
+        parameters={
+            "hierarchy_cols": ["country", "title", "company"],
+            "min_samples": 5,
+            "fallback_global": False,
+            "iqr_multiplier": 1.5,
+            "company_cardinality": 200,
+        },
+        output_kind="dataframe",
+        output_description=(
+            "DataFrame with identical shape and columns; values outside "
+            "[Q1 - 1.5*IQR, Q3 + 1.5*IQR] at the deepest valid hierarchy level "
+            "are replaced with NaN."
+        ),
+        supported_libraries=("bynat", "pandas", "pandas_loop", "polars"),
+        unsupported_reasons={
+            "skrub": (
+                "No cascading hierarchical grouped IQR outlier nulling primitive."
+            ),
+            "feature-engine": (
+                "OutlierTrimmer/Winsorizer operate globally or via fit/transform "
+                "without cascading hierarchical group fallback."
+            ),
+            "ydata-profiling": (
+                "Profiling library only; does not perform grouped outlier nulling."
+            ),
+            "great-expectations": (
+                "Validation library only; does not transform or null outliers."
+            ),
+            "missingno": (
+                "Missing-data visualization library only; no outlier handling."
+            ),
+        },
+        notes=(
+            "Non-claim dataset-cardinality sensitivity probe (200 distinct "
+            "'company' groups instead of 2,000). Not an official performance claim."
+        ),
     ),
 }
 
@@ -400,6 +464,10 @@ def load_workload_input(
     falls back to :func:`benchmarks.compare.datasets.generate_dataset`.
     """
     get_workload_contract(workload)
+    if workload == "grouped_outliers_200":
+        return generate_grouped_outliers(
+            rows=rows, seed=seed, company_cardinality=200
+        )
     if use_fixture and seed == DEFAULT_SEED and rows in FIXTURE_ROW_COUNTS:
         fixture_path = fixtures_dir / f"{workload}_{rows}.csv.gz"
         if fixture_path.is_file():

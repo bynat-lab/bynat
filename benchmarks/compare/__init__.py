@@ -70,6 +70,17 @@ if TYPE_CHECKING:
         compute_timing_summary,
         record_benchmarks,
     )
+    from benchmarks.compare.redact import (
+        PYPERF_HOST_PLACEHOLDER,
+        PYPERF_INTERPRETER_PLACEHOLDER,
+        LeakFinding,
+        find_leaks,
+        normalize_env_path,
+        redact_pyperf_file,
+        redact_pyperf_payload,
+        redact_results_file,
+        redact_run_metadata,
+    )
     from benchmarks.compare.workloads import (
         ALL_LIBRARIES,
         WORKLOAD_CONTRACTS,
@@ -155,6 +166,18 @@ _GUARD_EXPORTS = (
     "refresh_baseline",
 )
 
+_REDACT_EXPORTS = (
+    "PYPERF_HOST_PLACEHOLDER",
+    "PYPERF_INTERPRETER_PLACEHOLDER",
+    "LeakFinding",
+    "find_leaks",
+    "normalize_env_path",
+    "redact_pyperf_file",
+    "redact_pyperf_payload",
+    "redact_results_file",
+    "redact_run_metadata",
+)
+
 _EXPORT_MODULES = {
     **dict.fromkeys(_DATASET_EXPORTS, "benchmarks.compare.datasets"),
     **dict.fromkeys(_WORKLOAD_EXPORTS, "benchmarks.compare.workloads"),
@@ -162,6 +185,7 @@ _EXPORT_MODULES = {
     **dict.fromkeys(_EQUIVALENCE_EXPORTS, "benchmarks.compare.check_equivalence"),
     **dict.fromkeys(_GUARD_EXPORTS, "benchmarks.compare.guard"),
     **dict.fromkeys(_RECORD_EXPORTS, "benchmarks.compare.record"),
+    **dict.fromkeys(_REDACT_EXPORTS, "benchmarks.compare.redact"),
 }
 
 __all__ = [
@@ -183,6 +207,8 @@ __all__ = [
     "KEYWORD_MAX_WORDS",
     "KEYWORD_MIN_WORDS",
     "MAX_BASELINE_RELEASE_AGE",
+    "PYPERF_HOST_PLACEHOLDER",
+    "PYPERF_INTERPRETER_PLACEHOLDER",
     "RESULT_SCHEMA_VERSION",
     "SUPPORTED_ROW_COUNTS",
     "WORKLOAD_CONTRACTS",
@@ -194,6 +220,7 @@ __all__ = [
     "ColumnSpec",
     "EquivalenceCheckResult",
     "EquivalenceStatus",
+    "LeakFinding",
     "WorkloadContract",
     "WorkloadSpec",
     "build_reproducibility_fingerprint",
@@ -206,6 +233,7 @@ __all__ = [
     "compare_fingerprints",
     "compare_outputs",
     "compute_timing_summary",
+    "find_leaks",
     "format_markdown_report",
     "generate_dataset",
     "generate_grouped_mode_imputation",
@@ -219,7 +247,12 @@ __all__ = [
     "hash_dataframe",
     "load_fixture",
     "load_workload_input",
+    "normalize_env_path",
     "record_benchmarks",
+    "redact_pyperf_file",
+    "redact_pyperf_payload",
+    "redact_results_file",
+    "redact_run_metadata",
     "refresh_baseline",
     "run_equivalence_suite",
     "write_all_fixtures",

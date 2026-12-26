@@ -529,14 +529,26 @@ def hash_dataframe(df: pd.DataFrame) -> str:
 def generate_grouped_outliers(
     rows: int = 100_000,
     seed: int = DEFAULT_SEED,
+    *,
+    company_cardinality: int = 2_000,
 ) -> tuple[pd.DataFrame, str]:
     """Generate the ``grouped_outliers`` benchmark dataset and its SHA-256 hash."""
     _validate_rows(rows)
+    if (
+        isinstance(company_cardinality, bool)
+        or not isinstance(company_cardinality, int)
+        or company_cardinality < 1
+    ):
+        raise ValueError(
+            f"company_cardinality must be a positive int, got {company_cardinality!r}."
+        )
     rng = np.random.default_rng(seed)
 
     country = _sample_object_groups(rng, [f"c{i}" for i in range(30)], rows)
     title = _sample_object_groups(rng, [f"t{i}" for i in range(200)], rows)
-    company = _sample_object_groups(rng, [f"k{i}" for i in range(2_000)], rows)
+    company = _sample_object_groups(
+        rng, [f"k{i}" for i in range(company_cardinality)], rows
+    )
 
     salary = _portable_lognormal(rng, rows, mean=10.0, sigma=1.0)
     salary[rng.random(rows) < 0.05] = np.nan

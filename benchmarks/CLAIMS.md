@@ -10,8 +10,8 @@
 
 ## 1. Defensible claims
 
-> **Phase 4 Evidence Status (2026-12-26):** See [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md) for the recorded Phase 4 native `pyperf` evidence and full caveats:
-> - **Claim 1A (`handle_outliers` with `hierarchy_cols`):** **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2` (`1.27x` at `10k`, `1.17x` at `100k`, `1.17x` at `500k` — below the `>= 1.5x` threshold); do not publish as an established `>= 1.5x` win over `pandas`.
+> **Phase 4 / Attribution Evidence Status (2026-12-27):** See [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md) for the recorded native `pyperf` evidence and full caveats:
+> - **Claim 1A (`handle_outliers` with `hierarchy_cols`):** **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2` (`1.32x` at `10k`, `1.16x` at `100k`, `1.24x` at `500k` in `benchmarks/compare/results/claim1_attribution/results.json`, `n = 25` each — below the `>= 1.5x` threshold at every claimed size); do not publish as an established `>= 1.5x` win over `pandas`. *(Prior recorded runs also measured `1.27x` / `1.34x` at `10k`, `1.04x` / `1.17x` at `100k`, and `1.17x` at `500k`.)*
 > - **Claim 2 (`extract_keywords(..., remove_extracted=True)` at `>= 100k` rows):** **`ESTABLISHED`** at both `100,000` (`18.96x`) and `500,000` (`16.46x`) rows against idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`, `Eq = OK`, non-overlapping IQRs).
 > - **Sub-workload 1B (`grouped_mode_imputation`):** Remains **`exploratory`** (not promoted to a claim).
 
@@ -61,7 +61,25 @@ Claim 1 covers two grouped hierarchical operations with **different current evid
 
 #### Exact publishable sentence (Claim 1)
 
-> With compiled C++20 native kernels active (`NATIVE_AVAILABLE=True`), `bynat`'s hierarchical IQR outlier handling (`df.bynat.handle_outliers(..., hierarchy_cols=...)`) is at least `1.5x` faster than equivalent `pandas` and `Polars` implementations across `10,000`–`500,000` rows (baseline: `2.11x`–`2.72x` vs. `pandas`, `2.25x`–`2.76x` vs. `polars (native)`, and `2.40x`–`3.00x` vs. `polars (pd rt)`, with `polars (native)` at `500,000` rows flagged for high variance `CV = 29.1%`). Hierarchical mode imputation (`df.bynat.fill_missing(..., strategy="mode", hierarchy_cols=...)`) is **not currently publishable as a `>= 1.5x` performance claim** — it loses to `Polars` at all sizes (`0.35x`–`0.50x` native; `0.42x`–`0.78x` round-trip) and measures `1.38x` (`100k`) and `1.23x` (`500k`) vs. `pandas` with `Eq = DIFF` at `10k` — and may only be added against `pandas` if the Phase 2+ harness achieves `>= 1.5x` with non-overlapping IQRs and `Eq = OK`.
+> **Claim 1A is NOT authorized as an external `>= 1.5x` performance claim against idiomatic `pandas`.** With compiled C++20 native kernels active (`NATIVE_AVAILABLE=True`), `bynat`'s hierarchical IQR outlier handling (`df.bynat.handle_outliers(..., hierarchy_cols=...)`) measures `1.32x` (`10,000` rows), `1.16x` (`100,000` rows), and `1.24x` (`500,000` rows) against idiomatic vectorized `pandas 3.1.2` (`groupby.transform`) in `benchmarks/compare/results/claim1_attribution/results.json` (`n = 25`, `Eq = OK`, non-overlapping IQRs) — below the required `>= 1.5x` threshold at every size. Hierarchical mode imputation (`df.bynat.fill_missing(..., strategy="mode", hierarchy_cols=...)`) also remains exploratory and is **not** publishable as a `>= 1.5x` performance claim.
+
+#### Attribution of the December 25 historical figures vs. current harness measurements
+
+The December 25, 2026 competitor report (historical evidence only; see table above) reported `2.23x` (`10k`), `2.11x` (`100k`), and `2.72x` (`500k`) for `handle_outliers(..., hierarchy_cols=...)` against `pandas 3.1.2`. Those figures cannot be reproduced from this repository because the competitor call script (`benchmarks/competitors/run_benchmarks.py`) and exact dataset parameters (column names, group cardinalities, `min_samples`, `fallback_global`, outlier rate) were `not recorded` in the PDF, and the measurements ran on different hardware (`Intel Core i7-9750H`, Windows 10, Python `3.14.4`).
+
+Controlled native attribution runs (`benchmarks/compare/results/claim1_attribution/results.json`, `n = 25`, `processes=5`, `values=5`, `warmups=2`, `loops=1`, `affinity=0`, `NATIVE_AVAILABLE=True`, `Eq = OK`) separate two candidate explanations:
+
+- **Idiomatic `pandas` (`groupby.transform`):** `1.32x` (`10k`), `1.16x` (`100k`), `1.24x` (`500k`) — **`NOT_ESTABLISHED`** (`< 1.5x` at every size).
+- **Explicit per-group loop `pandas_loop` (attribution reference only, never eligible for Claim 1A verdict):** `42.12x` (`10k`), `100.50x` (`100k`), `42.99x` (`500k`).
+- **Cardinality sensitivity probe (`grouped_outliers_200`, `100k` rows, 200 vs. 2,000 `company` groups, `benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json`, `n = 25`, non-claim):** `1.19x` vs. idiomatic `pandas` (`125.74x` vs. `pandas_loop`), compared with `1.16x` at 2,000 groups.
+
+The gap between `pandas` (`1.16x`–`1.32x`) and `pandas_loop` (`42.12x`–`100.50x`) demonstrates that how the `pandas` reference is written can swing the measured speedup ratio by more than an order of magnitude, whereas reducing deepest-level cardinality 10× (2,000 → 200) shifted the idiomatic `pandas` ratio by only `0.03x`. The December 25 `2.11x`–`2.72x` range sits far closer to idiomatic `pandas` than to `pandas_loop`, suggesting a partially less-vectorized baseline or hardware/build difference; because the Dec 25 script and machine are unavailable, those historical numbers remain preserved as historical context only and do **not** establish Claim 1A.
+
+*Prior repository run reconciliation (all `grouped_outliers`, idiomatic `pandas`):*
+- `10,000` rows: `1.32x` (`claim1_attribution/results.json`, `n=25`) vs. `1.27x` (`native_polars_10k/results.json`, `n=25`) and `1.34x` (`native_claims/results.json`, `n=25`).
+- `100,000` rows: `1.16x` (`claim1_attribution/results.json`, `n=25`) vs. `1.17x` (`native_polars_100k/results.json`, `n=25`) and `1.04x` (`native_claims/results.json`, `n=25`).
+- `500,000` rows: `1.24x` (`claim1_attribution/results.json`, `n=25`) vs. `1.17x` (`native_claims_500k/results.json`, `n=9`).
+- `claim1_attribution/results.json` governs the Claim 1A verdict because it uses uniform `n = 25` replicates across all three sizes alongside both `pandas` reference implementations; every run agrees that Claim 1A is `< 1.5x` (`NOT_ESTABLISHED`).
 
 #### Acceptance threshold for future benchmark runs (Phase 2+ harness)
 

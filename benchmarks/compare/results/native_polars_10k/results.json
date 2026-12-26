@@ -812,9 +812,9 @@
     }
   ],
   "run": {
-    "bynat_file": "C:\\Users\\bido7\\.gemini\\antigravity-cli\\brain\\7207434f-2c90-4adc-9436-b3c691d71b22\\scratch\\bench-native-venv\\Lib\\site-packages\\bynat\\__init__.py",
+    "bynat_file": "Lib/site-packages/bynat/__init__.py",
     "bynat_native_available": true,
-    "bynat_native_ext_file": "C:\\Users\\bido7\\.gemini\\antigravity-cli\\brain\\7207434f-2c90-4adc-9436-b3c691d71b22\\scratch\\bench-native-venv\\Lib\\site-packages\\bynat\\_internal\\_native_ext.cp314-win_amd64.pyd",
+    "bynat_native_ext_file": "Lib/site-packages/bynat/_internal/_native_ext.cp314-win_amd64.pyd",
     "bynat_native_status": "loaded",
     "bynat_version": "0.7.0",
     "harness_git_dirty": true,

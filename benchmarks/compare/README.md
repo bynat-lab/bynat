@@ -208,3 +208,19 @@ python -m benchmarks.compare.record --workloads grouped_outliers keyword_extract
 ### Outstanding Environment Note
 
 - The Phase 2.1 `macos-15` runner capacity limitation observed on commit `e13b817` remains unresolved pending runner availability.
+
+## Artifact Redaction & Leak Detection
+
+Committed benchmark artifacts must never contain machine-specific absolute paths, user-profile directories, or hostnames:
+
+- Raw `pyperf` files (`*.pyperf.json`) replace `metadata.python_executable` with `"<interpreter>"` and `metadata.hostname` with `"<host>"`, serialized as single-line sorted compact JSON with a single trailing LF newline.
+- `results.json` and `benchmarks/results/baseline.json` normalize `run.bynat_file` and `run.bynat_native_ext_file` to environment-relative forward-slash paths (relative to `sys.prefix` when inside the active environment, otherwise the final two path components).
+- `benchmarks/compare/record.py` redacts raw files immediately after each worker finishes and runs a final redaction pass across `raw/*.pyperf.json` before writing `results.json`.
+- `benchmarks/compare/guard.py` redacts `run` and normalizes `source_results_file` whenever a baseline is refreshed.
+- `.github/workflows/bench.yml` runs the leak detector using only the standard library before installing benchmark dependencies.
+
+Run the leak detector manually with:
+
+```bash
+python -m benchmarks.compare.redact --check benchmarks/compare/results benchmarks/results/baseline.json
+```

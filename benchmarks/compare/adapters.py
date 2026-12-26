@@ -233,7 +233,7 @@ class BynatAdapter(BenchmarkAdapter):
             validate,
         )
 
-        if workload == "grouped_outliers":
+        if workload in ("grouped_outliers", "grouped_outliers_200"):
             params = WORKLOAD_CONTRACTS[workload].parameters
             out = df.bynat.handle_outliers(
                 *WORKLOAD_CONTRACTS[workload].target_columns,
@@ -343,8 +343,8 @@ class PandasAdapter(BenchmarkAdapter):
     def _execute(
         self, workload: str, df: pd.DataFrame
     ) -> tuple[Any, tuple[str, ...]]:
-        if workload == "grouped_outliers":
-            return self._grouped_outliers(df), ()
+        if workload in ("grouped_outliers", "grouped_outliers_200"):
+            return self._grouped_outliers(df, workload), ()
         if workload == "grouped_mode_imputation":
             return self._grouped_mode_imputation(df), ()
         if workload == "keyword_extraction":
@@ -357,8 +357,10 @@ class PandasAdapter(BenchmarkAdapter):
             return self._missing_value_report(df), ()
         raise ValueError(f"Unhandled workload {workload!r}")
 
-    def _grouped_outliers(self, df: pd.DataFrame) -> pd.DataFrame:
-        contract = WORKLOAD_CONTRACTS["grouped_outliers"]
+    def _grouped_outliers(
+        self, df: pd.DataFrame, workload: str = "grouped_outliers"
+    ) -> pd.DataFrame:
+        contract = WORKLOAD_CONTRACTS[workload]
         hierarchy = list(contract.parameters["hierarchy_cols"])
         min_samples = int(contract.parameters["min_samples"])
         iqr_mult = float(contract.parameters["iqr_multiplier"])
@@ -631,8 +633,8 @@ class PolarsAdapter(BenchmarkAdapter):
 
         pdf = pl.from_pandas(df)
 
-        if workload == "grouped_outliers":
-            return self._grouped_outliers(pl, pdf, df), ()
+        if workload in ("grouped_outliers", "grouped_outliers_200"):
+            return self._grouped_outliers(pl, pdf, df, workload), ()
         if workload == "grouped_mode_imputation":
             return self._grouped_mode_imputation(pl, pdf, df), ()
         if workload == "keyword_extraction":
@@ -646,9 +648,13 @@ class PolarsAdapter(BenchmarkAdapter):
         raise ValueError(f"Unhandled workload {workload!r}")
 
     def _grouped_outliers(
-        self, pl: Any, pdf: Any, orig_df: pd.DataFrame
+        self,
+        pl: Any,
+        pdf: Any,
+        orig_df: pd.DataFrame,
+        workload: str = "grouped_outliers",
     ) -> pd.DataFrame:
-        contract = WORKLOAD_CONTRACTS["grouped_outliers"]
+        contract = WORKLOAD_CONTRACTS[workload]
         hierarchy = list(contract.parameters["hierarchy_cols"])
         min_samples = int(contract.parameters["min_samples"])
         iqr_mult = float(contract.parameters["iqr_multiplier"])
@@ -1096,6 +1102,56 @@ class GreatExpectationsAdapter(BenchmarkAdapter):
         return {"passed": bool(res.success), "rules": rules_out}, ()
 
 
+class PandasLoopAdapter(BenchmarkAdapter):
+    """Explicit per-group loop pandas reference for grouped-outlier attribution."""
+
+    name = "pandas_loop"
+    package_name = "pandas"
+
+    def _execute(
+        self, workload: str, df: pd.DataFrame
+    ) -> tuple[Any, tuple[str, ...]]:
+        if workload not in ("grouped_outliers", "grouped_outliers_200"):
+            raise ValueError(f"Unhandled workload {workload!r}")
+        contract = WORKLOAD_CONTRACTS[workload]
+        hierarchy = list(contract.parameters["hierarchy_cols"])
+        min_samples = int(contract.parameters["min_samples"])
+        iqr_mult = float(contract.parameters["iqr_multiplier"])
+
+        out = df.copy()
+        for col in contract.target_columns:
+            processed = pd.Series(False, index=df.index)
+            for depth in range(len(hierarchy), 0, -1):
+                group_cols = hierarchy[:depth]
+                series = out[col]
+                grouped = series.groupby(
+                    [df[g] for g in group_cols],
+                    sort=False,
+                    dropna=False,
+                    observed=True,
+                )
+                for _, group_series in grouped:
+                    if int(group_series.count()) < min_samples:
+                        continue
+                    idx = group_series.index
+                    unprocessed = ~processed.loc[idx]
+                    if bool(unprocessed.any()):
+                        q1 = float(group_series.quantile(0.25))
+                        q3 = float(group_series.quantile(0.75))
+                        iqr = q3 - q1
+                        lower = q1 - iqr_mult * iqr
+                        upper = q3 + iqr_mult * iqr
+                        is_outlier = (
+                            unprocessed
+                            & group_series.notna()
+                            & ((group_series < lower) | (group_series > upper))
+                        )
+                        if bool(is_outlier.any()):
+                            out.loc[idx[is_outlier], col] = np.nan
+                    processed.loc[idx] = True
+        return out, ()
+
+
 class MissingnoAdapter(BenchmarkAdapter):
     """Adapter for ``missingno`` (visualization-only; no tabular summary API)."""
 
@@ -1106,6 +1162,7 @@ class MissingnoAdapter(BenchmarkAdapter):
 ADAPTERS: dict[str, BenchmarkAdapter] = {
     "bynat": BynatAdapter(),
     "pandas": PandasAdapter(),
+    "pandas_loop": PandasLoopAdapter(),
     "polars": PolarsAdapter(),
     "skrub": SkrubAdapter(),
     "feature-engine": FeatureEngineAdapter(),
@@ -1137,6 +1194,7 @@ __all__ = [
     "GreatExpectationsAdapter",
     "MissingnoAdapter",
     "PandasAdapter",
+    "PandasLoopAdapter",
     "PolarsAdapter",
     "SkrubAdapter",
     "YDataProfilingAdapter",

@@ -23,8 +23,9 @@ pytestmark = pytest.mark.unit
 
 
 def test_workload_contracts_match_dataset_specs() -> None:
-    assert set(WORKLOAD_CONTRACTS.keys()) == set(WORKLOAD_SPECS.keys())
-    assert len(WORKLOAD_CONTRACTS) == 6
+    expected = set(WORKLOAD_SPECS.keys()) | {"grouped_outliers_200"}
+    assert set(WORKLOAD_CONTRACTS.keys()) == expected
+    assert len(WORKLOAD_CONTRACTS) == 7
 
 
 def test_claim_status_discipline() -> None:
@@ -38,6 +39,7 @@ def test_claim_status_discipline() -> None:
     }
     assert claim_workloads == {"grouped_outliers", "keyword_extraction"}
     assert exploratory_workloads == {
+        "grouped_outliers_200",
         "grouped_mode_imputation",
         "profiling",
         "six_rule_validation",

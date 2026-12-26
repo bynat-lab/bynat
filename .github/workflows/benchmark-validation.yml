@@ -1,0 +1,205 @@
+name: Benchmark Validation (Ubuntu 24.04 Native)
+
+on:
+  workflow_dispatch:
+    inputs:
+      processes_10k_100k:
+        description: "pyperf process count for 10k and 100k row workloads"
+        required: false
+        default: "5"
+        type: string
+      values_10k_100k:
+        description: "pyperf values per process for 10k and 100k row workloads"
+        required: false
+        default: "5"
+        type: string
+      processes_500k:
+        description: "pyperf process count for 500k row workloads"
+        required: false
+        default: "3"
+        type: string
+      values_500k:
+        description: "pyperf values per process for 500k row workloads"
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate-native-claims:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14.5"
+
+      - name: Install Linux native build tools
+        run: |
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y cmake ninja-build
+          fi
+
+      - name: Record host and toolchain provenance
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          {
+            echo "=== /etc/os-release ==="
+            cat /etc/os-release
+            echo
+            echo "=== uname -a ==="
+            uname -a
+            echo
+            echo "=== lscpu ==="
+            lscpu
+            echo
+            echo "=== free -h ==="
+            free -h
+            echo
+            echo "=== g++ --version ==="
+            g++ --version
+            echo
+            echo "=== cmake --version ==="
+            cmake --version
+            echo
+            echo "=== python --version ==="
+            python --version
+            echo
+            echo "=== cpu scaling_governor ==="
+            if [ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ]; then
+              cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+            else
+              echo "unavailable"
+            fi
+          } > "$GITHUB_WORKSPACE/out/environment_info.txt"
+
+      - name: Build and install isolated native wheel
+        run: |
+          python -m venv /tmp/bench-native-venv
+          /tmp/bench-native-venv/bin/python -m pip install --upgrade pip
+          BYNAT_REQUIRE_NATIVE=1 /tmp/bench-native-venv/bin/python -m pip install --no-editable . "pandas==3.1.2" "numpy==2.5.5" "pyperf==2.11.0" "psutil==7.2.2"
+          /tmp/bench-native-venv/bin/python -c '
+          import os, pathlib, sysconfig
+          purelib = pathlib.Path(sysconfig.get_path("purelib"))
+          pth = purelib / "zz_repo_benchmarks.pth"
+          pth.write_text(os.environ["GITHUB_WORKSPACE"] + "\n", encoding="utf-8")
+          written = pth.read_text(encoding="utf-8").strip()
+          print(f"Wrote {pth} -> {written}")
+          '
+
+      - name: Verify native provenance and runtime kernel dispatch
+        run: |
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -c '
+          import os
+          import pathlib
+          import bynat
+          import bynat._internal.native_kernels as nk
+          import bynat.cleaning._internal.hierarchy as hierarchy
+          import bynat.cleaning._internal.matching as matching
+          from benchmarks.compare.adapters import ADAPTERS
+          from benchmarks.compare.workloads import load_workload_input
+
+          bynat_file = pathlib.Path(bynat.__file__).resolve()
+          import bynat._internal._native_ext as ext
+          assert "/tmp/bench-native-venv/" in str(bynat_file), f"bynat shadowed: {bynat_file}"
+          assert nk.NATIVE_AVAILABLE is True, f"NATIVE_AVAILABLE={nk.NATIVE_AVAILABLE!r}"
+          assert nk.NATIVE_LOAD_STATUS == "loaded", f"NATIVE_LOAD_STATUS={nk.NATIVE_LOAD_STATUS!r}"
+          assert ext.__file__ is not None, "_native_ext missing"
+          ext_file = pathlib.Path(ext.__file__).resolve()
+          assert ext_file.suffix == ".so", f"Expected .so extension, got {ext_file}"
+          assert "site-packages" in ext_file.parts, f"_native_ext not in site-packages: {ext_file}"
+
+          counts = {
+              "native_grouped_iqr_outliers": 0,
+              "native_first_literal_matches": 0,
+              "native_remove_literal_keywords": 0,
+          }
+
+          def wrap(module, attr):
+              orig = getattr(module, attr)
+              def wrapped(*args, **kwargs):
+                  counts[attr] += 1
+                  return orig(*args, **kwargs)
+              setattr(module, attr, wrapped)
+
+          wrap(hierarchy, "native_grouped_iqr_outliers")
+          wrap(matching, "native_first_literal_matches")
+          wrap(matching, "native_remove_literal_keywords")
+
+          adapter = ADAPTERS["bynat"]
+          for workload in ("grouped_outliers", "keyword_extraction"):
+              df, _ = load_workload_input(workload, rows=10000)
+              result = adapter.run(workload, df)
+              assert result.status == "ok", f"{workload} failed: {result.status} {result.reason}"
+
+          for name, count in counts.items():
+              assert count > 0, f"Expected {name} to be called, got {count}"
+
+          lines = [
+              f"bynat.__file__={bynat_file}",
+              f"NATIVE_AVAILABLE={nk.NATIVE_AVAILABLE}",
+              f"NATIVE_LOAD_STATUS={nk.NATIVE_LOAD_STATUS}",
+              f"_native_ext.__file__={ext_file}",
+          ]
+          for name, count in counts.items():
+              lines.append(f"call_count.{name}={count}")
+          output = "\n".join(lines) + "\n"
+          print(output, end="")
+          out_path = pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "out" / "native_dispatch.txt"
+          out_path.write_text(output, encoding="utf-8")
+          '
+
+      - name: Run Phase 3 equivalence check
+        run: |
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.check_equivalence \
+            --workloads grouped_outliers keyword_extraction \
+            --rows 10000 \
+            --libraries pandas
+
+      - name: Run native pyperf benchmarks (10k and 100k rows)
+        run: |
+          set -o pipefail
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.record \
+            --require-native \
+            --workloads grouped_outliers keyword_extraction \
+            --rows 10000 100000 \
+            --libraries pandas \
+            --processes "${{ inputs.processes_10k_100k }}" \
+            --values "${{ inputs.values_10k_100k }}" \
+            --warmups 2 \
+            --loops 1 \
+            --affinity 0 \
+            --output-dir "$GITHUB_WORKSPACE/out/ubuntu_24_04_claims_10k_100k" \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/pyperf_10k_100k.log"
+
+      - name: Run native pyperf benchmarks (500k rows)
+        run: |
+          set -o pipefail
+          cd /tmp
+          /tmp/bench-native-venv/bin/python -m benchmarks.compare.record \
+            --require-native \
+            --workloads grouped_outliers keyword_extraction \
+            --rows 500000 \
+            --libraries pandas \
+            --processes "${{ inputs.processes_500k }}" \
+            --values "${{ inputs.values_500k }}" \
+            --warmups 1 \
+            --loops 1 \
+            --affinity 0 \
+            --output-dir "$GITHUB_WORKSPACE/out/ubuntu_24_04_claims_500k" \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/pyperf_500k.log"
+
+      - name: Upload benchmark validation artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ubuntu-24-04-native-claim-benchmarks
+          path: out/

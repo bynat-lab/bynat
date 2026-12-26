@@ -10,6 +10,11 @@
 
 ## 1. Defensible claims
 
+> **Phase 4 Evidence Status (2026-12-26):** See [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md) for the recorded Phase 4 native `pyperf` evidence and full caveats:
+> - **Claim 1A (`handle_outliers` with `hierarchy_cols`):** **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2` (`1.27x` at `10k`, `1.17x` at `100k`, `1.17x` at `500k` — below the `>= 1.5x` threshold); do not publish as an established `>= 1.5x` win over `pandas`.
+> - **Claim 2 (`extract_keywords(..., remove_extracted=True)` at `>= 100k` rows):** **`ESTABLISHED`** at both `100,000` (`18.96x`) and `500,000` (`16.46x`) rows against idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`, `Eq = OK`, non-overlapping IQRs).
+> - **Sub-workload 1B (`grouped_mode_imputation`):** Remains **`exploratory`** (not promoted to a claim).
+
 Only **two** external performance claims are authorized for `bynat`. Any other workload or competitor comparison must not be advertised as a performance advantage.
 
 ### Claim 1: Grouped operations

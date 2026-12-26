@@ -110,16 +110,20 @@ python -m benchmarks.compare.datasets --compare-fingerprints fp_a.json fp_b.json
 
 ## Compatibility & Reproducibility Verification
 
-- **Verified locally (Windows):**
-  - `Python 3.11.16`, `pandas 2.2.3`, `numpy 1.26.4`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus exact round-trip verification of all 12 committed fixtures.
-  - `Python 3.13.2`, `pandas 2.3.3`, `numpy 2.3.4`: all 6 workloads at `10,000` and `100,000` rows, plus exact round-trip verification of all 12 committed fixtures.
-  - `Python 3.14.5`, `pandas 3.1.2`, `numpy 2.5.5`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus exact round-trip verification of all 12 committed fixtures.
-  - All verified environments produce identical schemas and SHA-256 hashes.
-- **Canonical hashing guarantees & limitations:**
-  - `hash_dataframe(df)` guarantees deterministic cross-version and cross-process SHA-256 digests for NumPy-backed `int64`, `float64`, `bool`, `object`, `category` (including `ordered` flag and category order), and `datetime64[ns]`.
-  - Pandas nullable extension dtypes (`Int64`, `boolean`) containing `pd.NA` are outside the benchmark schemas and are not supported by `hash_dataframe`.
-- **IEEE-754 `float64` round-trip note:**
+- **Cross-machine CI verification (GitHub Actions):**
+  - Workflow: [`.github/workflows/benchmark-reproducibility.yml`](../../.github/workflows/benchmark-reproducibility.yml)
+  - Verified on commit `4c49325` ([run `51970313854`](https://github.com/bynat-lab/bynat/actions/runs/51970313854)): all 6 runner jobs (`34 passed`, 12/12 fixtures verified each) and the 6-fingerprint comparison job passed (`MATCH | 12 datasets identical across 6 environments`):
+    - `ubuntu-latest` (`Linux`): `Python 3.13.18`, `pandas 2.2.3` & `3.1.2`, `numpy 2.5.5`
+    - `macos-15` (`Darwin`, arm64): `Python 3.13.17`, `pandas 2.2.3` & `3.1.2`, `numpy 2.5.5`
+    - `windows-latest` (`Windows`): `Python 3.13.17`, `pandas 2.2.3` & `3.1.2`, `numpy 2.5.5`
+- **Additional local cross-version verification (Windows):**
+  - `Python 3.11.16`, `pandas 2.2.3`, `numpy 1.26.4`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus 12/12 committed fixtures.
+  - `Python 3.13.2`, `pandas 2.3.3`, `numpy 2.3.4`: all 6 workloads at `10,000` and `100,000` rows, plus 12/12 committed fixtures.
+  - `Python 3.14.5`, `pandas 3.1.2`, `numpy 2.5.5`: all 6 workloads at `10,000`, `100,000`, and `1,000,000` rows, plus 12/12 committed fixtures.
+- **Cross-OS determinism details:**
+  - Normal and lognormal columns use pure IEEE-754 elementwise NumPy helpers (`_portable_log`, `_portable_exp`, `_portable_normal`, `_portable_lognormal`) rather than platform `libm`-backed `rng.normal`/`rng.lognormal` so generated `float64` values are bit-for-bit identical across Linux (glibc), macOS (Apple libSystem/arm64), and Windows (UCRT).
   - Fixture loading uses `Series.astype("float64")` rather than `pd.to_numeric` to avoid 1-ULP precision drift observed with `pandas 2.2.x`'s C `xstrtod` parser.
-- **Cross-machine verification (CI workflow):**
-  - [`.github/workflows/benchmark-reproducibility.yml`](../../.github/workflows/benchmark-reproducibility.yml) exports and compares all 6 runner fingerprints across `ubuntu-latest`, `macos-15`, and `windows-latest` for both `pandas 2.2.3` and `pandas 3.1.2` (failing explicitly if fewer or more than 6 fingerprint files are present).
-  - Remote runner execution is pending push to GitHub; local verification covers Windows only.
+- **Canonical hashing guarantees & remaining limitations:**
+  - `hash_dataframe(df)` guarantees deterministic cross-version, cross-process, and cross-OS SHA-256 digests for NumPy-backed `int64`, `float64`, `bool`, `object`, `category` (including `ordered` flag and category order), and `datetime64[ns]`.
+  - Pandas nullable extension dtypes (`Int64`, `boolean`) containing `pd.NA` are outside the benchmark schemas and are not supported by `hash_dataframe`.
+  - Remote CI compares the 12 committed fixtures (`10,000` and `100,000` rows × 6 workloads); `1,000,000`-row datasets are verified locally across `pandas 2.2.3` and `3.1.2` and are not committed as fixtures.

@@ -305,24 +305,46 @@ def _read_power_plan_or_governor() -> str | None:
 
 
 def collect_run_metadata(*, pyperf_config: dict[str, Any]) -> dict[str, Any]:
-    """Collect git, bynat, and pyperf configuration metadata for a benchmark run."""
-    git_sha = _safe_run_cmd(["git", "rev-parse", "HEAD"])
-    git_status = _safe_run_cmd(["git", "status", "--porcelain"])
+    """Collect git, bynat, native-extension, and pyperf configuration metadata."""
+    repo_root = str(Path(__file__).resolve().parents[2])
+    git_sha = _safe_run_cmd(["git", "-C", repo_root, "rev-parse", "HEAD"])
+    git_status = _safe_run_cmd(["git", "-C", repo_root, "status", "--porcelain"])
     git_dirty: bool | None = None if git_status is None else bool(git_status)
 
-    native_available: bool | None = None
+    bynat_file: str | None = None
     try:
-        from bynat._internal.native_kernels import NATIVE_AVAILABLE
+        import bynat
 
-        native_available = bool(NATIVE_AVAILABLE)
+        if getattr(bynat, "__file__", None):
+            bynat_file = str(Path(bynat.__file__).resolve())
     except Exception:
-        native_available = None
+        bynat_file = None
+
+    native_available: bool | None = None
+    native_status: str | None = None
+    native_ext_file: str | None = None
+    try:
+        from bynat._internal import native_kernels
+
+        native_available = bool(native_kernels.NATIVE_AVAILABLE)
+        raw_status = getattr(native_kernels, "NATIVE_LOAD_STATUS", None)
+        native_status = None if raw_status is None else str(raw_status)
+        if native_available:
+            from bynat._internal import _native_ext
+
+            if getattr(_native_ext, "__file__", None):
+                native_ext_file = str(Path(_native_ext.__file__).resolve())
+    except Exception:
+        pass
 
     return {
         "harness_git_sha": git_sha or None,
         "harness_git_dirty": git_dirty,
         "bynat_version": get_adapter("bynat").version(),
+        "bynat_file": bynat_file,
         "bynat_native_available": native_available,
+        "bynat_native_status": native_status,
+        "bynat_native_ext_file": native_ext_file,
         "pyperf_config": dict(pyperf_config),
     }
 
@@ -523,10 +545,20 @@ def record_benchmarks(
     warmups: int = DEFAULT_PYPERF_WARMUPS,
     loops: int = DEFAULT_PYPERF_LOOPS,
     affinity: str | None = None,
+    require_native: bool = False,
     adapters: Mapping[str, BenchmarkAdapter] | None = None,
     time_cell_fn: TimeCellFn | None = None,
 ) -> dict[str, Any]:
     """Run equivalence-gated ``pyperf`` benchmarks and persist ``results.json``."""
+    if require_native:
+        from bynat._internal import native_kernels
+
+        if not bool(native_kernels.NATIVE_AVAILABLE):
+            raise RuntimeError(
+                "Native extension required (--require-native) but "
+                "bynat._internal.native_kernels.NATIVE_AVAILABLE is False."
+            )
+
     selected_workloads = (
         list(WORKLOAD_CONTRACTS.keys()) if workloads is None else list(workloads)
     )
@@ -545,6 +577,7 @@ def record_benchmarks(
         "loops": loops,
         "affinity": affinity,
         "affinity_applied": affinity_applied,
+        "require_native": require_native,
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -741,6 +774,7 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--warmups", type=int, default=DEFAULT_PYPERF_WARMUPS)
     parser.add_argument("--loops", type=int, default=DEFAULT_PYPERF_LOOPS)
     parser.add_argument("--affinity", type=str, default=None)
+    parser.add_argument("--require-native", action="store_true")
     parser.add_argument("--no-fixtures", action="store_true")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--fixtures-dir", type=Path, default=DEFAULT_FIXTURES_DIR)
@@ -777,6 +811,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         warmups=args.warmups,
         loops=args.loops,
         affinity=args.affinity,
+        require_native=args.require_native,
     )
     tc = report["timing_counts"]
     ec = report["equivalence_gate"]["counts"]

@@ -266,7 +266,10 @@ class BynatAdapter(BenchmarkAdapter):
 
         if workload == "profiling":
             report = bynat.profiling.profile(df)
-            return _normalize_profile_from_bynat(report), ()
+            return _normalize_profile_from_bynat(report), (
+                "bynat.profiling.profile() computes full quartiles, outlier counts, "
+                "memory, and top-N tables beyond the shared profile_summary subset.",
+            )
 
         if workload == "six_rule_validation":
             rules_spec = _validation_rules_spec()
@@ -312,13 +315,21 @@ class BynatAdapter(BenchmarkAdapter):
                     "failed_count": len(positions),
                     "failed_positions": positions,
                 }
-            return {"passed": bool(val_report.passed), "rules": rules_out}, ()
+            return {"passed": bool(val_report.passed), "rules": rules_out}, (
+                "bynat.validation.validate() executes a declarative validation "
+                "framework with Violation/CheckResult/ValidationReport construction "
+                "vs bare imperative boolean masks in pandas.",
+            )
 
         if workload == "missing_value_report":
             report = df.bynat.profile()
             cols = [str(c) for c in df.columns]
             null_counts = [int(report.columns[c].missing_count) for c in cols]
-            return _missing_summary_frame(cols, null_counts, len(df)), ()
+            return _missing_summary_frame(cols, null_counts, len(df)), (
+                "bynat has no standalone missingness-only API; adapter delegates "
+                "to full df.bynat.profile() and extracts missing_count (asymmetric "
+                "workload vs pandas df.isna().sum()).",
+            )
 
         raise ValueError(f"Unhandled workload {workload!r}")
 
@@ -405,6 +416,7 @@ class PandasAdapter(BenchmarkAdapter):
         for col in contract.target_columns:
             orig_dtype = out[col].dtype
             series = df[col]
+            valid_mask = series.notna()
             filled = series.copy()
 
             for depth in range(len(hierarchy), 0, -1):
@@ -412,20 +424,38 @@ class PandasAdapter(BenchmarkAdapter):
                 if not still_missing.any():
                     break
                 group_cols = hierarchy[:depth]
-                grouped = series.groupby(
+                counts = series.groupby(
                     [df[g] for g in group_cols],
                     sort=False,
                     dropna=False,
                     observed=True,
-                )
-                counts = grouped.transform("count")
+                ).transform("count")
                 valid = still_missing & (counts >= min_samples)
                 if not valid.any():
                     continue
-                mode_map = grouped.agg(self._mode_sorted)
+                non_null_df = df.loc[valid_mask, [*group_cols, col]]
+                vc = (
+                    non_null_df.groupby(
+                        group_cols,
+                        sort=False,
+                        dropna=False,
+                        observed=True,
+                    )[col]
+                    .value_counts(sort=False)
+                    .rename("__count")
+                    .reset_index()
+                )
+                vc_sorted = vc.sort_values(
+                    by=[*group_cols, "__count", col],
+                    ascending=[True] * len(group_cols) + [False, True],
+                    kind="mergesort",
+                )
+                modes = vc_sorted.drop_duplicates(subset=group_cols, keep="first")
                 if len(group_cols) == 1:
-                    lookup = df[group_cols[0]].map(mode_map)
+                    mode_map = modes.set_index(group_cols[0])[col]
+                    lookup: Any = df[group_cols[0]].map(mode_map)
                 else:
+                    mode_map = modes.set_index(group_cols)[col]
                     keys = pd.MultiIndex.from_frame(df[group_cols])
                     lookup = pd.Series(
                         mode_map.reindex(keys).to_numpy(),
@@ -466,54 +496,30 @@ class PandasAdapter(BenchmarkAdapter):
         remove_extracted = bool(contract.parameters["remove_extracted"])
 
         out = df.copy()
-        n_rows = len(df)
-        extracted: list[str | None] = [None] * n_rows
-
-        compiled = [
-            (
-                kw,
-                kw.title(),
-                re.compile(rf"(?<!\w){re.escape(kw)}(?!\w)", flags=re.IGNORECASE),
-            )
-            for kw in keywords
-        ]
-        # Combine text across target columns for deterministic matching.
-        combined_series = [
-            df[c].fillna("").astype(str).tolist() for c in cols
-        ]
-        combined = [
-            " ".join(parts) for parts in zip(*combined_series, strict=True)
-        ]
-
+        combined = df[cols].fillna("").astype(str).agg(" ".join, axis=1)
+        extracted = pd.Series(index=out.index, dtype=str)
         # Iterate reversed so earliest keyword in KEYWORD_LIST wins.
-        for _kw, title_kw, pat in reversed(compiled):
-            for idx, text in enumerate(combined):
-                if pat.search(text):
-                    extracted[idx] = title_kw
+        for kw in reversed(keywords):
+            pat = rf"(?i)(?<!\w){re.escape(kw)}(?!\w)"
+            mask = combined.str.contains(pat, na=False, regex=True)
+            extracted.loc[mask] = kw.title()
 
         if remove_extracted:
-            remove_pattern = re.compile(
-                "|".join(rf"(?<!\w){re.escape(kw)}(?!\w)" for kw in keywords),
-                flags=re.IGNORECASE,
+            remove_pat = (
+                rf"(?i)(?<!\w)({'|'.join(re.escape(kw) for kw in keywords)})(?!\w)"
             )
-            ws_pattern = re.compile(r"\s+")
             for col in cols:
-                vals = out[col].tolist()
-                cleaned: list[Any] = []
-                for val in vals:
-                    if pd.isna(val):
-                        cleaned.append(val)
-                    else:
-                        s = remove_pattern.sub("", str(val))
-                        s = ws_pattern.sub(" ", s).strip()
-                        cleaned.append(s)
-                out[col] = pd.Series(cleaned, index=out.index, dtype=out[col].dtype)
+                non_null = out[col].notna()
+                cleaned = (
+                    out.loc[non_null, col]
+                    .astype(str)
+                    .str.replace(remove_pat, "", regex=True)
+                    .str.replace(r"\s+", " ", regex=True)
+                    .str.strip()
+                )
+                out.loc[non_null, col] = cleaned
 
-        skill_series = pd.Series(index=out.index, dtype=str)
-        for idx, val in enumerate(extracted):
-            if val is not None:
-                skill_series.iat[idx] = val
-        out[output_col] = skill_series
+        out[output_col] = extracted
         return out
 
     def _profiling(self, df: pd.DataFrame) -> dict[str, Any]:

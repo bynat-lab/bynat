@@ -60,6 +60,8 @@ KEYWORD_FILLER_WORDS: tuple[str, ...] = (
 KEYWORD_DISTINCT_TEXTS: int = 5_000
 KEYWORD_MIN_WORDS: int = 3
 KEYWORD_MAX_WORDS: int = 8
+KEYWORD_LONG_MIN_WORDS: int = 20
+KEYWORD_LONG_MAX_WORDS: int = 40
 
 _DATETIME_FORMAT: str = "%Y-%m-%dT%H:%M:%S"
 _HASH_OBJECT_CHUNK_SIZE: int = 50_000
@@ -621,6 +623,41 @@ def generate_keyword_extraction(
     pool_list: list[str] = []
     while len(pool_list) < KEYWORD_DISTINCT_TEXTS:
         n_words = int(rng.integers(KEYWORD_MIN_WORDS, KEYWORD_MAX_WORDS + 1))
+        word_idx = rng.integers(0, vocab_size, size=n_words)
+        text = " ".join(vocab[int(i)] for i in word_idx)
+        if text not in seen:
+            seen.add(text)
+            pool_list.append(text)
+
+    pool = np.array(pool_list, dtype=object)
+    title_arr = pool[rng.integers(0, len(pool), size=rows)]
+    body_arr = pool[rng.integers(0, len(pool), size=rows)]
+    body_arr[rng.random(rows) < 0.02] = None
+
+    df = pd.DataFrame(
+        {
+            "title": pd.Series(title_arr, dtype="object"),
+            "body": pd.Series(body_arr, dtype="object"),
+        },
+        index=pd.RangeIndex(rows),
+    )
+    return df, hash_dataframe(df)
+
+
+def generate_keyword_extraction_long(
+    rows: int = 100_000,
+    seed: int = DEFAULT_SEED,
+) -> tuple[pd.DataFrame, str]:
+    """Generate the exploratory long-corpus ``keyword_extraction_long`` dataset."""
+    _validate_rows(rows)
+    rng = np.random.default_rng(seed)
+
+    vocab = KEYWORD_LIST + KEYWORD_FILLER_WORDS
+    vocab_size = len(vocab)
+    seen: set[str] = set()
+    pool_list: list[str] = []
+    while len(pool_list) < KEYWORD_DISTINCT_TEXTS:
+        n_words = int(rng.integers(KEYWORD_LONG_MIN_WORDS, KEYWORD_LONG_MAX_WORDS + 1))
         word_idx = rng.integers(0, vocab_size, size=n_words)
         text = " ".join(vocab[int(i)] for i in word_idx)
         if text not in seen:

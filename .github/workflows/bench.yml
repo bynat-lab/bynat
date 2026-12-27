@@ -84,6 +84,7 @@ jobs:
           cd /tmp
           /tmp/bench-native-venv/bin/python -m benchmarks.compare.record \
             --require-native \
+            --require-clean \
             --workloads grouped_outliers keyword_extraction \
             --rows 100000 \
             --libraries pandas \
@@ -115,7 +116,6 @@ jobs:
             --refresh-baseline "$GITHUB_WORKSPACE/out/current/results.json" \
             --confirm-refresh \
             --release "$RELEASE_VER" \
-            --environment-type github_ubuntu_24_04 \
             --provenance-note "Manual bench.yml workflow_dispatch candidate baseline generated on ubuntu-24.04 (100k rows, 10 replicates/cell). Review and commit manually." \
             --baseline "$GITHUB_WORKSPACE/out/candidate_baseline.json"
 

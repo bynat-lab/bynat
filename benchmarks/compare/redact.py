@@ -56,8 +56,12 @@ def normalize_env_path(
     if not raw:
         return raw
 
-    ref = sys.prefix if prefix is None else str(prefix)
     is_win = _is_windows_style(raw)
+    is_abs = bool(_WIN_DRIVE_RE.match(raw)) or raw.startswith("/")
+    if not is_abs and not _USER_PROFILE_SEG_RE.search(raw):
+        return raw.replace("\\", "/")
+
+    ref = sys.prefix if prefix is None else str(prefix)
     parsed = PureWindowsPath(raw) if is_win else PurePosixPath(raw)
 
     if ref:

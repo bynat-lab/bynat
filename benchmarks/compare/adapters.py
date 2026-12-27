@@ -255,7 +255,7 @@ class BynatAdapter(BenchmarkAdapter):
             )
             return out, ()
 
-        if workload == "keyword_extraction":
+        if workload in ("keyword_extraction", "keyword_extraction_long"):
             params = WORKLOAD_CONTRACTS[workload].parameters
             out = df.bynat.extract_keywords(
                 *WORKLOAD_CONTRACTS[workload].target_columns,
@@ -347,8 +347,8 @@ class PandasAdapter(BenchmarkAdapter):
             return self._grouped_outliers(df, workload), ()
         if workload == "grouped_mode_imputation":
             return self._grouped_mode_imputation(df), ()
-        if workload == "keyword_extraction":
-            return self._keyword_extraction(df), ()
+        if workload in ("keyword_extraction", "keyword_extraction_long"):
+            return self._keyword_extraction(df, workload), ()
         if workload == "profiling":
             return self._profiling(df), ()
         if workload == "six_rule_validation":
@@ -490,8 +490,10 @@ class PandasAdapter(BenchmarkAdapter):
                 out[col] = filled.astype(orig_dtype)
         return out
 
-    def _keyword_extraction(self, df: pd.DataFrame) -> pd.DataFrame:
-        contract = WORKLOAD_CONTRACTS["keyword_extraction"]
+    def _keyword_extraction(
+        self, df: pd.DataFrame, workload: str = "keyword_extraction"
+    ) -> pd.DataFrame:
+        contract = WORKLOAD_CONTRACTS[workload]
         cols = list(contract.target_columns)
         output_col = str(contract.parameters["output_col"])
         keywords = list(contract.parameters["keywords"])
@@ -1152,6 +1154,53 @@ class PandasLoopAdapter(BenchmarkAdapter):
         return out, ()
 
 
+class PandasSinglePassAdapter(BenchmarkAdapter):
+    """Single-pass union-regex pandas reference for keyword-extraction attribution."""
+
+    name = "pandas_single_pass"
+    package_name = "pandas"
+
+    def _execute(
+        self, workload: str, df: pd.DataFrame
+    ) -> tuple[Any, tuple[str, ...]]:
+        if workload not in ("keyword_extraction", "keyword_extraction_long"):
+            raise ValueError(f"Unhandled workload {workload!r}")
+        contract = WORKLOAD_CONTRACTS[workload]
+        cols = list(contract.target_columns)
+        output_col = str(contract.parameters["output_col"])
+        keywords = list(contract.parameters["keywords"])
+        remove_extracted = bool(contract.parameters["remove_extracted"])
+
+        out = df.copy()
+        combined = df[cols].fillna("").astype(str).agg(" ".join, axis=1)
+        union_pat = rf"(?i)(?<!\w)({'|'.join(re.escape(kw) for kw in keywords)})(?!\w)"
+        kw_rank = {kw.lower(): idx for idx, kw in enumerate(keywords)}
+        kw_titles = [kw.title() for kw in keywords]
+
+        matches_series = combined.str.findall(union_pat)
+        extracted_vals = [
+            kw_titles[min(kw_rank[m.lower()] for m in matches)] if matches else None
+            for matches in matches_series.tolist()
+        ]
+        extracted = pd.Series(extracted_vals, index=out.index, dtype=str)
+
+        if remove_extracted:
+            remove_pat = union_pat
+            for col in cols:
+                non_null = out[col].notna()
+                cleaned = (
+                    out.loc[non_null, col]
+                    .astype(str)
+                    .str.replace(remove_pat, "", regex=True)
+                    .str.replace(r"\s+", " ", regex=True)
+                    .str.strip()
+                )
+                out.loc[non_null, col] = cleaned
+
+        out[output_col] = extracted
+        return out, ()
+
+
 class MissingnoAdapter(BenchmarkAdapter):
     """Adapter for ``missingno`` (visualization-only; no tabular summary API)."""
 
@@ -1163,6 +1212,7 @@ ADAPTERS: dict[str, BenchmarkAdapter] = {
     "bynat": BynatAdapter(),
     "pandas": PandasAdapter(),
     "pandas_loop": PandasLoopAdapter(),
+    "pandas_single_pass": PandasSinglePassAdapter(),
     "polars": PolarsAdapter(),
     "skrub": SkrubAdapter(),
     "feature-engine": FeatureEngineAdapter(),
@@ -1195,6 +1245,7 @@ __all__ = [
     "MissingnoAdapter",
     "PandasAdapter",
     "PandasLoopAdapter",
+    "PandasSinglePassAdapter",
     "PolarsAdapter",
     "SkrubAdapter",
     "YDataProfilingAdapter",

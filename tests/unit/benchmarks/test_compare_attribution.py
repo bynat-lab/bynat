@@ -4,9 +4,19 @@ from __future__ import annotations
 
 import pytest
 
-from benchmarks.compare.adapters import BynatAdapter, PandasLoopAdapter, get_adapter
+from benchmarks.compare.adapters import (
+    BynatAdapter,
+    PandasAdapter,
+    PandasLoopAdapter,
+    PandasSinglePassAdapter,
+    get_adapter,
+)
 from benchmarks.compare.check_equivalence import check_workload_equivalence
-from benchmarks.compare.datasets import generate_grouped_outliers, load_fixture
+from benchmarks.compare.datasets import (
+    generate_grouped_outliers,
+    generate_keyword_extraction_long,
+    load_fixture,
+)
 from benchmarks.compare.workloads import WORKLOAD_CONTRACTS, load_workload_input
 
 pytestmark = pytest.mark.unit
@@ -46,6 +56,35 @@ def test_pandas_loop_registered_only_for_grouped_outliers() -> None:
         else:
             assert "pandas_loop" not in contract.supported_libraries
             assert "pandas_loop" in contract.unsupported_reasons
+
+
+def test_pandas_single_pass_matches_pandas_and_passes_equivalence() -> None:
+    assert isinstance(get_adapter("pandas_single_pass"), PandasSinglePassAdapter)
+    df, _ = load_fixture("keyword_extraction", 10_000)
+    ref = PandasAdapter().run("keyword_extraction", df)
+    single = PandasSinglePassAdapter().run("keyword_extraction", df)
+    assert ref.status == "ok" and single.status == "ok"
+    for col in ("skill", "title", "body"):
+        assert ref.output[col].equals(single.output[col]), f"Column mismatch: {col}"
+
+    eq = check_workload_equivalence(
+        "keyword_extraction",
+        rows=10_000,
+        libraries=["pandas_single_pass"],
+        adapters={"bynat": BynatAdapter(), "pandas_single_pass": PandasSinglePassAdapter()},
+    )
+    assert len(eq) == 1 and eq[0].status == "passed", eq[0].details
+
+
+def test_keyword_extraction_long_determinism_and_contract() -> None:
+    contract = WORKLOAD_CONTRACTS["keyword_extraction_long"]
+    assert contract.claim_status == "exploratory"
+    assert set(contract.supported_libraries) == {"bynat", "pandas", "pandas_single_pass"}
+
+    df1, h1 = generate_keyword_extraction_long(rows=10_000)
+    df2, h2 = load_workload_input("keyword_extraction_long", rows=10_000)
+    assert h1 == h2 and list(df1.columns) == ["title", "body"]
+    assert min(len(str(v).split()) for v in df2["title"]) >= 20
 
 
 @pytest.mark.parametrize("workload", ["grouped_outliers", "grouped_outliers_200"])

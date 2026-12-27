@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import importlib
 import importlib.metadata
 import importlib.util
@@ -306,12 +307,67 @@ def _read_power_plan_or_governor() -> str | None:
     return None
 
 
+def compute_harness_source_hash(compare_dir: Path | None = None) -> str:
+    """Return a SHA-256 hex digest over sorted ``benchmarks/compare/*.py`` files."""
+    target = Path(__file__).resolve().parent if compare_dir is None else Path(compare_dir)
+    hasher = hashlib.sha256()
+    for py_file in sorted(target.glob("*.py")):
+        rel = py_file.relative_to(target).as_posix().encode("utf-8")
+        data = py_file.read_bytes()
+        hasher.update(rel)
+        hasher.update(b"\x00")
+        hasher.update(str(len(data)).encode("ascii"))
+        hasher.update(b"\x00")
+        hasher.update(data)
+        hasher.update(b"\x00")
+    return hasher.hexdigest()
+
+
+def _build_environment_tag() -> str:
+    """Build a canonical ``<system>-<release>-<arch>-<ci|local>`` tag."""
+    system = (platform.system() or "unknown").lower()
+    release = (platform.release() or "unknown").lower()
+    if system == "linux":
+        os_release = Path("/etc/os-release")
+        if os_release.is_file():
+            try:
+                for line in os_release.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("VERSION_ID="):
+                        val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                        if val:
+                            release = val.lower()
+                        break
+            except OSError:
+                pass
+    arch = (platform.machine() or "unknown").lower()
+    ci_tag = "ci" if os.environ.get("GITHUB_ACTIONS") else "local"
+    return f"{system}-{release}-{arch}-{ci_tag}"
+
+
+def _parse_modified_paths(git_status_raw: str | None) -> list[str] | None:
+    if git_status_raw is None:
+        return None
+    if not git_status_raw.strip():
+        return []
+    paths: set[str] = set()
+    for line in git_status_raw.splitlines():
+        if len(line) < 4:
+            continue
+        entry = line[3:].strip()
+        if " -> " in entry:
+            entry = entry.split(" -> ", 1)[1].strip()
+        if entry:
+            paths.add(entry.strip('"').replace("\\", "/"))
+    return sorted(paths)
+
+
 def collect_run_metadata(*, pyperf_config: dict[str, Any]) -> dict[str, Any]:
-    """Collect git, bynat, native-extension, and pyperf configuration metadata."""
+    """Collect git, source-hash, environment-tag, bynat, and pyperf metadata."""
     repo_root = str(Path(__file__).resolve().parents[2])
     git_sha = _safe_run_cmd(["git", "-C", repo_root, "rev-parse", "HEAD"])
     git_status = _safe_run_cmd(["git", "-C", repo_root, "status", "--porcelain"])
-    git_dirty: bool | None = None if git_status is None else bool(git_status)
+    git_dirty: bool | None = None if git_status is None else bool(git_status.strip())
+    modified_paths = _parse_modified_paths(git_status)
 
     bynat_file: str | None = None
     try:
@@ -342,8 +398,11 @@ def collect_run_metadata(*, pyperf_config: dict[str, Any]) -> dict[str, Any]:
         pass
 
     return {
+        "environment_tag": _build_environment_tag(),
         "harness_git_sha": git_sha or None,
         "harness_git_dirty": git_dirty,
+        "harness_modified_paths": modified_paths,
+        "harness_source_hash": compute_harness_source_hash(),
         "bynat_version": get_adapter("bynat").version(),
         "bynat_file": bynat_file,
         "bynat_native_available": native_available,
@@ -618,6 +677,7 @@ def record_benchmarks(
         "skipped_unsupported": 0,
         "skipped_missing_dependency": 0,
     }
+    failed_eq_cells: list[dict[str, Any]] = []
     cells: list[BenchmarkCell] = []
 
     for workload in selected_workloads:
@@ -700,6 +760,15 @@ def record_benchmarks(
                     )
                     timing_counts["recorded"] += 1
                 elif res.status == "failed":
+                    reason_text = "; ".join(res.details) or None
+                    failed_eq_cells.append(
+                        {
+                            "workload": workload,
+                            "rows": rows,
+                            "library": res.candidate_library,
+                            "reason": reason_text,
+                        }
+                    )
                     cells.append(
                         BenchmarkCell(
                             workload=workload,
@@ -709,7 +778,7 @@ def record_benchmarks(
                             dataset_hash=dataset_hash,
                             equivalence_status="failed",
                             timing_status="skipped_equivalence_failed",
-                            reason="; ".join(res.details) or None,
+                            reason=reason_text,
                             caveats=res.caveats,
                         )
                     )
@@ -753,6 +822,7 @@ def record_benchmarks(
         "equivalence_gate": {
             "passed": eq_counts["failed"] == 0,
             "counts": eq_counts,
+            "failed_cells": failed_eq_cells,
         },
         "timing_counts": timing_counts,
         "results": [cell.to_dict() for cell in cells],
@@ -784,6 +854,8 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--loops", type=int, default=DEFAULT_PYPERF_LOOPS)
     parser.add_argument("--affinity", type=str, default=None)
     parser.add_argument("--require-native", action="store_true")
+    parser.add_argument("--require-clean", action="store_true")
+    parser.add_argument("--print-source-hash", action="store_true")
     parser.add_argument("--no-fixtures", action="store_true")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--fixtures-dir", type=Path, default=DEFAULT_FIXTURES_DIR)
@@ -807,6 +879,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = _build_cli_parser()
     args = parser.parse_args(arg_list)
+    if args.print_source_hash:
+        print(compute_harness_source_hash())
+        return 0
+    if args.require_clean:
+        repo_root = str(Path(__file__).resolve().parents[2])
+        status_out = _safe_run_cmd(["git", "-C", repo_root, "status", "--porcelain"])
+        if status_out is None:
+            print(
+                "Error: --require-clean could not determine git status.",
+                file=sys.stderr,
+            )
+            return 2
+        if status_out.strip():
+            print(
+                "Error: --require-clean failed because the git working tree is dirty.",
+                file=sys.stderr,
+            )
+            return 2
     report = record_benchmarks(
         workloads=args.workloads,
         row_counts=args.rows,
@@ -852,6 +942,7 @@ __all__ = [
     "collect_machine_metadata",
     "collect_run_metadata",
     "collect_software_metadata",
+    "compute_harness_source_hash",
     "compute_timing_summary",
     "main",
     "record_benchmarks",

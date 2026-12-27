@@ -224,3 +224,14 @@ Run the leak detector manually with:
 ```bash
 python -m benchmarks.compare.redact --check benchmarks/compare/results benchmarks/results/baseline.json
 ```
+
+## Provenance Hashing & Clean-Tree Enforcement
+
+- `benchmarks/compare/record.py` records `run.harness_source_hash` (SHA-256 over sorted `(relative_posix_path, file_bytes)` for all `benchmarks/compare/*.py`), `run.harness_modified_paths`, and `run.environment_tag` (`<system>-<release>-<arch>-<ci|local>`).
+- Verify the current harness source hash against any recorded artifact with:
+
+```bash
+python -m benchmarks.compare.record --print-source-hash
+```
+
+- Pass `--require-clean` (used in `.github/workflows/bench.yml`) to abort recording when the Git working tree is dirty. Dirty local recordings remain traceable through `harness_source_hash` and `harness_modified_paths`.

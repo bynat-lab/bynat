@@ -19,63 +19,82 @@ def _repo_root() -> Path:
     return Path(env_root) if env_root else Path(__file__).resolve().parents[3]
 
 
-def _make_baseline(release: str = "0.7.0") -> dict[str, Any]:
-    return {
-        "schema_version": 1,
-        "baseline_release": release,
-        "cells": [
-            {"workload": "grouped_outliers", "rows": 100_000, "library": "bynat", "median_seconds": 0.100, "replicate_count": 10, "raw_pyperf_file": None},
-            {"workload": "keyword_extraction", "rows": 100_000, "library": "bynat", "median_seconds": 0.200, "replicate_count": 10, "raw_pyperf_file": None},
-        ],
+def _make_baseline(release: str = "0.7.0", *, include_comparator: bool = True, env_tag: str = "windows-11-amd64-local", processes: int = 5) -> dict[str, Any]:
+    fp: dict[str, Any] = {
+        "environment_tag": env_tag,
+        "cpu_model": "Test CPU",
+        "os_system": "Windows",
+        "python_version": "3.14.5",
+        "pandas_version": "3.1.2",
+        "pyperf_config": {"processes": processes, "values": 5, "warmups": 2, "loops": 1, "affinity": "0"},
     }
+    cells: list[dict[str, Any]] = [
+        {"workload": "grouped_outliers", "rows": 100_000, "library": "bynat", "median_seconds": 0.100, "replicate_count": 10, "raw_pyperf_file": None},
+        {"workload": "keyword_extraction", "rows": 100_000, "library": "bynat", "median_seconds": 0.200, "replicate_count": 10, "raw_pyperf_file": None},
+    ]
+    if include_comparator:
+        cells[0].update({"comparator_library": "pandas", "comparator_median_seconds": 0.120, "ratio": 0.100 / 0.120})
+        cells[1].update({"comparator_library": "pandas", "comparator_median_seconds": 3.000, "ratio": 0.200 / 3.000})
+    return {"schema_version": 1, "baseline_release": release, "environment_type": env_tag, "fingerprint": fp, "cells": cells}
 
 
 def _make_current(
     *,
     grouped_median: float | None = 0.100,
     keyword_median: float | None = 0.200,
+    grouped_pandas_median: float = 0.120,
+    keyword_pandas_median: float = 3.000,
     eq_passed: bool = True,
     grouped_eq: str = "reference",
     grouped_timing: str = "recorded",
     native_available: bool = True,
     version: str = "0.7.0",
     include_keyword: bool = True,
+    env_tag: str = "windows-11-amd64-local",
+    cpu_model: str = "Test CPU",
+    os_system: str = "Windows",
+    processes: int = 5,
 ) -> dict[str, Any]:
     results: list[dict[str, Any]] = [
         {
-            "workload": "grouped_outliers",
-            "rows": 100_000,
-            "library": "bynat",
-            "dataset_hash": "hash-g",
-            "equivalence_status": grouped_eq,
-            "timing_status": grouped_timing,
-            "median_seconds": grouped_median,
-            "replicate_count": 10,
-            "iqr_seconds": 0.001,
-            "min_seconds": grouped_median,
-            "raw_pyperf_file": None,
-        }
+            "workload": "grouped_outliers", "rows": 100_000, "library": "bynat",
+            "dataset_hash": "hash-g", "equivalence_status": grouped_eq, "timing_status": grouped_timing,
+            "median_seconds": grouped_median, "replicate_count": 10, "iqr_seconds": 0.001,
+            "min_seconds": grouped_median, "raw_pyperf_file": None,
+        },
+        {
+            "workload": "grouped_outliers", "rows": 100_000, "library": "pandas",
+            "dataset_hash": "hash-g", "equivalence_status": "passed", "timing_status": "recorded",
+            "median_seconds": grouped_pandas_median, "replicate_count": 10, "iqr_seconds": 0.001,
+            "min_seconds": grouped_pandas_median, "raw_pyperf_file": None,
+        },
     ]
     if include_keyword:
-        results.append(
+        results.extend([
             {
-                "workload": "keyword_extraction",
-                "rows": 100_000,
-                "library": "bynat",
-                "dataset_hash": "hash-k",
-                "equivalence_status": "reference",
-                "timing_status": "recorded",
-                "median_seconds": keyword_median,
-                "replicate_count": 10,
-                "iqr_seconds": 0.002,
-                "min_seconds": keyword_median,
-                "raw_pyperf_file": None,
-            }
-        )
+                "workload": "keyword_extraction", "rows": 100_000, "library": "bynat",
+                "dataset_hash": "hash-k", "equivalence_status": "reference", "timing_status": "recorded",
+                "median_seconds": keyword_median, "replicate_count": 10, "iqr_seconds": 0.002,
+                "min_seconds": keyword_median, "raw_pyperf_file": None,
+            },
+            {
+                "workload": "keyword_extraction", "rows": 100_000, "library": "pandas",
+                "dataset_hash": "hash-k", "equivalence_status": "passed", "timing_status": "recorded",
+                "median_seconds": keyword_pandas_median, "replicate_count": 10, "iqr_seconds": 0.02,
+                "min_seconds": keyword_pandas_median, "raw_pyperf_file": None,
+            },
+        ])
     return {
         "schema_version": 1,
         "equivalence_gate": {"passed": eq_passed},
-        "run": {"bynat_version": version, "bynat_native_available": native_available},
+        "machine": {"cpu_model": cpu_model, "os_system": os_system},
+        "software": {"python_version": "3.14.5", "pandas_version": "3.1.2"},
+        "run": {
+            "environment_tag": env_tag,
+            "bynat_version": version,
+            "bynat_native_available": native_available,
+            "pyperf_config": {"processes": processes, "values": 5, "warmups": 2, "loops": 1, "affinity": "0"},
+        },
         "results": results,
     }
 
@@ -89,26 +108,17 @@ def test_deliberate_30_percent_slowdown_fails_and_reports_cell(tmp_path: Path) -
     base = _write_json(tmp_path / "base.json", _make_baseline())
     cur = _write_json(tmp_path / "cur.json", _make_current(keyword_median=0.260))
     md = tmp_path / "summary.md"
-
     code = guard.main(["--compare", str(cur), "--baseline", str(base), "--markdown-out", str(md)])
     text = md.read_text(encoding="utf-8")
-
-    assert code == 1
-    assert "FAIL" in text
-    assert "keyword_extraction" in text
-    assert "+30.00%" in text
-    assert "200.00" in text
-    assert "260.00" in text
-    assert "regressed" in text.lower()
+    assert code == 1 and "FAIL" in text and "keyword_extraction" in text and "+30.00%" in text
+    assert "200.00" in text and "260.00" in text and "regressed" in text.lower()
 
 
 def test_stable_and_within_threshold_passes(tmp_path: Path) -> None:
     base = _write_json(tmp_path / "base.json", _make_baseline())
     cur = _write_json(tmp_path / "cur.json", _make_current(grouped_median=0.100, keyword_median=0.220))
     md = tmp_path / "summary.md"
-
-    code = guard.main(["--compare", str(cur), "--baseline", str(base), "--markdown-out", str(md)])
-    assert code == 0
+    assert guard.main(["--compare", str(cur), "--baseline", str(base), "--markdown-out", str(md)]) == 0
     assert "PASS" in md.read_text(encoding="utf-8")
 
 
@@ -152,16 +162,17 @@ def test_refresh_baseline_requires_explicit_confirmation_and_valid_native_data(t
     base = _write_json(tmp_path / "baseline.json", _make_baseline())
     valid_cur = _write_json(tmp_path / "valid.json", _make_current())
     no_native = _write_json(tmp_path / "no_native.json", _make_current(native_available=False))
-    bad_eq = _write_json(tmp_path / "bad_eq.json", _make_current(eq_passed=False))
+    bad_comp = _make_current()
+    bad_comp["results"][1]["equivalence_status"] = "failed"
+    bad_comp_path = _write_json(tmp_path / "bad_comp.json", bad_comp)
 
     with pytest.raises(RuntimeError):
         guard.refresh_baseline(valid_cur, base, release_version="0.7.0", provenance_note="t", allow_overwrite=False)
     assert guard.main(["--refresh-baseline", str(valid_cur), "--baseline", str(base), "--release", "0.7.0"]) == 2
-
     with pytest.raises(ValueError):
         guard.refresh_baseline(no_native, base, release_version="0.7.0", provenance_note="t", allow_overwrite=True)
     with pytest.raises(ValueError):
-        guard.refresh_baseline(bad_eq, base, release_version="0.7.0", provenance_note="t", allow_overwrite=True)
+        guard.refresh_baseline(bad_comp_path, base, release_version="0.7.0", provenance_note="t", allow_overwrite=True)
 
     assert guard.main(["--refresh-baseline", str(valid_cur), "--baseline", str(base), "--confirm-refresh", "--release", "0.7.0"]) == 0
     refreshed = json.loads(base.read_text(encoding="utf-8"))
@@ -176,6 +187,13 @@ def test_committed_baseline_file_is_valid() -> None:
     assert ("grouped_outliers", 100_000, "bynat") in keys
     assert ("keyword_extraction", 100_000, "bynat") in keys
     assert payload["claim_verdicts"]["grouped_outliers"] == "NOT_ESTABLISHED"
+    assert isinstance(payload.get("fingerprint"), dict)
+    for key in ("environment_tag", "cpu_model", "os_system", "python_version", "pandas_version", "pyperf_config"):
+        assert key in payload["fingerprint"]
+    for cell in payload["cells"]:
+        assert cell["comparator_library"] == "pandas"
+        assert cell["comparator_median_seconds"] > 0.0
+        assert cell["ratio"] > 0.0
 
 
 def test_bench_workflow_uses_isolated_pep517_build() -> None:

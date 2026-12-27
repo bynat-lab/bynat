@@ -3,12 +3,15 @@
   "cells": [
     {
       "claim_verdict": "NOT_ESTABLISHED",
+      "comparator_library": "pandas",
+      "comparator_median_seconds": 0.11493329999939306,
       "dataset_hash": "aa2c43baf2b5c01c8820d4405d1747fc05612f13042e8c13779a8bf3e40fbaa5",
       "equivalence_status": "reference",
       "iqr_seconds": 0.006321099997876445,
       "library": "bynat",
       "median_seconds": 0.1102787999989232,
       "min_seconds": 0.10218560000066645,
+      "ratio": 0.9595025984593287,
       "raw_pyperf_file": "raw/grouped_outliers_100000_bynat.pyperf.json",
       "replicate_count": 25,
       "rows": 100000,
@@ -17,12 +20,15 @@
     },
     {
       "claim_verdict": "ESTABLISHED",
+      "comparator_library": "pandas",
+      "comparator_median_seconds": 3.178508900000452,
       "dataset_hash": "7886239496f22a73b86bd2df2a5689fdf28236c06e6b952f63da7901f81dbfd6",
       "equivalence_status": "reference",
       "iqr_seconds": 0.0033621999973547645,
       "library": "bynat",
       "median_seconds": 0.16762179999932414,
       "min_seconds": 0.16392119999727583,
+      "ratio": 0.05273598573195762,
       "raw_pyperf_file": "raw/keyword_extraction_100000_bynat.pyperf.json",
       "replicate_count": 25,
       "rows": 100000,
@@ -34,7 +40,22 @@
     "grouped_outliers": "NOT_ESTABLISHED",
     "keyword_extraction": "ESTABLISHED"
   },
-  "environment_type": "windows_11_laptop_preliminary",
+  "cross_environment_threshold": 0.5,
+  "environment_type": "windows-11-amd64-local",
+  "fingerprint": {
+    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "environment_tag": "windows-11-amd64-local",
+    "os_system": "Windows",
+    "pandas_version": "3.1.2",
+    "pyperf_config": {
+      "affinity": "0",
+      "loops": 1,
+      "processes": 5,
+      "values": 5,
+      "warmups": 2
+    },
+    "python_version": "3.14.5"
+  },
   "machine": {
     "cpu_model": "12th Gen Intel(R) Core(TM) i5-12500H",
     "logical_cores": 16,

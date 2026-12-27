@@ -21,6 +21,7 @@ from benchmarks.compare.datasets import (
     KEYWORD_LIST,
     generate_dataset,
     generate_grouped_outliers,
+    generate_keyword_extraction_long,
     load_fixture,
 )
 
@@ -28,6 +29,7 @@ ALL_LIBRARIES: tuple[str, ...] = (
     "bynat",
     "pandas",
     "pandas_loop",
+    "pandas_single_pass",
     "polars",
     "skrub",
     "feature-engine",
@@ -85,6 +87,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "pandas_loop", "polars"),
         unsupported_reasons={
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
+            ),
             "skrub": (
                 "No cascading hierarchical grouped IQR outlier nulling primitive."
             ),
@@ -134,6 +139,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             "pandas_loop": (
                 "Attribution reference adapter implemented for grouped_outliers only."
             ),
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
+            ),
             "skrub": (
                 "No cascading hierarchical grouped mode imputation primitive."
             ),
@@ -176,7 +184,7 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             "removed, whitespace collapsed and stripped) plus title-cased "
             "'skill' column."
         ),
-        supported_libraries=("bynat", "pandas", "polars"),
+        supported_libraries=("bynat", "pandas", "pandas_single_pass", "polars"),
         unsupported_reasons={
             "pandas_loop": (
                 "Attribution reference adapter implemented for grouped_outliers only."
@@ -234,6 +242,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         unsupported_reasons={
             "pandas_loop": (
                 "Attribution reference adapter implemented for grouped_outliers only."
+            ),
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
             ),
             "skrub": (
                 "TableReport is a lazy constructor that defers computation and "
@@ -316,6 +327,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             "pandas_loop": (
                 "Attribution reference adapter implemented for grouped_outliers only."
             ),
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
+            ),
             "skrub": (
                 "Data preparation library only; does not provide rule-based "
                 "row-level validation reports."
@@ -365,6 +379,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
             "pandas_loop": (
                 "Attribution reference adapter implemented for grouped_outliers only."
             ),
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
+            ),
             "missingno": (
                 "Visualization-only library producing matplotlib figures rather "
                 "than a structured missingness table."
@@ -412,6 +429,9 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         ),
         supported_libraries=("bynat", "pandas", "pandas_loop", "polars"),
         unsupported_reasons={
+            "pandas_single_pass": (
+                "Attribution reference adapter implemented for keyword_extraction only."
+            ),
             "skrub": (
                 "No cascading hierarchical grouped IQR outlier nulling primitive."
             ),
@@ -432,6 +452,57 @@ WORKLOAD_CONTRACTS: dict[str, WorkloadContract] = {
         notes=(
             "Non-claim dataset-cardinality sensitivity probe (200 distinct "
             "'company' groups instead of 2,000). Not an official performance claim."
+        ),
+    ),
+    "keyword_extraction_long": WorkloadContract(
+        name="keyword_extraction_long",
+        claim_status="exploratory",
+        description=(
+            "Exploratory long-corpus sensitivity probe for case-insensitive "
+            "keyword extraction with removal using 20-40 words per cell "
+            "(same 15 keywords and 5,000 distinct text pool)."
+        ),
+        target_columns=("title", "body"),
+        parameters={
+            "output_col": "skill",
+            "keywords": list(KEYWORD_LIST),
+            "remove_extracted": True,
+        },
+        output_kind="dataframe",
+        output_description=(
+            "DataFrame with cleaned 'title' and 'body' columns (matched tokens "
+            "removed, whitespace collapsed and stripped) plus title-cased "
+            "'skill' column."
+        ),
+        supported_libraries=("bynat", "pandas", "pandas_single_pass"),
+        unsupported_reasons={
+            "pandas_loop": (
+                "Attribution reference adapter implemented for grouped_outliers only."
+            ),
+            "polars": (
+                "Excluded from keyword extraction due to Rust regex look-around "
+                "incompatibility with (?<!\\w)...(?!\\w)."
+            ),
+            "skrub": (
+                "No deterministic keyword extraction with source-column token "
+                "removal and ordered priority matching."
+            ),
+            "feature-engine": (
+                "No multi-column keyword extraction and token-removal primitive."
+            ),
+            "ydata-profiling": (
+                "Profiling library only; does not extract keywords from text."
+            ),
+            "great-expectations": (
+                "Validation library only; does not extract or remove keywords."
+            ),
+            "missingno": (
+                "Missing-data visualization library only; no text processing."
+            ),
+        },
+        notes=(
+            "Non-claim long-corpus sensitivity probe (20-40 words per cell). "
+            "Exploratory only and never an official performance claim."
         ),
     ),
 }
@@ -468,6 +539,8 @@ def load_workload_input(
         return generate_grouped_outliers(
             rows=rows, seed=seed, company_cardinality=200
         )
+    if workload == "keyword_extraction_long":
+        return generate_keyword_extraction_long(rows=rows, seed=seed)
     if use_fixture and seed == DEFAULT_SEED and rows in FIXTURE_ROW_COUNTS:
         fixture_path = fixtures_dir / f"{workload}_{rows}.csv.gz"
         if fixture_path.is_file():

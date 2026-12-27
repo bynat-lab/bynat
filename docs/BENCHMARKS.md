@@ -10,12 +10,12 @@ For original claim definitions, thresholds, and falsification conditions, see [`
 
 | Claim / Workload | Scope | Threshold | Verified Ratio (`competitor / bynat`) | Verdict |
 |---|---|---|---:|---|
-| **Claim 2 — `keyword_extraction`** (`extract_keywords(..., remove_extracted=True)`) | `100,000` and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | **`18.96x`** (`100k`), **`16.46x`** (`500k`) | **`ESTABLISHED`** |
-| **Claim 1A — `grouped_outliers`** (`handle_outliers(..., hierarchy_cols=...)`) | `10,000`, `100,000`, and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | `1.32x` (`10k`), `1.16x` (`100k`), `1.24x` (`500k`) *(`claim1_attribution/results.json`, `n=25`)* | **`NOT_ESTABLISHED`** |
+| **Claim 2 — `keyword_extraction`** (`extract_keywords(..., remove_extracted=True)`) | `100,000` and `500,000` rows vs. `pandas_single_pass` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | **`12.89x`** (`100k`), **`12.15x`** (`500k`) *(`claim2_attribution/`)* | **`ESTABLISHED`** |
+| **Claim 1A — `grouped_outliers`** (`handle_outliers(..., hierarchy_cols=...)`) | `10,000`, `100,000`, and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | `1.35x` (`10k`), `1.12x` (`100k`), `1.12x` (`500k`) *(`claim1_attribution_v2/results.json`, `n=25`)* | **`NOT_ESTABLISHED`** |
 | **Sub-workload 1B — `grouped_mode_imputation`** | Exploratory only (not a claim) | N/A | `1.74x` (`10k`), `3.15x` (`100k`) vs. `pandas` | **`exploratory`** |
 
-- **Claim 2** does **not** apply at `10,000` rows (excluded from claim scope), does **not** apply when `remove_extracted=False`, requires the compiled C++20 native extension (`NATIVE_AVAILABLE=True`), and excludes `Polars` because Rust's `regex` engine rejects look-around patterns and diverges on punctuation-bounded tokens.
-- **Claim 1A** is faster than idiomatic `pandas 3.1.2` at all three measured sizes with non-overlapping IQRs, but falls below the `>= 1.5x` threshold (`1.17x`–`1.27x`). Against `polars (pd rt)` it measures `2.32x`–`4.32x`, but that comparison includes `pandas <-> Polars` round-trip conversion overhead rather than pure native Polars execution.
+- **Claim 2** is evaluated against the stronger equivalence-passing `pandas_single_pass` union-regex reference (`12.89x` at `100k`, `12.15x` at `500k`; vs. multi-pass `pandas`: `17.43x` / `17.15x`), applies to the harness corpus (`3–8` word cells, `15` keywords, `5,000` distinct texts), does **not** apply at `10,000` rows or when `remove_extracted=False`, requires `NATIVE_AVAILABLE=True`, and excludes `Polars` (Rust `regex` rejects look-around patterns).
+- **Claim 1A** is faster than idiomatic `pandas 3.1.2` at all three measured sizes with non-overlapping IQRs, but falls below the `>= 1.5x` threshold (`1.12x`–`1.35x` in `claim1_attribution_v2/results.json`). Against `polars (pd rt)` it measures `2.32x`–`4.32x`, but that comparison includes `pandas <-> Polars` round-trip conversion overhead rather than pure native Polars execution.
 - `grouped_mode_imputation`, `profiling`, `six_rule_validation`, and `missing_value_report` are exploratory workloads and are not performance claims.
 
 ---
@@ -152,30 +152,45 @@ Results are grouped by comparability class. Do not combine tables or construct o
 
 #### `keyword_extraction` (`extract_keywords(..., remove_extracted=True)`)
 
-| Rows | Claim Scope | Source Artifact | `n` | Input Hash | `bynat` Median `[p25, p75]` (IQR) | `pandas 3.1.2` Median `[p25, p75]` (IQR) | Speedup vs. `pandas` | Non-Overlapping IQR | `polars 2.2.0` |
-|---:|---|---|---:|---|---|---|---:|:---:|---|
-| `10,000` | Excluded (`<100k`) | `native_claims/results.json` | 25 | `4a6d5d8ff37f...` | `24.40 ms` `[24.05, 24.88]` (`0.82 ms`) | `301.13 ms` `[296.27, 322.23]` (`25.96 ms`) | `12.34x` | Yes | `skipped_equivalence_failed` |
-| **`100,000`** | **Claim 2** | `native_claims/results.json` | 25 | `7886239496f2...` | `167.62 ms` `[165.78, 169.15]` (`3.36 ms`, min `163.92 ms`) | `3,178.51 ms` `[3,159.05, 3,205.01]` (`45.96 ms`, min `3,132.26 ms`) | **`18.96x`** | **Yes** (`169.15 < 3,159.05`) | `skipped_equivalence_failed` |
-| **`500,000`** | **Claim 2** | `native_claims_500k/results.json` | 9 | `709ea072f992...` | `1,603.14 ms` `[1,598.47, 1,617.18]` (`18.70 ms`) | `26,383.77 ms` `[26,236.24, 26,736.20]` (`499.95 ms`) | **`16.46x`** | **Yes** (`1,617.18 < 26,236.24`) | `skipped_equivalence_failed` |
+**Authoritative attribution runs** (`benchmarks/compare/results/claim2_attribution/results.json` for `10k`/`100k` at `n = 25`; `benchmarks/compare/results/claim2_attribution/rows_500k/results.json` for `500k` at `n = 9`; `NATIVE_AVAILABLE=True`, `harness_source_hash = 7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480`):
 
-*Cross-run note at `10,000` rows:* `native_polars_10k/results.json` also recorded `bynat` `46.26 ms` vs. `pandas` `499.52 ms` (`10.80x`, non-overlapping); `polars` failed equivalence there as well (`3,772` `title` diffs, `3,740` `body` diffs, `6` `skill` mask diffs). At `500,000` rows, `polars` diverged on `189,449` `title` rows, `185,849` `body` rows, and `456` `skill` rows.
+| Rows | Claim Scope | Source Artifact | `n` | `bynat` Median `[p25, p75]` (IQR) | `pandas` (multi-pass) Median (Ratio) | `pandas_single_pass` Median `[p25, p75]` (IQR) | Ratio vs. `pandas_single_pass` | Non-Overlapping IQRs |
+|---:|---|---|---:|---|---|---|---:|:---:|
+| `10,000` | Excluded (`<100k`) | `claim2_attribution/results.json` | 25 | `46.06 ms` `[44.74, 46.36]` (`1.62 ms`) | `486.40 ms` (`10.56x`) | `339.29 ms` `[335.52, 353.46]` (`17.94 ms`) | `7.37x` | Yes |
+| **`100,000`** | **Claim 2** | `claim2_attribution/results.json` | 25 | `303.72 ms` `[299.27, 316.14]` (`16.86 ms`) | `5,294.23 ms` (`17.43x`) | `3,915.50 ms` `[3,786.13, 3,968.42]` (`182.29 ms`) | **`12.89x`** | **Yes** (`316.14 < 3,786.13`) |
+| **`500,000`** | **Claim 2** | `claim2_attribution/rows_500k/results.json` | 9 | `1,575.41 ms` `[1,565.46, 1,595.80]` (`30.34 ms`) | `27,014.07 ms` (`17.15x`) | `19,140.47 ms` `[19,078.04, 19,435.94]` (`357.90 ms`) | **`12.15x`** | **Yes** (`1,595.80 < 19,078.04`) |
+
+**Exploratory long-corpus probe (`keyword_extraction_long`, `20–40` words/cell, `100,000` rows, non-claim):**
+
+Recorded in `benchmarks/compare/results/claim2_attribution/long_corpus_100k/results.json` (`n = 25`, `hash = 1668a7ed693a...`, `NATIVE_AVAILABLE=True`). **Not an official claim workload.**
+
+| Implementation | Eq Status | `n` | Median | `p25` | `p75` | IQR | Ratio vs. `bynat` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `bynat` | `reference` | 25 | `606.88 ms` | `598.22 ms` | `625.19 ms` | `26.97 ms` | `1.00x` |
+| `pandas` (multi-pass) | `passed` | 25 | `8,683.15 ms` | `8,662.29 ms` | `8,705.92 ms` | `43.63 ms` | `14.31x` |
+| `pandas_single_pass` | `passed` | 25 | `6,510.75 ms` | `6,444.79 ms` | `6,623.78 ms` | `178.98 ms` | `10.73x` |
+
+*Prior recorded runs (multi-pass `pandas` only):* `native_claims/results.json` measured `18.96x` at `100k` (`167.62 ms` vs. `3,178.51 ms`, `n = 25`) and `native_claims_500k/results.json` measured `16.46x` at `500k` (`1,603.14 ms` vs. `26,383.77 ms`, `n = 9`). `polars` remains `skipped_equivalence_failed` at all sizes due to `\b` regex divergence.
 
 #### `grouped_outliers` (`handle_outliers(..., hierarchy_cols=...)`) — Attribution Table
 
 All Claim 1A verdicts use idiomatic vectorized `pandas` (`groupby.transform`) only. `pandas_loop` (explicit Python per-group loop using `.quantile()` without `.transform()`) is included solely to attribute implementation sensitivity and **must never** be substituted for idiomatic `pandas`.
 
-**Primary attribution run** (`benchmarks/compare/results/claim1_attribution/results.json`, `n = 25`, `processes=5`, `values=5`, `warmups=2`, `loops=1`, `affinity=0`, `NATIVE_AVAILABLE=True`):
+**Authoritative attribution v2 run** (`benchmarks/compare/results/claim1_attribution_v2/results.json`, `n = 25`, `processes=5`, `values=5`, `warmups=2`, `loops=1`, `affinity=0`, `NATIVE_AVAILABLE=True`, `harness_source_hash = 7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480`):
 
 | Rows | Input Hash | `bynat` Median `[p25, p75]` (IQR) | `pandas` (idiomatic) Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `pandas_loop` Median `[p25, p75]` (IQR) | Ratio vs. `pandas_loop` | Eq Status | Non-Overlapping IQRs |
 |---:|---|---|---|---:|---|---:|---|:---:|
-| `10,000` | `022de492dbe6...` | `14.43 ms` `[14.03, 14.85]` (`0.82 ms`) | `19.06 ms` `[18.51, 20.10]` (`1.59 ms`) | **`1.32x`** | `607.74 ms` `[605.91, 616.02]` (`10.10 ms`) | `42.12x` | `passed` | Yes |
-| `100,000` | `aa2c43baf2b5...` | `123.90 ms` `[121.94, 131.92]` (`9.98 ms`) | `143.15 ms` `[141.78, 147.02]` (`5.23 ms`) | **`1.16x`** | `12,451.80 ms` `[12,385.91, 12,609.00]` (`223.09 ms`) | `100.50x` | `passed` | Yes |
-| `500,000` | `b42c99681fda...` | `439.54 ms` `[436.31, 450.62]` (`14.31 ms`) | `543.84 ms` `[537.46, 549.99]` (`12.53 ms`) | **`1.24x`** | `18,894.14 ms` `[18,820.46, 19,040.52]` (`220.05 ms`) | `42.99x` | `passed` | Yes |
+| `10,000` | `022de492dbe6...` | `13.66 ms` `[13.19, 14.10]` (`0.91 ms`) | `18.46 ms` `[17.44, 19.93]` (`2.48 ms`) | **`1.35x`** | `566.74 ms` `[542.67, 602.59]` (`59.93 ms`) | `41.48x` | `passed` | Yes |
+| `100,000` | `aa2c43baf2b5...` | `116.16 ms` `[114.66, 117.66]` (`3.00 ms`) | `129.64 ms` `[127.81, 130.49]` (`2.69 ms`) | **`1.12x`** | `11,941.48 ms` `[11,850.31, 12,251.03]` (`400.72 ms`) | `102.80x` | `passed` | Yes |
+| `500,000` | `b42c99681fda...` | `470.89 ms` `[449.70, 487.77]` (`38.06 ms`) | `528.49 ms` `[525.34, 531.33]` (`5.98 ms`) | **`1.12x`** | `18,332.92 ms` `[18,216.75, 18,459.29]` (`242.54 ms`) | `38.93x` | `passed` | Yes |
 
 **Prior recorded runs (preserved for transparency; not overwritten):**
 
 | Rows | Source Artifact | `n` | `bynat` Median `[p25, p75]` (IQR) | `pandas 3.1.2` Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median `[p25, p75]` (IQR) | Ratio vs. `polars (pd rt)` |
 |---:|---|---:|---|---|---:|---|---:|
+| `10,000` | `benchmarks/compare/results/claim1_attribution/results.json` | 25 | `14.43 ms` `[14.03, 14.85]` (`0.82 ms`) | `19.06 ms` `[18.51, 20.10]` (`1.59 ms`) | `1.32x` | *(not run)* | — |
+| `100,000` | `benchmarks/compare/results/claim1_attribution/results.json` | 25 | `123.90 ms` `[121.94, 131.92]` (`9.98 ms`) | `143.15 ms` `[141.78, 147.02]` (`5.23 ms`) | `1.16x` | *(not run)* | — |
+| `500,000` | `benchmarks/compare/results/claim1_attribution/results.json` | 25 | `439.54 ms` `[436.31, 450.62]` (`14.31 ms`) | `543.84 ms` `[537.46, 549.99]` (`12.53 ms`) | `1.24x` | *(not run)* | — |
 | `10,000` | `benchmarks/compare/results/native_claims/results.json` | 25 | `12.75 ms` `[12.59, 12.95]` (`0.35 ms`) | `17.12 ms` `[17.03, 17.71]` (`0.68 ms`) | `1.34x` | *(not run)* | — |
 | `10,000` | `benchmarks/compare/results/native_polars_10k/results.json` | 25 | `13.51 ms` `[13.16, 13.63]` (`0.47 ms`) | `17.19 ms` `[17.07, 17.48]` (`0.41 ms`) | `1.27x` | `31.37 ms` `[30.69, 33.03]` (`2.34 ms`) | `2.32x` *(includes rt)* |
 | `100,000` | `benchmarks/compare/results/native_claims/results.json` | 25 | `110.28 ms` `[105.70, 112.02]` (`6.32 ms`) | `114.93 ms` `[113.50, 123.15]` (`9.65 ms`) | `1.04x` | *(not run)* | — |
@@ -222,11 +237,11 @@ Recorded in `native_polars_10k/results.json` (`n = 25`). These workloads do **no
 
 ### Established
 
-- **Claim 2 (`keyword_extraction` with `remove_extracted=True`)** is **`ESTABLISHED`** at `100,000` (`18.96x`) and `500,000` (`16.46x`) rows against idiomatic vectorized `pandas 3.1.2`, with `NATIVE_AVAILABLE=True`, `Eq = OK`, and wide non-overlapping IQRs (`169.15 < 3,159.05` at `100k`; `1,617.18 < 26,236.24` at `500k`).
+- **Claim 2 (`keyword_extraction` with `remove_extracted=True`)** is **`ESTABLISHED`** at `100,000` (`12.89x`) and `500,000` (`12.15x`) rows against the stronger single-pass union-regex `pandas_single_pass` reference (`17.43x` and `17.15x` vs. multi-pass `pandas`), with `NATIVE_AVAILABLE=True`, `Eq = OK`, and wide non-overlapping IQRs (`316.14 < 3,786.13` at `100k`; `1,595.80 < 19,078.04` at `500k`).
 
 ### Not Established or Explicitly Excluded
 
-- **Claim 1A (`grouped_outliers`)** is **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2`. Although `bynat` is faster with non-overlapping IQRs at every size (`1.27x` at `10k`, `1.17x` at `100k`, `1.17x` at `500k`), every ratio is below the required `>= 1.5x` threshold. Do not publish Claim 1A as a `>= 1.5x` win over `pandas`.
+- **Claim 1A (`grouped_outliers`)** is **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2`. Although `bynat` is faster with non-overlapping IQRs at every size (`1.35x` at `10k`, `1.12x` at `100k`, `1.12x` at `500k` in `claim1_attribution_v2/results.json`), every ratio is below the required `>= 1.5x` threshold. Do not publish Claim 1A as a `>= 1.5x` win over `pandas`.
 - **Polars round-trip conversion overhead:** Every `polars` timing in this report is `polars (pd rt)` and includes `pandas <-> Polars` conversion (via `pyarrow 27.0.0`). It must not be cited as a speedup over pure native Polars DataFrame execution.
 - **Polars `\b` regex exclusion on `keyword_extraction`:** Polars uses Rust's `regex` crate, which does not support look-around assertions `(?<!\w)...(?!\w)`. The adapter's `\b` fallback produces different matches on punctuation-bounded tokens such as `c++` and `.net`, so `polars` is marked `skipped_equivalence_failed` and never timed.
 - **`six_rule_validation` abstraction difference:** `bynat` runs a declarative validation framework returning structured `Violation`, `CheckResult`, and `ValidationReport` objects, whereas `pandas` and `polars` adapters execute bare imperative boolean masks.

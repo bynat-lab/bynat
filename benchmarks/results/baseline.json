@@ -43,7 +43,7 @@
   "cross_environment_threshold": 0.5,
   "environment_type": "windows-11-amd64-local",
   "fingerprint": {
-    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "cpu_model": "<redacted>",
     "environment_tag": "windows-11-amd64-local",
     "os_system": "Windows",
     "pandas_version": "3.1.2",
@@ -57,22 +57,22 @@
     "python_version": "3.14.5"
   },
   "machine": {
-    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12500H",
-    "logical_cores": 16,
+    "cpu_model": "<redacted>",
+    "logical_cores": null,
     "machine_arch": "AMD64",
     "omp_num_threads": null,
-    "os_platform": "Windows-11-10.0.26300-SP0",
+    "os_platform": "Windows-11",
     "os_release": "11",
     "os_system": "Windows",
-    "os_version": "10.0.26300",
-    "physical_cores": 12,
+    "os_version": null,
+    "physical_cores": null,
     "polars_max_threads": null,
     "power_plan_or_governor": "Balanced",
-    "ram_bytes": 8239894528,
-    "ram_gb": 7.67
+    "ram_bytes": null,
+    "ram_gb": null
   },
   "max_release_age": 2,
-  "provenance_note": "Seeded from verified Phase 4 native_claims/results.json (bynat 0.7.0, NATIVE_AVAILABLE=True, 100k rows, Windows 11 i5-12500H). Refresh via manual bench.yml workflow_dispatch on ubuntu-24.04 once registered.",
+  "provenance_note": "Seeded from verified Phase 4 native_claims/results.json (bynat 0.7.0, NATIVE_AVAILABLE=True, 100k rows, Windows 11). Refresh via manual bench.yml workflow_dispatch on ubuntu-24.04 once registered.",
   "regression_threshold": 0.15,
   "run": {
     "bynat_file": "Lib/site-packages/bynat/__init__.py",

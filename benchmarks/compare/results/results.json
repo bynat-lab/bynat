@@ -9,19 +9,19 @@
     "passed": true
   },
   "machine": {
-    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12500H",
-    "logical_cores": 16,
+    "cpu_model": "<redacted>",
+    "logical_cores": null,
     "machine_arch": "AMD64",
     "omp_num_threads": null,
-    "os_platform": "Windows-11-10.0.26300-SP0",
+    "os_platform": "Windows-11",
     "os_release": "11",
     "os_system": "Windows",
-    "os_version": "10.0.26300",
-    "physical_cores": 12,
+    "os_version": null,
+    "physical_cores": null,
     "polars_max_threads": null,
     "power_plan_or_governor": "Balanced",
-    "ram_bytes": 8239894528,
-    "ram_gb": 7.67
+    "ram_bytes": null,
+    "ram_gb": null
   },
   "results": [
     {

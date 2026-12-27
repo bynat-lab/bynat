@@ -7,7 +7,7 @@ This document records the historical performance baseline (`Baseline v1`), the P
 ## 1. Measurement Environment & Methodology
 
 - **OS:** Windows
-- **CPU:** 12-core `Intel64 Family 6 Model 158 Stepping 13, GenuineIntel`
+- **CPU:** Redacted
 - **Runtime:** Python `3.14.4`, `pandas 3.1.0`, `NumPy 2.5.4`
 - **Optional accelerators installed in `.venv`:** none (`pyarrow`, `pyahocorasick`, `cython`, `nanobind`, `pybind11`, `numba` absent)
 - **Methodology:** Best-of-3 wall-clock timings via `time.perf_counter()` (best-of-1 for SQLite I/O loop), collected on the exact same machine and identical synthetic datasets before and after the Phase 1 + Phase 2 changes on branch `perf/performance-enhancements`.
@@ -60,18 +60,18 @@ The following five optimizations were already present in `dev` prior to `perf/pe
 ## 4. Phase 1 & Phase 2 Changes Implemented on `perf/performance-enhancements`
 
 ### 4.1 Validation (`bynat/validation/`)
-- [results.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/results.py): Added `Violation._from_position_array` performing vectorized C-level validation (`ndim == 1`, integer dtype, `min() >= 0`) instead of the per-element Python loop inside `_normalize_fields`. Kept `_from_trusted_positions` and `_trusted` intact for backwards compatibility.
-- [details.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/_internal/details.py): Updated `sample_cell_values` and detail builders to accept `np.ndarray` directly, replacing `list(row_positions[64:])` with `np.asarray(row_positions[64:], dtype=np.intp)` (which also fixed the pre-existing `mypy` `[call-overload]` error at line 180).
-- [positions.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/_internal/positions.py) & [unique_groups.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/_internal/unique_groups.py): Added `ValidationFrameCache` and `unique_violation_arrays` (skipping missing-index materialization when `missing_policy="ignore"`).
-- [_evaluators.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/_evaluators.py) & [_core.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/validation/_core.py): Wired `ValidationFrameCache` through `run_validation`, gated `missing_mask.nonzero()` behind `missing_policy == "fail"`, added `O(1)` `allowed_set` hash probing for safe scalar types in `allowed_values_violations`, and added a zero-copy `bool` NumPy/`Series` fast path in `custom_violations`.
+- [results.py](../bynat/validation/results.py): Added `Violation._from_position_array` performing vectorized C-level validation (`ndim == 1`, integer dtype, `min() >= 0`) instead of the per-element Python loop inside `_normalize_fields`. Kept `_from_trusted_positions` and `_trusted` intact for backwards compatibility.
+- [details.py](../bynat/validation/_internal/details.py): Updated `sample_cell_values` and detail builders to accept `np.ndarray` directly, replacing `list(row_positions[64:])` with `np.asarray(row_positions[64:], dtype=np.intp)` (which also fixed the pre-existing `mypy` `[call-overload]` error at line 180).
+- [positions.py](../bynat/validation/_internal/positions.py) & [unique_groups.py](../bynat/validation/_internal/unique_groups.py): Added `ValidationFrameCache` and `unique_violation_arrays` (skipping missing-index materialization when `missing_policy="ignore"`).
+- [_evaluators.py](../bynat/validation/_evaluators.py) & [_core.py](../bynat/validation/_core.py): Wired `ValidationFrameCache` through `run_validation`, gated `missing_mask.nonzero()` behind `missing_policy == "fail"`, added `O(1)` `allowed_set` hash probing for safe scalar types in `allowed_values_violations`, and added a zero-copy `bool` NumPy/`Series` fast path in `custom_violations`.
 
 ### 4.2 Caching (`bynat/caching/`)
-- [diff.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/caching/_internal/diff.py), [_persistence.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/caching/_persistence.py), & [manager.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/caching/manager.py): Added `baseline_bucket[key] is value` short-circuit, `persist_cache_with_diff`, and `apply_cache_diff_to_baseline` so `save_function_cache` advances `_baselines` in `O(delta)` instead of `copy.deepcopy(live_cache)` (`O(N)` per checkpoint), while preserving failed-save rollback and dict-identity replacement semantics.
+- [diff.py](../bynat/caching/_internal/diff.py), [_persistence.py](../bynat/caching/_persistence.py), & [manager.py](../bynat/caching/manager.py): Added `baseline_bucket[key] is value` short-circuit, `persist_cache_with_diff`, and `apply_cache_diff_to_baseline` so `save_function_cache` advances `_baselines` in `O(delta)` instead of `copy.deepcopy(live_cache)` (`O(N)` per checkpoint), while preserving failed-save rollback and dict-identity replacement semantics.
 
 ### 4.3 Profiling (`bynat/_internal/`, `bynat/profiling/`)
-- [scalars.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/_internal/scalars.py): `detect_column_kind` accepts precomputed `non_null=`.
-- [column_stats.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/_internal/column_stats.py): `compute_numeric_stats` preserves exact integer `min`/`max` types while fusing `np.quantile(arr, [0.25, 0.5, 0.75])`; added `compute_categorical_summary` and `compute_other_summary` returning `(stats, distinct_count)` in one `value_counts()` pass; replaced `deduped.tolist().index(top_repr)` with `np.flatnonzero`; scoped `compute_duplicate_rows`'s unhashable fallback to `object` columns only via `isetitem`.
-- [_builders.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/profiling/_builders.py): Reuses `non_null` across `detect_column_kind`, `distinct_count`, and summary statistics; derives boolean `distinct_count` directly from `true_count`/`false_count`.
+- [scalars.py](../bynat/_internal/scalars.py): `detect_column_kind` accepts precomputed `non_null=`.
+- [column_stats.py](../bynat/_internal/column_stats.py): `compute_numeric_stats` preserves exact integer `min`/`max` types while fusing `np.quantile(arr, [0.25, 0.5, 0.75])`; added `compute_categorical_summary` and `compute_other_summary` returning `(stats, distinct_count)` in one `value_counts()` pass; replaced `deduped.tolist().index(top_repr)` with `np.flatnonzero`; scoped `compute_duplicate_rows`'s unhashable fallback to `object` columns only via `isetitem`.
+- [_builders.py](../bynat/profiling/_builders.py): Reuses `non_null` across `detect_column_kind`, `distinct_count`, and summary statistics; derives boolean `distinct_count` directly from `true_count`/`false_count`.
 
 ### 4.4 Hierarchical Stats & Imputation (`bynat/cleaning/_stats.py`)
 - Added top-level `_iter_hierarchical_modes` bottom-up rollup generator (level `L` counted once, rolled up to `L-1..1`, winning modes selected via `idxmax()` instead of full value sorts).
@@ -79,11 +79,11 @@ The following five optimizations were already present in `dev` prior to `perf/pe
 - Replaced repeated `.isna().sum() > 0` / `== 0` guards with short-circuiting `.isna().any()`.
 
 ### 4.5 Text, Columns, Analytics, Writers
-- [_text.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/cleaning/_text.py): Deduplicated unique non-null strings in `truncate_after_substring` (preserving `dtype=object` output); switched multi-column concatenation to `.str.cat(...)`; combined `extract_keywords` removal patterns into a single pass per source column.
-- [matching.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/cleaning/_internal/matching.py): Deferred lookahead regex compilation until actually needed.
-- [_columns.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/cleaning/_columns.py): Replaced list membership checks with `set` lookups; added single-pass `_extract_list_indices` in `split_list_objects`.
-- [appliers.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/analytics/_internal/appliers.py): Combined filter predicates into one boolean mask before slicing once; replaced deprecated `eval(..., inplace=True)` with assignment.
-- [_writers.py](file:///C:/Users/Hp/OneDrive/Documents/Projects/Bynat/bynat/cleaning/_writers.py): Skipped `df.copy()` when `not append` and no datetime columns exist; scoped unhashable fallback to `object` columns via `isetitem`.
+- [_text.py](../bynat/cleaning/_text.py): Deduplicated unique non-null strings in `truncate_after_substring` (preserving `dtype=object` output); switched multi-column concatenation to `.str.cat(...)`; combined `extract_keywords` removal patterns into a single pass per source column.
+- [matching.py](../bynat/cleaning/_internal/matching.py): Deferred lookahead regex compilation until actually needed.
+- [_columns.py](../bynat/cleaning/_columns.py): Replaced list membership checks with `set` lookups; added single-pass `_extract_list_indices` in `split_list_objects`.
+- [appliers.py](../bynat/analytics/_internal/appliers.py): Combined filter predicates into one boolean mask before slicing once; replaced deprecated `eval(..., inplace=True)` with assignment.
+- [_writers.py](../bynat/cleaning/_writers.py): Skipped `df.copy()` when `not append` and no datetime columns exist; scoped unhashable fallback to `object` columns via `isetitem`.
 
 ---
 

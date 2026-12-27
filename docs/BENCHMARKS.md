@@ -1,8 +1,8 @@
 # bynat Benchmarks
 
-Public benchmark evidence report for `bynat` (`0.7.0`). All numbers below come directly from committed Phase 4 `pyperf` JSON artifacts generated under strict Phase 3 output-equivalence gating and fail-closed native extension checks (`--require-native`).
+Benchmark evidence for `bynat` (`0.7.0`). Every number on this page comes from committed Phase 4 `pyperf` JSON artifacts. They were generated with Phase 3 output-equivalence gating (a cell is only timed if its output matches `bynat`'s) and fail-closed native checks (`--require-native` stops the run if the native extension isn't loaded).
 
-For original claim definitions, thresholds, and falsification conditions, see [`benchmarks/CLAIMS.md`](../benchmarks/CLAIMS.md). For harness design, schemas, and hashing internals, see [`benchmarks/compare/README.md`](../benchmarks/compare/README.md).
+For the claim definitions, thresholds, and what would falsify them, see [`benchmarks/CLAIMS.md`](../benchmarks/CLAIMS.md). For the harness design, schemas, and hashing internals, see [`benchmarks/compare/README.md`](../benchmarks/compare/README.md).
 
 ---
 
@@ -14,23 +14,23 @@ For original claim definitions, thresholds, and falsification conditions, see [`
 | **Claim 1A — `grouped_outliers`** (`handle_outliers(..., hierarchy_cols=...)`) | `10,000`, `100,000`, and `500,000` rows vs. idiomatic `pandas 3.1.2` (`NATIVE_AVAILABLE=True`) | `>= 1.5x`, non-overlapping IQRs, `Eq = OK` | `1.35x` (`10k`), `1.12x` (`100k`), `1.12x` (`500k`) *(`claim1_attribution_v2/results.json`, `n=25`)* | **`NOT_ESTABLISHED`** |
 | **Sub-workload 1B — `grouped_mode_imputation`** | Exploratory only (not a claim) | N/A | `1.74x` (`10k`), `3.15x` (`100k`) vs. `pandas` | **`exploratory`** |
 
-- **Claim 2** is evaluated against the stronger equivalence-passing `pandas_single_pass` union-regex reference (`12.89x` at `100k`, `12.15x` at `500k`; vs. multi-pass `pandas`: `17.43x` / `17.15x`), applies to the harness corpus (`3–8` word cells, `15` keywords, `5,000` distinct texts), does **not** apply at `10,000` rows or when `remove_extracted=False`, requires `NATIVE_AVAILABLE=True`, and excludes `Polars` (Rust `regex` rejects look-around patterns).
-- **Claim 1A** is faster than idiomatic `pandas 3.1.2` at all three measured sizes with non-overlapping IQRs, but falls below the `>= 1.5x` threshold (`1.12x`–`1.35x` in `claim1_attribution_v2/results.json`). Against `polars (pd rt)` it measures `2.32x`–`4.32x`, but that comparison includes `pandas <-> Polars` round-trip conversion overhead rather than pure native Polars execution.
-- `grouped_mode_imputation`, `profiling`, `six_rule_validation`, and `missing_value_report` are exploratory workloads and are not performance claims.
+- **Claim 2** is measured against the stronger reference: `pandas_single_pass`, a single union regex that passes the equivalence check. The ratios are `12.89x` at `100k` and `12.15x` at `500k`. Against multi-pass `pandas` they are `17.43x` and `17.15x`. The claim applies to the harness corpus (`3–8` word cells, `15` keywords, `5,000` distinct texts). It does **not** apply at `10,000` rows or when `remove_extracted=False`. It needs `NATIVE_AVAILABLE=True`, and it leaves out `Polars`, because Rust's `regex` rejects look-around patterns.
+- **Claim 1A** is faster than idiomatic `pandas 3.1.2` at all three sizes, with non-overlapping IQRs. But every ratio is below the `>= 1.5x` threshold (`1.12x`–`1.35x` in `claim1_attribution_v2/results.json`). Against `polars (pd rt)` the ratios are `2.32x`–`4.32x`, but those include the `pandas <-> Polars` round-trip conversion, so they don't measure pure native Polars execution.
+- `grouped_mode_imputation`, `profiling`, `six_rule_validation`, and `missing_value_report` are exploratory workloads. They are not performance claims.
 
 ---
 
 ## 2. Benchmark Environment and Software Versions
 
-All Phase 4 native timings were recorded on a single Windows 11 laptop, not on a dedicated High-Performance server or isolated Linux host.
+All Phase 4 native timings were recorded on a single Windows 11 machine. It is not a dedicated high-performance server or an isolated Linux host.
 
 ### Host and Runtime
 
 | Field | Value |
 |---|---|
-| CPU | `12th Gen Intel(R) Core(TM) i5-12500H` (12 physical / 16 logical cores) |
-| RAM | `7.67 GB` (`8,239,894,528` bytes) |
-| OS | `Windows-11-10.0.26300-SP0` (`AMD64`) |
+| CPU | Redacted (Windows 11 x86_64 host) |
+| RAM | Redacted |
+| OS | `Windows 11` (`AMD64`) |
 | Power plan | `Balanced` (not High-Performance / not isolated server) |
 | `POLARS_MAX_THREADS` | `null` (unset) |
 | `OMP_NUM_THREADS` | `null` (unset) |
@@ -55,11 +55,12 @@ The native runs used a non-editable wheel built with:
 
 - `BYNAT_REQUIRE_NATIVE=1`
 - `CMAKE_GENERATOR="MinGW Makefiles"`
-- Runtime checks confirmed `NATIVE_AVAILABLE=True`, `NATIVE_LOAD_STATUS="loaded"`, and `_native_ext.cp314-win_amd64.pyd` loaded from the isolated venv's `site-packages`.
+
+Runtime checks confirmed `NATIVE_AVAILABLE=True` and `NATIVE_LOAD_STATUS="loaded"`. They also confirmed that `_native_ext.cp314-win_amd64.pyd` was loaded from the isolated venv's `site-packages`.
 
 ### Separate CI Environment Note
 
-The Phase 2.1 `macos-15` GitHub Actions runner-capacity limitation observed on commit `e13b817` remains unresolved pending runner availability. Cross-OS fixture determinism was verified separately on commit `4c49325` across `ubuntu-latest`, `macos-15`, and `windows-latest` (see [`benchmarks/compare/README.md`](../benchmarks/compare/README.md)).
+The Phase 2.1 `macos-15` GitHub Actions runner-capacity limit seen on commit `e13b817` is still unresolved, waiting on runner availability. Cross-OS fixture determinism was verified separately on commit `4c49325` across `ubuntu-latest`, `macos-15`, and `windows-latest` (see [`benchmarks/compare/README.md`](../benchmarks/compare/README.md)).
 
 ---
 
@@ -69,24 +70,24 @@ All inputs come from [`benchmarks/compare/datasets.py`](../benchmarks/compare/da
 
 - **Seed:** `DEFAULT_SEED = 42` (`numpy.random.default_rng(seed)`).
 - **Generator row counts (`SUPPORTED_ROW_COUNTS`):** `10,000`, `100,000`, `500,000`, `1,000,000`.
-- **Committed fixtures (`FIXTURE_ROW_COUNTS`):** 12 compressed fixtures (`10,000` and `100,000` rows across 6 workloads) under `benchmarks/compare/fixtures/`, compressed deterministically with `mtime=0`, LF endings, and explicit `schema.json` plus `manifest.json`.
-- **Portable IEEE-754 RNG:** Normal and lognormal distributions use pure IEEE-754 elementwise NumPy helpers (`_portable_log`, `_portable_exp`, `_portable_normal`, `_portable_lognormal`) so generated `float64` values are bit-for-bit identical across Linux, macOS, and Windows.
-- **Canonical SHA-256 hashing (`hash_dataframe`):** Computes a cross-process, cross-platform digest using `hashlib.sha256` and `struct` with format header `BYNAT_DF_HASH_V1`, normalizing `-0.0` to `+0.0` and `NaN` payloads to a canonical quiet `NaN`.
-- **Dtype pinning:** Explicit `object` for non-categorical text columns and `datetime64[ns]` for timestamps across `pandas` 2.x and 3.x; `Series.astype("float64")` is used on load to avoid 1-ULP `xstrtod` drift.
+- **Committed fixtures (`FIXTURE_ROW_COUNTS`):** 12 compressed fixtures (`10,000` and `100,000` rows across 6 workloads) under `benchmarks/compare/fixtures/`. They are compressed deterministically with `mtime=0` and LF endings, and each comes with an explicit `schema.json` and `manifest.json`.
+- **Portable IEEE-754 RNG:** Normal and lognormal values use pure IEEE-754 elementwise NumPy helpers (`_portable_log`, `_portable_exp`, `_portable_normal`, `_portable_lognormal`). This keeps the generated `float64` values bit-for-bit identical on Linux, macOS, and Windows.
+- **Canonical SHA-256 hashing (`hash_dataframe`):** Computes one digest that stays the same across processes and platforms. It uses `hashlib.sha256` and `struct` with the format header `BYNAT_DF_HASH_V1`, and it turns `-0.0` into `+0.0` and every `NaN` payload into one canonical quiet `NaN`.
+- **Dtype pinning:** Text columns that aren't categorical are explicitly `object`, and timestamps are `datetime64[ns]`, on both `pandas` 2.x and 3.x. Loading uses `Series.astype("float64")` to avoid 1-ULP `xstrtod` drift.
 
-`500,000`-row claim runs are generated deterministically from the same seed (`--rows 500000`) rather than loaded from committed fixtures.
+The `500,000`-row claim runs are generated from the same seed (`--rows 500000`). They are not loaded from committed fixtures.
 
 ---
 
 ## 4. Workloads and Library Support Matrix
 
-Comparison classes are kept strictly separate so non-comparable workloads are never ranked alongside fair comparisons:
+Each comparison has one class, so workloads that can't be compared fairly are never ranked next to ones that can:
 
-- `valid_comparison`: Semantically equivalent workload contract and output parity (`Eq = OK`).
-- `valid_with_caveats`: Output parity holds on shared summary fields, but one library computes additional structure or uses a different execution abstraction (or includes round-trip conversion overhead).
-- `not_comparable`: Libraries execute materially different amounts of work because no equivalent standalone API exists.
-- `unsupported`: Library does not implement the workload contract.
-- `missing_dependency`: Optional library is not installed in the benchmark environment (not a failure or measured result).
+- `valid_comparison`: Same workload contract and same output (`Eq = OK`).
+- `valid_with_caveats`: Output matches on the shared summary fields, but one library computes extra structure, uses a different execution abstraction, or includes round-trip conversion overhead.
+- `not_comparable`: The libraries do materially different amounts of work, because no equivalent standalone API exists.
+- `unsupported`: The library doesn't implement the workload contract.
+- `missing_dependency`: An optional library isn't installed in the benchmark environment. This is not a failure or a measured result.
 
 | Workload | `bynat` | `pandas` | `polars` (pd rt) | `ydata-profiling` | `great-expectations` | `skrub` | `feature-engine` | `missingno` |
 |---|---|---|---|---|---|---|---|---|
@@ -97,26 +98,26 @@ Comparison classes are kept strictly separate so non-comparable workloads are ne
 | `six_rule_validation` *(exploratory)* | reference | `valid_with_caveats` *(report objects vs. masks)* | `valid_with_caveats` *(masks + rt)* | `unsupported` | `missing_dependency` | `unsupported` | `unsupported` | `unsupported` |
 | `missing_value_report` *(exploratory)* | reference | `not_comparable` *(full `profile()` vs. `isna().sum()`)* | `not_comparable` *(full `profile()` + rt)* | `unsupported` | `unsupported` | `unsupported` | `unsupported` | `unsupported` |
 
-Notes on non-participating libraries:
+Notes on the libraries that don't take part:
 
-- `ydata-profiling` and `great-expectations` are optional dependencies reported as `missing_dependency` because they were not installed in the benchmark venv; they are not benchmark failures.
-- `skrub` (e.g., lazy `TableReport` constructor / row-scanning `Cleaner`), `feature-engine` (no matching hierarchical/validation/extraction contracts here), and `missingno` (visualization-only) are explicitly `unsupported` for these exact workload contracts.
+- `ydata-profiling` and `great-expectations` are optional dependencies. They show as `missing_dependency` because they weren't installed in the benchmark venv. That is not a benchmark failure.
+- `skrub` (for example, its lazy `TableReport` constructor and row-scanning `Cleaner`), `feature-engine` (no matching hierarchical, validation, or extraction contracts here), and `missingno` (visualization only) are marked `unsupported` for these exact workload contracts.
 
 ---
 
 ## 5. Output Equivalence Gating and Native Extension Verification
 
-Phase 4 timing is gated by Phase 3 output equivalence (`benchmarks/compare/check_equivalence.py`):
+Phase 3 output equivalence (`benchmarks/compare/check_equivalence.py`) gates the Phase 4 timing:
 
-- Every `(workload, rows, library)` cell is checked against `bynat` before timing begins.
+- Every `(workload, rows, library)` cell is checked against `bynat` before any timing starts.
 - Only cells with `equivalence_status == "passed"` are timed.
-- Failed, unsupported, and missing-dependency cells are never timed and are recorded with explicit `timing_status` values (`skipped_equivalence_failed`, `skipped_unsupported`, `skipped_missing_dependency`).
-- DataFrame comparisons verify exact shape, column names and order, index, dtype (including `CategoricalDtype` categories and `ordered`), exact missing-value masks, `np.isclose(rtol=1e-9, atol=1e-12)` for floats, and `int64` nanosecond views for `datetime64[ns]`.
-- `--require-native` enforces a fail-closed check: recording aborts if `NATIVE_AVAILABLE` is `False` or the extension fails to load.
+- Cells that failed, are unsupported, or are missing a dependency are never timed. They are recorded with an explicit `timing_status`: `skipped_equivalence_failed`, `skipped_unsupported`, or `skipped_missing_dependency`.
+- DataFrame comparisons check the exact shape, column names and order, index, dtype (including `CategoricalDtype` categories and `ordered`), and exact missing-value masks. Floats are compared with `np.isclose(rtol=1e-9, atol=1e-12)`, and `datetime64[ns]` values are compared as `int64` nanosecond views.
+- `--require-native` makes the check fail-closed: recording stops if `NATIVE_AVAILABLE` is `False` or the extension fails to load.
 
 ### Verified Runtime Native Kernel Dispatch
 
-Dispatch tracing confirmed the C++20 native kernels executed inside the timed paths:
+Dispatch tracing confirmed that the C++20 native kernels ran inside the timed paths:
 
 | Workload | Native Kernel(s) Dispatched | Observed Calls |
 |---|---|---|
@@ -131,28 +132,29 @@ Dispatch tracing confirmed the C++20 native kernels executed inside the timed pa
 
 ## 6. Measurement Methodology
 
-Benchmarks are executed via [`benchmarks/compare/record.py`](../benchmarks/compare/record.py) using `pyperf.Runner`:
+Benchmarks run through [`benchmarks/compare/record.py`](../benchmarks/compare/record.py) using `pyperf.Runner`:
 
-- **CPU pinning:** `--affinity 0` (single logical core affinity applied during measurement).
+- **CPU pinning:** `--affinity 0` (measurement is pinned to a single logical core).
 - **Replicates:**
   - `10,000` and `100,000` rows: `--processes 5 --values 5 --warmups 2 --loops 1` (`n = 25` timed values per cell).
   - `500,000` rows: `--processes 3 --values 3 --warmups 1 --loops 1` (`n = 9` timed values per cell).
-- **Summary statistics:** Median (`p50`), `p25`, `p75`, `IQR` (`p75 - p25`), and `min` in milliseconds.
-- **Ratio definition:** `ratio = competitor_median / bynat_median` (`> 1.0x` means `bynat` is faster; `< 1.0x` means the competitor is faster).
+  - The `claim1_attribution_v2` run is the exception: it used the `n = 25` setup at all three sizes, including `500,000` rows.
+- **Summary statistics:** Median (`p50`), `p25`, `p75`, `IQR` (`p75 - p25`), and `min`, in milliseconds.
+- **Ratio definition:** `ratio = competitor_median / bynat_median`. Above `1.0x`, `bynat` is faster. Below `1.0x`, the competitor is faster.
 - **Non-overlapping IQR criterion:** `bynat_p75 < competitor_p25`.
-- **Artifacts:** Each run writes a schema-versioned `results.json` (`RESULT_SCHEMA_VERSION = 1`) alongside raw per-cell `.pyperf.json` files under `raw/`.
+- **Artifacts:** Each run writes a schema-versioned `results.json` (`RESULT_SCHEMA_VERSION = 1`) and raw per-cell `.pyperf.json` files under `raw/`.
 
 ---
 
 ## 7. Results
 
-Results are grouped by comparability class. Do not combine tables or construct overall rankings across different comparability classes.
+Results are grouped by comparability class. Don't combine tables or build overall rankings across different classes.
 
 ### (a) Claim Workloads
 
 #### `keyword_extraction` (`extract_keywords(..., remove_extracted=True)`)
 
-**Authoritative attribution runs** (`benchmarks/compare/results/claim2_attribution/results.json` for `10k`/`100k` at `n = 25`; `benchmarks/compare/results/claim2_attribution/rows_500k/results.json` for `500k` at `n = 9`; `NATIVE_AVAILABLE=True`, `harness_source_hash = 7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480`):
+**Authoritative attribution runs** (`benchmarks/compare/results/claim2_attribution/results.json` for `10k` and `100k` at `n = 25`; `benchmarks/compare/results/claim2_attribution/rows_500k/results.json` for `500k` at `n = 9`; `NATIVE_AVAILABLE=True`, `harness_source_hash = 7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480`):
 
 | Rows | Claim Scope | Source Artifact | `n` | `bynat` Median `[p25, p75]` (IQR) | `pandas` (multi-pass) Median (Ratio) | `pandas_single_pass` Median `[p25, p75]` (IQR) | Ratio vs. `pandas_single_pass` | Non-Overlapping IQRs |
 |---:|---|---|---:|---|---|---|---:|:---:|
@@ -160,9 +162,9 @@ Results are grouped by comparability class. Do not combine tables or construct o
 | **`100,000`** | **Claim 2** | `claim2_attribution/results.json` | 25 | `303.72 ms` `[299.27, 316.14]` (`16.86 ms`) | `5,294.23 ms` (`17.43x`) | `3,915.50 ms` `[3,786.13, 3,968.42]` (`182.29 ms`) | **`12.89x`** | **Yes** (`316.14 < 3,786.13`) |
 | **`500,000`** | **Claim 2** | `claim2_attribution/rows_500k/results.json` | 9 | `1,575.41 ms` `[1,565.46, 1,595.80]` (`30.34 ms`) | `27,014.07 ms` (`17.15x`) | `19,140.47 ms` `[19,078.04, 19,435.94]` (`357.90 ms`) | **`12.15x`** | **Yes** (`1,595.80 < 19,078.04`) |
 
-**Exploratory long-corpus probe (`keyword_extraction_long`, `20–40` words/cell, `100,000` rows, non-claim):**
+**Exploratory long-corpus probe (`keyword_extraction_long`, `20–40` words per cell, `100,000` rows, not a claim):**
 
-Recorded in `benchmarks/compare/results/claim2_attribution/long_corpus_100k/results.json` (`n = 25`, `hash = 1668a7ed693a...`, `NATIVE_AVAILABLE=True`). **Not an official claim workload.**
+Recorded in `benchmarks/compare/results/claim2_attribution/long_corpus_100k/results.json` (`n = 25`, `hash = 1668a7ed693a...`, `NATIVE_AVAILABLE=True`). **This is not an official claim workload.**
 
 | Implementation | Eq Status | `n` | Median | `p25` | `p75` | IQR | Ratio vs. `bynat` |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -170,11 +172,11 @@ Recorded in `benchmarks/compare/results/claim2_attribution/long_corpus_100k/resu
 | `pandas` (multi-pass) | `passed` | 25 | `8,683.15 ms` | `8,662.29 ms` | `8,705.92 ms` | `43.63 ms` | `14.31x` |
 | `pandas_single_pass` | `passed` | 25 | `6,510.75 ms` | `6,444.79 ms` | `6,623.78 ms` | `178.98 ms` | `10.73x` |
 
-*Prior recorded runs (multi-pass `pandas` only):* `native_claims/results.json` measured `18.96x` at `100k` (`167.62 ms` vs. `3,178.51 ms`, `n = 25`) and `native_claims_500k/results.json` measured `16.46x` at `500k` (`1,603.14 ms` vs. `26,383.77 ms`, `n = 9`). `polars` remains `skipped_equivalence_failed` at all sizes due to `\b` regex divergence.
+*Earlier runs (multi-pass `pandas` only):* `native_claims/results.json` measured `18.96x` at `100k` (`167.62 ms` vs. `3,178.51 ms`, `n = 25`), and `native_claims_500k/results.json` measured `16.46x` at `500k` (`1,603.14 ms` vs. `26,383.77 ms`, `n = 9`). `polars` stays `skipped_equivalence_failed` at every size, because its `\b` regex gives different matches.
 
 #### `grouped_outliers` (`handle_outliers(..., hierarchy_cols=...)`) — Attribution Table
 
-All Claim 1A verdicts use idiomatic vectorized `pandas` (`groupby.transform`) only. `pandas_loop` (explicit Python per-group loop using `.quantile()` without `.transform()`) is included solely to attribute implementation sensitivity and **must never** be substituted for idiomatic `pandas`.
+Every Claim 1A verdict uses idiomatic vectorized `pandas` (`groupby.transform`) only. `pandas_loop` (an explicit Python per-group loop that calls `.quantile()` without `.transform()`) is included only to show how much the implementation style matters. **Never** use it in place of idiomatic `pandas`.
 
 **Authoritative attribution v2 run** (`benchmarks/compare/results/claim1_attribution_v2/results.json`, `n = 25`, `processes=5`, `values=5`, `warmups=2`, `loops=1`, `affinity=0`, `NATIVE_AVAILABLE=True`, `harness_source_hash = 7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480`):
 
@@ -184,7 +186,7 @@ All Claim 1A verdicts use idiomatic vectorized `pandas` (`groupby.transform`) on
 | `100,000` | `aa2c43baf2b5...` | `116.16 ms` `[114.66, 117.66]` (`3.00 ms`) | `129.64 ms` `[127.81, 130.49]` (`2.69 ms`) | **`1.12x`** | `11,941.48 ms` `[11,850.31, 12,251.03]` (`400.72 ms`) | `102.80x` | `passed` | Yes |
 | `500,000` | `b42c99681fda...` | `470.89 ms` `[449.70, 487.77]` (`38.06 ms`) | `528.49 ms` `[525.34, 531.33]` (`5.98 ms`) | **`1.12x`** | `18,332.92 ms` `[18,216.75, 18,459.29]` (`242.54 ms`) | `38.93x` | `passed` | Yes |
 
-**Prior recorded runs (preserved for transparency; not overwritten):**
+**Earlier runs (kept for transparency, not overwritten):**
 
 | Rows | Source Artifact | `n` | `bynat` Median `[p25, p75]` (IQR) | `pandas 3.1.2` Median `[p25, p75]` (IQR) | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median `[p25, p75]` (IQR) | Ratio vs. `polars (pd rt)` |
 |---:|---|---:|---|---|---:|---|---:|
@@ -197,9 +199,9 @@ All Claim 1A verdicts use idiomatic vectorized `pandas` (`groupby.transform`) on
 | `100,000` | `benchmarks/compare/results/native_polars_100k/results.json` | 25 | `111.02 ms` `[109.33, 118.14]` (`8.81 ms`) | `130.00 ms` `[128.45, 132.10]` (`3.65 ms`) | `1.17x` | `479.24 ms` `[343.61, 546.18]` (`202.57 ms`) | `4.32x` *(includes rt)* |
 | `500,000` | `benchmarks/compare/results/native_claims_500k/results.json` | 9 | `472.56 ms` `[461.15, 509.31]` (`48.16 ms`) | `553.12 ms` `[544.41, 576.16]` (`31.75 ms`) | `1.17x` | `1,922.49 ms` `[1,886.70, 1,962.72]` (`76.02 ms`) | `4.07x` *(includes rt)* |
 
-**Non-claim cardinality sensitivity probe (`grouped_outliers_200`, `100,000` rows, `200` distinct `company` groups instead of `2,000`):**
+**Cardinality sensitivity probe (`grouped_outliers_200`, `100,000` rows, `200` distinct `company` groups instead of `2,000`, not a claim):**
 
-Recorded in `benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json` (`n = 25`, `hash = 232e8e8c06df...`, `NATIVE_AVAILABLE=True`). **Not an official claim workload.**
+Recorded in `benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json` (`n = 25`, `hash = 232e8e8c06df...`, `NATIVE_AVAILABLE=True`). **This is not an official claim workload.**
 
 | Implementation | Eq Status | `n` | Median | `p25` | `p75` | IQR | Ratio vs. `bynat` |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -207,14 +209,14 @@ Recorded in `benchmarks/compare/results/claim1_attribution/sensitivity_200/resul
 | `pandas` (idiomatic) | `passed` | 25 | `118.57 ms` | `115.58 ms` | `121.76 ms` | `6.18 ms` | `1.19x` |
 | `pandas_loop` | `passed` | 25 | `12,492.48 ms` | `12,439.95 ms` | `12,567.36 ms` | `127.42 ms` | `125.74x` |
 
-**Attribution interpretation:**
-- **Implementation choice (supported):** Replacing idiomatic vectorized `groupby.transform` (`1.16x`–`1.32x`) with an explicit Python per-group loop (`42.12x`–`100.50x`) demonstrates that `pandas` reference implementation style dramatically alters the reported speedup ratio.
-- **Dataset cardinality (weak effect):** Reducing deepest-level cardinality 10× (from `2,000` to `200` groups at `100,000` rows) moved the idiomatic-`pandas` ratio only from `1.16x` to `1.19x`, which does not explain a `2.11x`–`2.72x` gap.
-- **Hardware and library builds (untested / cannot be isolated here):** The December 25 report ran on a different machine (`Intel Core i7-9750H`, Windows 10, Python `3.14.4`) with `not recorded` script details and dataset parameters; hardware, thermal state, and build-flag differences cannot be isolated from this repository's runs. Consequently, the December 25 report must not be treated as equivalent to the current benchmark harness.
+**What the attribution runs tell us:**
+- **Implementation choice (supported):** The way the `pandas` reference is written changes the speedup a lot. Idiomatic vectorized `groupby.transform` gives `1.16x`–`1.32x` in the first attribution run and `1.12x`–`1.35x` in v2. An explicit Python per-group loop gives `42.12x`–`100.50x` in the first run and `38.93x`–`102.80x` in v2.
+- **Dataset cardinality (weak effect):** Cutting the deepest-level cardinality 10× (from `2,000` to `200` groups at `100,000` rows) moved the idiomatic-`pandas` ratio only from `1.16x` to `1.19x`. That doesn't explain a `2.11x`–`2.72x` gap.
+- **Hardware and library builds (untested, can't be isolated here):** The December 25 report ran on a different machine (Windows 10, Python `3.14.4`; exact host hardware redacted), and its script details and dataset parameters were `not recorded`. Differences in hardware, thermal state, and build flags can't be separated from this repository's runs. So don't treat the December 25 report as equivalent to the current benchmark harness.
 
 ### (b) Exploratory Grouped Imputation (`grouped_mode_imputation`)
 
-Not a performance claim. `500,000` rows and round-trip-free native Polars execution have not been measured.
+This is not a performance claim. `500,000` rows and round-trip-free native Polars execution haven't been measured.
 
 | Rows | Source Artifact | `n` | Input Hash | `bynat` Median (IQR) | `pandas 3.1.2` Median (IQR) | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median (IQR) | Ratio vs. `polars (pd rt)` |
 |---:|---|---:|---|---|---|---:|---|---:|
@@ -223,13 +225,13 @@ Not a performance claim. `500,000` rows and round-trip-free native Polars execut
 
 ### (c) Caveated and Non-Comparable Exploratory Workloads (`10,000` rows)
 
-Recorded in `native_polars_10k/results.json` (`n = 25`). These workloads do **not** represent apples-to-apples speed claims.
+Recorded in `native_polars_10k/results.json` (`n = 25`). These workloads are **not** apples-to-apples speed comparisons.
 
 | Workload | Class | `bynat` Median (IQR) | `pandas 3.1.2` Median | Ratio vs. `pandas` | `polars 2.2.0 (pd rt)` Median | Ratio vs. `polars (pd rt)` | Caveat |
 |---|---|---|---:|---:|---:|---:|---|
 | `profiling` | `valid_with_caveats` | `8.88 ms` (`0.45 ms`) | `5.51 ms` | `0.62x` | `4.09 ms` | `0.46x` | `bynat` computes full quartiles, outliers, memory, and top-N beyond the shared summary fields. |
 | `six_rule_validation` | `valid_with_caveats` | `8.83 ms` (`0.43 ms`) | `3.07 ms` | `0.35x` | `3.49 ms` | `0.39x` | `bynat` builds declarative `Violation`, `CheckResult`, and `ValidationReport` objects vs. bare boolean masks. |
-| `missing_value_report` | `not_comparable` | `9.23 ms` (`0.51 ms`) | `1.61 ms` | `0.17x` | `2.42 ms` | `0.26x` | `bynat` has no standalone missingness-only API and executes full `df.bynat.profile()` vs. `df.isna().sum()`. |
+| `missing_value_report` | `not_comparable` | `9.23 ms` (`0.51 ms`) | `1.61 ms` | `0.17x` | `2.42 ms` | `0.26x` | `bynat` has no standalone missingness-only API and runs the full `df.bynat.profile()` vs. `df.isna().sum()`. |
 
 ---
 
@@ -237,17 +239,17 @@ Recorded in `native_polars_10k/results.json` (`n = 25`). These workloads do **no
 
 ### Established
 
-- **Claim 2 (`keyword_extraction` with `remove_extracted=True`)** is **`ESTABLISHED`** at `100,000` (`12.89x`) and `500,000` (`12.15x`) rows against the stronger single-pass union-regex `pandas_single_pass` reference (`17.43x` and `17.15x` vs. multi-pass `pandas`), with `NATIVE_AVAILABLE=True`, `Eq = OK`, and wide non-overlapping IQRs (`316.14 < 3,786.13` at `100k`; `1,595.80 < 19,078.04` at `500k`).
+- **Claim 2 (`keyword_extraction` with `remove_extracted=True`)** is **`ESTABLISHED`** at `100,000` rows (`12.89x`) and `500,000` rows (`12.15x`). The reference is the stronger single-pass union-regex `pandas_single_pass` (against multi-pass `pandas` it is `17.43x` and `17.15x`). It holds with `NATIVE_AVAILABLE=True`, `Eq = OK`, and wide non-overlapping IQRs (`316.14 < 3,786.13` at `100k`; `1,595.80 < 19,078.04` at `500k`).
 
 ### Not Established or Explicitly Excluded
 
-- **Claim 1A (`grouped_outliers`)** is **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2`. Although `bynat` is faster with non-overlapping IQRs at every size (`1.35x` at `10k`, `1.12x` at `100k`, `1.12x` at `500k` in `claim1_attribution_v2/results.json`), every ratio is below the required `>= 1.5x` threshold. Do not publish Claim 1A as a `>= 1.5x` win over `pandas`.
-- **Polars round-trip conversion overhead:** Every `polars` timing in this report is `polars (pd rt)` and includes `pandas <-> Polars` conversion (via `pyarrow 27.0.0`). It must not be cited as a speedup over pure native Polars DataFrame execution.
-- **Polars `\b` regex exclusion on `keyword_extraction`:** Polars uses Rust's `regex` crate, which does not support look-around assertions `(?<!\w)...(?!\w)`. The adapter's `\b` fallback produces different matches on punctuation-bounded tokens such as `c++` and `.net`, so `polars` is marked `skipped_equivalence_failed` and never timed.
-- **`six_rule_validation` abstraction difference:** `bynat` runs a declarative validation framework returning structured `Violation`, `CheckResult`, and `ValidationReport` objects, whereas `pandas` and `polars` adapters execute bare imperative boolean masks.
-- **`profiling` richness difference:** `bynat` computes full column quartiles, outlier diagnostics, memory usage, and top-N summaries in addition to the shared fields checked by the equivalence suite.
-- **`missing_value_report` non-comparability:** `bynat` has no standalone missingness-only API, so the adapter runs full `df.bynat.profile()` (confirmed by 4 `native_numeric_stats` calls at `10k`) against `df.isna().sum()`.
-- **`grouped_mode_imputation`:** Remains exploratory (`1.74x` at `10k`, `3.15x` at `100k` vs. `pandas`); `500k` and native Polars without round-trip conversion are unmeasured, so it must not be promoted to a claim.
+- **Claim 1A (`grouped_outliers`)** is **`NOT_ESTABLISHED`** against idiomatic `pandas 3.1.2`. `bynat` is faster with non-overlapping IQRs at every size (`1.35x` at `10k`, `1.12x` at `100k`, `1.12x` at `500k` in `claim1_attribution_v2/results.json`), but every ratio is below the required `>= 1.5x`. Don't publish Claim 1A as a `>= 1.5x` win over `pandas`.
+- **Polars round-trip conversion overhead:** Every `polars` timing here is `polars (pd rt)` and includes the `pandas <-> Polars` conversion (through `pyarrow 27.0.0`). Don't cite it as a speedup over pure native Polars DataFrame execution.
+- **Polars `\b` regex exclusion on `keyword_extraction`:** Polars uses Rust's `regex` crate, which doesn't support look-around assertions such as `(?<!\w)...(?!\w)`. The adapter's `\b` fallback gives different matches on tokens bounded by punctuation, such as `c++` and `.net`. So `polars` is marked `skipped_equivalence_failed` and never timed.
+- **`six_rule_validation` abstraction difference:** `bynat` runs a declarative validation framework that returns structured `Violation`, `CheckResult`, and `ValidationReport` objects. The `pandas` and `polars` adapters run bare imperative boolean masks.
+- **`profiling` richness difference:** `bynat` also computes full column quartiles, outlier diagnostics, memory usage, and top-N summaries, on top of the shared fields that the equivalence suite checks.
+- **`missing_value_report` non-comparability:** `bynat` has no standalone missingness-only API. The adapter runs the full `df.bynat.profile()` (confirmed by 4 `native_numeric_stats` calls at `10k`) against `df.isna().sum()`.
+- **`grouped_mode_imputation`:** Stays exploratory (`1.74x` at `10k`, `3.15x` at `100k` vs. `pandas`). `500k` and native Polars without round-trip conversion haven't been measured, so don't promote it to a claim.
 
 ---
 
@@ -255,7 +257,7 @@ Recorded in `native_polars_10k/results.json` (`n = 25`). These workloads do **no
 
 ### 1. Build the Native Extension
 
-In an isolated virtual environment (do not install inside the repository root):
+Do this in an isolated virtual environment (don't install inside the repository root):
 
 ```powershell
 $env:BYNAT_REQUIRE_NATIVE = "1"
@@ -315,53 +317,61 @@ pip install --no-build-isolation --no-deps .
 
 | Artifact | Purpose |
 |---|---|
-| [`benchmarks/compare/results/native_claims/results.json`](../benchmarks/compare/results/native_claims/results.json) | Native claim runs (`10k`, `100k`, `bynat` vs. `pandas`, `n=25`) — authoritative for Claim 2 at `100k` |
-| [`benchmarks/compare/results/native_claims_500k/results.json`](../benchmarks/compare/results/native_claims_500k/results.json) | Native claim runs (`500k`, `bynat`, `pandas`, `polars (pd rt)`, `n=9`) — authoritative for Claim 2 and Claim 1A at `500k` |
+| [`benchmarks/compare/results/claim1_attribution_v2/results.json`](../benchmarks/compare/results/claim1_attribution_v2/results.json) | Authoritative Claim 1A attribution v2 run (`10k`, `100k`, `500k`, `bynat`, `pandas`, `pandas_loop`, `n=25`, `harness_source_hash` recorded) |
+| [`benchmarks/compare/results/claim2_attribution/results.json`](../benchmarks/compare/results/claim2_attribution/results.json) | Authoritative Claim 2 attribution run (`10k`, `100k`, `bynat`, `pandas`, `pandas_single_pass`, `n=25`, `harness_source_hash` recorded) |
+| [`benchmarks/compare/results/claim2_attribution/rows_500k/results.json`](../benchmarks/compare/results/claim2_attribution/rows_500k/results.json) | Authoritative Claim 2 attribution run (`500k`, `bynat`, `pandas`, `pandas_single_pass`, `n=9`, `harness_source_hash` recorded) |
+| [`benchmarks/compare/results/claim2_attribution/long_corpus_100k/results.json`](../benchmarks/compare/results/claim2_attribution/long_corpus_100k/results.json) | Exploratory long-corpus sensitivity probe (`100k`, 20–40 word cells, `n=25`, `harness_source_hash` recorded) |
+| [`benchmarks/compare/results/claim1_attribution/results.json`](../benchmarks/compare/results/claim1_attribution/results.json) | Earlier Claim 1A attribution run (`10k`, `100k`, `500k`, `n=25`, preserved) |
+| [`benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json`](../benchmarks/compare/results/claim1_attribution/sensitivity_200/results.json) | Exploratory 200-group cardinality sensitivity probe (`100k`, `n=25`, preserved) |
+| [`benchmarks/compare/results/native_claims/results.json`](../benchmarks/compare/results/native_claims/results.json) | Earlier Phase 4 native claim run (`10k`, `100k`, `bynat` vs. `pandas`, `n=25`; seeds `benchmarks/results/baseline.json`) |
+| [`benchmarks/compare/results/native_claims_500k/results.json`](../benchmarks/compare/results/native_claims_500k/results.json) | Earlier Phase 4 native claim run (`500k`, `bynat`, `pandas`, `polars (pd rt)`, `n=9`) |
 | [`benchmarks/compare/results/native_polars_10k/results.json`](../benchmarks/compare/results/native_polars_10k/results.json) | Native `10k` suite including `polars (pd rt)` (`n=25`) |
 | [`benchmarks/compare/results/native_polars_100k/results.json`](../benchmarks/compare/results/native_polars_100k/results.json) | Native `100k` grouped workloads including `polars (pd rt)` (`n=25`) |
 | [`benchmarks/compare/results/native/results.json`](../benchmarks/compare/results/native/results.json) | Initial native `10k` suite (`bynat` vs. `pandas`) |
 | [`benchmarks/compare/results/results.json`](../benchmarks/compare/results/results.json) | Historical pure-Python baseline `10k` suite (`NATIVE_AVAILABLE=False`) |
 | [`benchmarks/compare/results/claims/results.json`](../benchmarks/compare/results/claims/results.json) | Historical pure-Python claim-workload run (`10k`, `100k`) |
 
-Representative raw `pyperf` JSONs for Claim 2:
+Representative raw `pyperf` JSON files for Claim 2:
 
-- [`keyword_extraction_100000_bynat.pyperf.json`](../benchmarks/compare/results/native_claims/raw/keyword_extraction_100000_bynat.pyperf.json)
-- [`keyword_extraction_100000_pandas.pyperf.json`](../benchmarks/compare/results/native_claims/raw/keyword_extraction_100000_pandas.pyperf.json)
-- [`keyword_extraction_500000_bynat.pyperf.json`](../benchmarks/compare/results/native_claims_500k/raw/keyword_extraction_500000_bynat.pyperf.json)
-- [`keyword_extraction_500000_pandas.pyperf.json`](../benchmarks/compare/results/native_claims_500k/raw/keyword_extraction_500000_pandas.pyperf.json)
+- [`keyword_extraction_100000_bynat.pyperf.json`](../benchmarks/compare/results/claim2_attribution/raw/keyword_extraction_100000_bynat.pyperf.json)
+- [`keyword_extraction_100000_pandas_single_pass.pyperf.json`](../benchmarks/compare/results/claim2_attribution/raw/keyword_extraction_100000_pandas_single_pass.pyperf.json)
+- [`keyword_extraction_500000_bynat.pyperf.json`](../benchmarks/compare/results/claim2_attribution/rows_500k/raw/keyword_extraction_500000_bynat.pyperf.json)
+- [`keyword_extraction_500000_pandas_single_pass.pyperf.json`](../benchmarks/compare/results/claim2_attribution/rows_500k/raw/keyword_extraction_500000_pandas_single_pass.pyperf.json)
 
 ---
 
 ## 11. Known Limitations and Next Investigation Areas
 
-- **Single-machine Windows laptop baseline:** Re-run on an isolated Linux host or pinned High-Performance power plan to reduce variance (notably `polars (pd rt)` `grouped_outliers` at `100k` with IQR `202.57 ms` on `Balanced`).
-- **`polars` without round-trip conversion:** Add a native `pl.DataFrame` timing track separate from `pandas <-> Polars` conversion before making any comparison against Polars engine performance.
-- **`grouped_mode_imputation` at `500k` rows:** Measure `500,000` rows (and round-trip-free Polars) before considering whether to evaluate it as a formal claim against `pandas`.
-- **Optional libraries:** `ydata-profiling` and `great-expectations` remain unmeasured (`missing_dependency`).
-- **Missingness-only API:** Consider whether a lightweight missingness-count API is needed if `missing_value_report` is ever to be compared directly against `df.isna().sum()`.
+- **Single Windows baseline:** Re-run on an isolated Linux host, or with a pinned High-Performance power plan, to reduce variance. The noisiest cell is `polars (pd rt)` `grouped_outliers` at `100k`, with an IQR of `202.57 ms` on `Balanced`.
+- **`polars` without round-trip conversion:** Add a native `pl.DataFrame` timing track, separate from the `pandas <-> Polars` conversion, before comparing against Polars engine performance.
+- **`grouped_mode_imputation` at `500k` rows:** Measure `500,000` rows (and Polars without round-trip conversion) before deciding whether to evaluate it as a formal claim against `pandas`.
+- **Optional libraries:** `ydata-profiling` and `great-expectations` are still unmeasured (`missing_dependency`).
+- **Missingness-only API:** Decide whether a lightweight missingness-count API is needed, if `missing_value_report` is ever compared directly with `df.isna().sum()`.
 - **CI runner capacity:** Resolve the Phase 2.1 `macos-15` GitHub Actions runner-capacity issue on commit `e13b817`.
 
 ---
 
 ## 12. CI Performance Regression Guard (Phase 6)
 
-The CI regression guard lives in [`.github/workflows/bench.yml`](../.github/workflows/bench.yml) and runs on `pull_request` (scoped to `bynat/**`, `benchmarks/**`, and `.github/workflows/bench.yml`) plus manual `workflow_dispatch`. It has no `push:` trigger.
+The CI regression guard lives in [`.github/workflows/bench.yml`](../.github/workflows/bench.yml). It runs on `pull_request` (limited to `bynat/**`, `benchmarks/**`, and `.github/workflows/bench.yml`) and on manual `workflow_dispatch`. It has no `push:` trigger.
 
 ### Guard Policy vs. Official Claim Threshold
 
-- **CI regression threshold:** **`+15.0%`** above the versioned baseline median in [`benchmarks/results/baseline.json`](../benchmarks/results/baseline.json) (`DEFAULT_REGRESSION_THRESHOLD = 0.15`).
-- **Official claim threshold:** **`1.5x` speedup** vs. `pandas` in [`benchmarks/compare/CLAIMS.md`](../benchmarks/compare/CLAIMS.md).
-- These two thresholds are strictly distinct. Passing the CI regression guard does **not** establish a performance claim: `grouped_outliers` remains **`NOT_ESTABLISHED`**, while `keyword_extraction` remains **`ESTABLISHED`**.
+- **CI regression threshold:**
+  - **`+15.0%`** above the versioned baseline median and `bynat / pandas` ratio in `same_environment` mode (`DEFAULT_REGRESSION_THRESHOLD = 0.15`).
+  - **`+50.0%`** on the machine-independent `bynat / pandas` ratio only, in `cross_environment` mode (`--cross-environment-threshold 0.5`), used when the environment fingerprints differ.
+- **Official claim threshold:** **`1.5x` speedup** vs. `pandas`, defined in [`benchmarks/CLAIMS.md`](../benchmarks/CLAIMS.md).
+- These two thresholds are separate. Passing the CI regression guard does **not** establish a performance claim: `grouped_outliers` stays **`NOT_ESTABLISHED`**, and `keyword_extraction` stays **`ESTABLISHED`**.
 
-### Workload Scope & Execution
+### Workload Scope and Execution
 
-Each `regression-guard` run on `ubuntu-24.04` builds an isolated native wheel (`BYNAT_REQUIRE_NATIVE=1`), verifies `NATIVE_AVAILABLE is True` and `NATIVE_LOAD_STATUS == "loaded"`, and records both official claim workloads at `100,000` rows with equivalence gating enabled (`2` processes × `5` values = `10` replicates/cell, `2` warmups, affinity `0`).
+Each `regression-guard` run on `ubuntu-24.04` builds an isolated native wheel (`BYNAT_REQUIRE_NATIVE=1`) and checks that `NATIVE_AVAILABLE is True` and `NATIVE_LOAD_STATUS == "loaded"`. It then records both official claim workloads at `100,000` rows with equivalence gating on (`2` processes × `5` values = `10` replicates per cell, `2` warmups, affinity `0`).
 
-If equivalence fails for any workload or cell, or if a baseline cell is missing or invalid, the guard fails without comparing timings.
+If equivalence fails for any workload or cell, or a baseline cell is missing or invalid, the guard fails without comparing timings.
 
 ### Stale-Baseline Policy
 
-The guard checks `baseline_release` against the current `bynat` release using `CHANGELOG.md` release order (falling back to semver distance if a version heading is absent). If the baseline lags by more than **`2` releases** (`MAX_BASELINE_RELEASE_AGE = 2`), the guard fails with `STALE` status.
+The guard compares `baseline_release` with the current `bynat` release, using the release order in `CHANGELOG.md` (it falls back to semver distance if a version heading is missing). If the baseline is more than **`2` releases** behind (`MAX_BASELINE_RELEASE_AGE = 2`), the guard fails with `STALE` status.
 
 ### Current Seeded Baseline
 
@@ -372,22 +382,21 @@ The guard checks `baseline_release` against the current `bynat` release using `C
 
 ### Manual Baseline Refresh Procedure
 
-Baselines are never auto-committed or overwritten silently.
+Baselines are never auto-committed or silently overwritten.
 
-1. Run `.github/workflows/bench.yml` via `workflow_dispatch` with `refresh_baseline: true`.
+1. Run `.github/workflows/bench.yml` through `workflow_dispatch` with `refresh_baseline: true`.
 2. Download the `benchmark-regression-guard` artifact and review `out/candidate_baseline.json` and the raw `pyperf` files.
 3. Commit the reviewed file to `benchmarks/results/baseline.json` in a deliberate PR.
 
-For local refreshes (explicit confirmation required):
+For a local refresh, you must confirm explicitly. `--environment-type` is optional and defaults to the run's `environment_tag`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m benchmarks.compare.guard `
   --refresh-baseline benchmarks/compare/results/native_claims/results.json `
   --confirm-refresh `
   --release 0.7.0 `
-  --environment-type github_ubuntu_24_04 `
+  --environment-type windows-11-amd64-local `
   --provenance-note "Describe source run and reason for refresh."
 ```
 
-Running `--refresh-baseline` without `--confirm-refresh` exits nonzero and refuses to modify the baseline file.
-
+Running `--refresh-baseline` without `--confirm-refresh` exits with an error and refuses to change the baseline file.

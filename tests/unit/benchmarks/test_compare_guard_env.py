@@ -20,7 +20,7 @@ def _baseline() -> dict[str, Any]:
         "environment_type": "windows-11-amd64-local",
         "fingerprint": {
             "environment_tag": "windows-11-amd64-local",
-            "cpu_model": "Intel i5-12500H",
+            "cpu_model": "Test CPU",
             "os_system": "Windows",
             "python_version": "3.14.5",
             "pandas_version": "3.1.2",

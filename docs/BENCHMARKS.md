@@ -211,7 +211,7 @@ Recorded in `benchmarks/compare/results/claim1_attribution/sensitivity_200/resul
 
 **What the attribution runs tell us:**
 - **Implementation choice (supported):** The way the `pandas` reference is written changes the speedup a lot. Idiomatic vectorized `groupby.transform` gives `1.16x`–`1.32x` in the first attribution run and `1.12x`–`1.35x` in v2. An explicit Python per-group loop gives `42.12x`–`100.50x` in the first run and `38.93x`–`102.80x` in v2.
-- **Dataset cardinality (weak effect):** Cutting the deepest-level cardinality 10× (from `2,000` to `200` groups at `100,000` rows) moved the idiomatic-`pandas` ratio only from `1.16x` to `1.19x`. That doesn't explain a `2.11x`–`2.72x` gap.
+- **Dataset cardinality (weak effect):** Cutting the deepest-level cardinality 10× (from `2,000` to `200` groups at `100,000` rows) moved the idiomatic-`pandas` ratio only from `1.16x` to `1.19x`. That doesn't explain the `2.11x`–`2.72x` gap the December 25 report measured.
 - **Hardware and library builds (untested, can't be isolated here):** The December 25 report ran on a different machine (Windows 10, Python `3.14.4`; exact host hardware redacted), and its script details and dataset parameters were `not recorded`. Differences in hardware, thermal state, and build flags can't be separated from this repository's runs. So don't treat the December 25 report as equivalent to the current benchmark harness.
 
 ### (b) Exploratory Grouped Imputation (`grouped_mode_imputation`)

@@ -76,3 +76,24 @@ def test_check_docs_catches_bad_number_verdict_and_missing_hash(tmp_path: Path) 
     assert "999.99 ms" in joined
     assert "verdict" in joined
     assert "harness_source_hash" in joined
+
+
+_CHECKOUT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_check_docs_consistency_passes_on_this_checkout() -> None:
+    """Run the checker against the real repository root, not a seeded fake repo."""
+    required = (
+        _CHECKOUT_ROOT / "benchmarks" / "CLAIMS.md",
+        _CHECKOUT_ROOT / "docs" / "BENCHMARKS.md",
+        _CHECKOUT_ROOT / "benchmarks" / "compare" / "results",
+    )
+    if not all(path.exists() for path in required):
+        pytest.skip(f"not a full checkout: {_CHECKOUT_ROOT}")
+
+    errors = check_docs.check_docs_consistency(_CHECKOUT_ROOT)
+    assert errors == [], "documentation drifted from committed artifacts:\n" + "\n".join(errors)
+
+    # The no-argument default resolves the root from check_docs.py itself, so it
+    # must reach this same checkout.
+    assert check_docs.check_docs_consistency() == []

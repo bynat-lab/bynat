@@ -126,7 +126,10 @@ jobs:
           python-version: "3.11"
 
       - name: Install package with all extras
-        run: python -m pip install ".[translation,geocoding,currency,categorization,nlp,sql]" pytest hypothesis
+        run: python -m pip install ".[translation,geocoding,currency,categorization,nlp,sql,mcp]" pytest hypothesis
 
       - name: Run optional-dependency tests
         run: python -m pytest -m extras -rs
+
+      - name: Run MCP server tests
+        run: python -m pytest tests/unit/test_mcp_server.py -rs

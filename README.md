@@ -114,6 +114,7 @@ Core cleaning, profiling, validation, and analytics run on just `numpy` and `pan
 | `categorization` | `categorize_by_reference`, and faster literal matching in `extract_keywords` (`pyahocorasick`) | `pip install 'bynat[categorization]'` |
 | `nlp` | `extract_entities_nlp` (`spacy`) | `pip install 'bynat[nlp]'` |
 | `sql` | `save_to_sql` (`SQLAlchemy`) | `pip install 'bynat[sql]'` |
+| `mcp` | Local MCP server (`bynat-mcp` CLI) (`mcp`) | `pip install 'bynat[mcp]'` |
 | `all` | Every extra above, in one go | `pip install 'bynat[all]'` |
 
 Two of these are less strict than they look. `extract_keywords` still works without `bynat[categorization]` through a regular-expression fallback, and `fill_missing_coordinates` doesn't need `bynat[geocoding]` when no row requires geocoding.

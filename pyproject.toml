@@ -71,6 +71,9 @@ nlp = [
 sql = [
     "SQLAlchemy",
 ]
+mcp = [
+    "mcp>=1.12,<2",
+]
 all = [
     "deep-translator",
     "langdetect",
@@ -81,6 +84,7 @@ all = [
     "pyahocorasick",
     "spacy",
     "SQLAlchemy",
+    "mcp>=1.12,<2",
 ]
 dev = [
     "cosmic-ray",
@@ -92,6 +96,9 @@ dev = [
     "pytest-cov",
     "ruff",
 ]
+
+[project.scripts]
+bynat-mcp = "bynat.mcp:main"
 
 [project.urls]
 Homepage = "https://github.com/bynat-lab/bynat"
@@ -216,6 +223,7 @@ files = [
     "bynat/cleaning/io.py",
     "bynat/cleaning/_stats.py",
     "bynat/cleaning/_text.py",
+    "bynat/mcp",
     "bynat/pandas_typing.py",
     "bynat/profiling/__init__.py",
     "bynat/profiling/profile.py",
@@ -261,7 +269,11 @@ module = [
     "geopy.*",
     "hypothesis.*",
     "langdetect",
+    "mcp",
+    "mcp.*",
     "pycountry",
+    "pydantic",
+    "pydantic.*",
     "pytest.*",
     "spacy.*",
     "sqlalchemy",

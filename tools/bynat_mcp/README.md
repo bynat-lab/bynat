@@ -1,51 +1,118 @@
 # Run bynat as a local MCP server
 
-Use this server when your MCP client has a small table of JSON records. It runs over standard input and output. It accepts records directly and has no file or network tools. Only send data you can share with your client and its model. Profiles may include actual values.
+Use this server when your MCP client has a small table of JSON records. It runs over standard input and output, accepts records directly, and exposes no file or network tools. Only send data you can share with your client and its model. Profiles may include actual values.
 
-## Connect a client
+## Install and connect a client
 
-Check out the `dev` branch of this repository and install [uv](https://docs.astral.sh/uv/). In a client that accepts an `mcpServers` configuration, add this entry and replace the path with the absolute path to the script. On Windows, a path such as `D:/projects/bynat/tools/bynat_mcp/server.py` works.
+### Option 1: Install the optional `mcp` extra (recommended)
+
+```bash
+pip install 'bynat[mcp]'
+```
+
+Then configure your MCP client to launch the `bynat-mcp` CLI:
+
+```json
+{
+  "mcpServers": {
+    "bynat": {
+      "command": "bynat-mcp"
+    }
+  }
+}
+```
+
+Or run it ephemerally with [uv](https://docs.astral.sh/uv/):
+
+```json
+{
+  "mcpServers": {
+    "bynat": {
+      "command": "uvx",
+      "args": ["--from", "bynat[mcp]", "bynat-mcp"]
+    }
+  }
+}
+```
+
+### Option 2: Run from a local checkout
+
+From a repository checkout, configure your client to run `tools/bynat_mcp/server.py` via `uv`:
 
 ```json
 {
   "mcpServers": {
     "bynat": {
       "command": "uv",
-      "args": ["run", "--script", "/absolute/path/to/bynat/tools/bynat_mcp/server.py"]
+      "args": [
+        "run",
+        "--no-project",
+        "--with-editable", "/absolute/path/to/bynat",
+        "--with", "mcp>=1.12,<2",
+        "python", "-m", "bynat.mcp"
+      ]
     }
   }
 }
 ```
 
-The first launch downloads bynat 0.7.0 and the MCP SDK into an isolated environment. Restart the client and check that it lists the four tools below. The server works independently of the agent skill.
+On Windows, forward slashes work (for example, `D:/projects/bynat`).
 
-## Try it
+## Tools
 
-Ask your agent to fill the missing pay using the team median. The arguments for `bynat_fill_missing` look like this.
+Each call is stateless and idempotent (`readOnlyHint=True`, `destructiveHint=False`, `idempotentHint=True`, `openWorldHint=False`). Pass returned `rows` into the next tool to chain operations.
 
-```json
-{
-  "rows": [{"team": "A", "pay": 10}, {"team": "A", "pay": 20}, {"team": "A", "pay": null}],
-  "target": "pay",
-  "group": "team"
-}
-```
-
-The third row gets 15 and `filled_count` is 1. Each call is independent. Pass the returned rows into the next tool to continue cleaning.
+### Tier 1 — Profiling, cleaning & validation
 
 | Tool | Inputs | Result |
 | --- | --- | --- |
 | `bynat_profile` | `rows` | Dataset summary and per-column statistics |
-| `bynat_rename_dots` | `rows` | Rows with dots replaced by underscores in column names. Conflicting names raise an error. |
-| `bynat_fill_missing` | `rows`, `target`, `group` | Rows and a count of values filled. Groups without observed values keep their nulls. |
-| `bynat_find_outliers` | `rows`, `target`, `group` | Zero-based row positions flagged by the IQR method with a five-sample minimum |
+| `bynat_rename_dots` | `rows`, `separator="_"` | Rows with dots replaced and a `renamed` mapping. Rejects collisions. |
+| `bynat_fill_missing` | `rows`, `target`, `group`, `strategy="median"`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"` | Imputed rows, `filled_count`, and `remaining_nulls`. `group` accepts a string or an ordered hierarchy list. `strategy="mode"` supports categorical columns. |
+| `bynat_find_outliers` | `rows`, `target`, `group`, `min_samples=5`, `fallback_global=False`, `action="flag"` | Zero-based IQR outlier `positions`, plus `rows` when `action` is `"mask"` or `"drop"`. |
+| `bynat_suggest_rules` | `rows`, `max_allowed_values=20` | Starter column-first JSON validation `schema`. |
+| `bynat_validate` | `rows`, `schema`, `max_examples=3` | Validation result with `passed`, `summary`, and per-rule `checks`. |
 
-Send 1–500 rows with the same 1–50 nonblank column names. Use strings, numbers, booleans and explicit nulls. Keep identifiers as strings. Grouped operations need a numeric target with at least one observed number and a separate group column with no missing labels. Use the Python library for larger tables so statistics cover the entire dataset.
+### Tier 2 — Text, columns & analytics
+
+| Tool | Inputs | Result |
+| --- | --- | --- |
+| `bynat_rename_by_substring` | `rows`, `old_substring`, `new_substring` | Rows with matching column substrings replaced and a `renamed` mapping. |
+| `bynat_drop_by_substring` | `rows`, `substring` | Rows with matching columns removed and a `dropped` list. |
+| `bynat_extract_keywords` | `rows`, `source_cols`, `keywords_by_column`, `remove_extracted=False`, `use_regex=False` | Rows with extracted columns and `added_columns`. |
+| `bynat_truncate_text` | `rows`, `delimiters_by_column`, `regex=True` | Rows with text truncated after the first match. |
+| `bynat_distribution` | `rows`, `column`, `top_n=None`, `show_others=False`, `filters=None` | Descending categorical value counts (`data`). |
+| `bynat_aggregate` | `rows`, `group_col`, `value_col`, `agg_func="mean"`, `round_value=2`, `top_n=None`, `show_others=False`, `filters=None` | Grouped numerical aggregation (`data`). |
+| `bynat_kpi` | `rows`, `column`, `agg_func="count"`, `round_value=2`, `filters=None` | Single KPI summary (`data`, `title`). |
+| `bynat_bins` | `rows`, `column`, `bins=10`, `filters=None` | Histogram bin counts (`data`). |
+| `bynat_time_series` | `rows`, `date_col`, `time_period="M"`, `value_col=None`, `agg_func="count"`, `filters=None` | Period-filled time series aggregation (`data`). |
+| `bynat_reorder_columns` | `rows`, `first_cols` | Rows with specified columns moved to the front. |
+| `bynat_move_column` | `rows`, `col_to_move`, `col_target`, `position="after"` | Rows with one column moved before or after another. |
+| `bynat_hierarchical_stats` | `rows`, `target`, `group`, `strategy="median"`, `tie_breaker="sorted"` | Hierarchical group summary `stats` for a column. |
+| `bynat_fill_missing_from` | `rows`, `reference_rows`, `target`, `group=None`, `match_cols=None`, `strategy="median"`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"` | Imputed rows, `filled_count`, and `remaining_nulls` using reference rows. |
+| `bynat_pipeline` | `rows`, `steps` | Execute 1–20 ordered cleaning/validation steps in one call; returns final `rows` and compact per-step `steps` summaries. |
+
+### Transport options
+
+`bynat-mcp` defaults to `stdio`. For remote or multi-client setups, run Streamable HTTP:
+
+```bash
+bynat-mcp --transport streamable-http --host 127.0.0.1 --port 8000 --stateless
+```
+
+### Tier 3 — Resources & prompts
+
+- **Resource**: `bynat://validation-schema-guide` — concise Markdown reference for JSON validation schemas.
+- **Prompts**: `clean_table(goal)` and `audit_table(focus)` — guided multi-step workflows chaining the tools above.
+
+Send 1–500 rows with the same 1–50 nonblank column names. Use strings, finite numbers, booleans, and explicit nulls. Keep identifiers as strings. Use the Python library for larger tables so statistics cover the entire dataset.
 
 ## Verify the connection
 
-From the repository root, run the client check. It launches the server, lists tools, checks results and verifies error handling.
+From the repository root, run the stdio client check against the local checkout:
 
 ```bash
 uv run --no-project --with "mcp>=1.12,<2" python -I tools/bynat_mcp/check_server.py
 ```
+
+Pass `--pypi` to verify the standalone PEP 723 script against PyPI instead.

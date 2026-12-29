@@ -25,5 +25,5 @@ These links describe the repository checkout. Check the installed signatures bef
 ## Optional
 
 - [Tested examples](.agents/skills/bynat-cleaning/references/examples.md) show grouped imputation and outlier detection with bynat 0.7.0.
-- [Local MCP server](tools/bynat_mcp/README.md) exposes four tools for small tables of JSON records.
+- [Local MCP server](tools/bynat_mcp/README.md) exposes 20 tools (including batch `bynat_pipeline`), validation schema guide, and prompts via `bynat[mcp]` (`bynat-mcp`).
 - [Operational notes](README.md#limitations-and-operational-notes) cover data handling and external services.

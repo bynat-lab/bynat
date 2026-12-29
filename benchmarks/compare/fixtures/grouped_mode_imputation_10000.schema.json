@@ -1,0 +1,44 @@
+{
+  "columns": [
+    {
+      "dtype": "object",
+      "name": "region"
+    },
+    {
+      "dtype": "object",
+      "name": "department"
+    },
+    {
+      "dtype": "object",
+      "name": "team"
+    },
+    {
+      "dtype": "object",
+      "name": "role_level"
+    },
+    {
+      "categories": [
+        "remote",
+        "hybrid",
+        "onsite"
+      ],
+      "dtype": "category",
+      "name": "work_mode",
+      "ordered": false
+    }
+  ],
+  "data_file": "grouped_mode_imputation_10000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 10000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 10000,
+  "seed": 42,
+  "sha256": "90795fb9040b63bb9e7dfb44e42e380416aa043fde94b7f778edd836b84fe98b",
+  "workload": "grouped_mode_imputation"
+}

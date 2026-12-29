@@ -1,0 +1,53 @@
+{
+  "columns": [
+    {
+      "dtype": "int64",
+      "name": "id"
+    },
+    {
+      "dtype": "float64",
+      "name": "amount"
+    },
+    {
+      "dtype": "float64",
+      "name": "score"
+    },
+    {
+      "dtype": "object",
+      "name": "country"
+    },
+    {
+      "categories": [
+        "bronze",
+        "silver",
+        "gold",
+        "platinum"
+      ],
+      "dtype": "category",
+      "name": "tier",
+      "ordered": true
+    },
+    {
+      "dtype": "bool",
+      "name": "is_active"
+    },
+    {
+      "dtype": "datetime64[ns]",
+      "name": "created_at"
+    }
+  ],
+  "data_file": "profiling_10000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 10000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 10000,
+  "seed": 42,
+  "sha256": "42cb2f52ca80bc70ad9845da91439f277b1f6898bfd6c3f9eb5b69addd3011f6",
+  "workload": "profiling"
+}

@@ -18,7 +18,7 @@
 An **internal C++20 native vs. pure-Python fallback ablation** covers 7 of those workloads inside the same process.
 
 - **Libraries Evaluated:** `bynat` (`native` C++20, `pure-Py` fallback, `tidying`, `Analyzer`, `CacheManager`), `pandas` (`3.1.2`), `polars` (`2.2.0`, tested in both `native` and `pd rt` pandas round-trip modes), `feature-engine` (`1.9.4`), `skrub` (`0.12.0`, `Cleaner` and `TableReport`), `pandera` (`0.37.1`, `lazy`), `raw sqlite3` (version `not recorded`), and `stdlib json` (Python `3.14.4`).
-- **Execution Environment:** Single Windows 10 laptop (`Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz`, 12 logical cores, `Windows-10-10.0.19045-SP0`), isolated external `bench-venv` running Python `3.14.4`. Dataset sizes: `10,000`, `100,000`, and `500,000` rows (caching fixed at `10,000` keys); protocol states `2` warmups and `7` timed runs per cell (though statistical signatures indicate fewer runs for `skrub`).
+- **Execution Environment:** Single Windows 10 machine (host CPU redacted, `Windows 10`), isolated external `bench-venv` running Python `3.14.4`. Dataset sizes: `10,000`, `100,000`, and `500,000` rows (caching fixed at `10,000` keys); protocol states `2` warmups and `7` timed runs per cell (though statistical signatures indicate fewer runs for `skrub`).
 - **Primary Limitations:**
   - Single-host Windows laptop timing with OS/thermal noise: **25 cells exceed `CV > 15%`**, reaching `190.3%` for `raw sqlite3` incremental update.
   - **13 competitor runtime errors** (1 `feature-engine` tie-handling `ValueError` and 12 `polars` regex look-around `ComputeError`s).
@@ -107,9 +107,9 @@ pdflatex -interaction=nonstopmode -halt-on-error bynat_competitor_benchmark_repo
 | Property | Recorded Value |
 |---|---|
 | Branch / Git commit | `dev @ 1ee28aa` |
-| OS | `Windows-10-10.0.19045-SP0` |
-| CPU | `Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz` |
-| Logical cores | `12` |
+| OS | `Windows 10` |
+| CPU | `<redacted>` |
+| Logical cores | `<redacted>` |
 | Python | `3.14.4` (isolated external `bench-venv`) |
 | Native kernels | `True (loaded)` |
 | Native load error | `None` |
@@ -198,7 +198,7 @@ Complete matrix of all **21 workloads** reported across Tables 3–6:
 
 ## 5. Complete Measurements
 
-**Shared Environment for ALL Tables Below:** Branch `dev @ 1ee28aa`, `bynat 0.7.0` (`Native kernels: True (loaded)`), `Windows-10-10.0.19045-SP0`, `Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz` (12 logical cores), Python `3.14.4`, `numpy 2.5.5`, `pandas 3.1.2`, `polars 2.2.0`, `skrub 0.12.0`, `feature-engine 1.9.4`, `pandera 0.37.1`; `2` warmups + `7` timed runs *(see Section 7 regarding `skrub` sample-size anomalies)*; times in **milliseconds (ms)**.
+**Shared Environment for ALL Tables Below:** Branch `dev @ 1ee28aa`, `bynat 0.7.0` (`Native kernels: True (loaded)`), `Windows 10`, host CPU `<redacted>`, Python `3.14.4`, `numpy 2.5.5`, `pandas 3.1.2`, `polars 2.2.0`, `skrub 0.12.0`, `feature-engine 1.9.4`, `pandera 0.37.1`; `2` warmups + `7` timed runs *(see Section 7 regarding `skrub` sample-size anomalies)*; times in **milliseconds (ms)**.
 
 **Variant Class Key:** `BN-Native` = `bynat` with compiled C++20 kernels (`native` / `tidying` / `Analyzer` / `CacheManager`); `BN-Py` = `bynat (pure-Py)` fallback ablation; `Comp` = external library or stdlib baseline.
 
@@ -678,7 +678,7 @@ Ratio = `competitor mean / bynat mean` (`> 1.0x` green = `bynat` faster; `< 1.0x
 
 ## 6. Comparability Assessment
 
-All timed runs share the same machine (`Intel(R) Core(TM) i7-9750H`, `Windows-10-10.0.19045-SP0`), Python `3.14.4`, and Table 2 package versions (`bynat 0.7.0 @ 1ee28aa`, `pandas 3.1.2`, `polars 2.2.0`, `feature-engine 1.9.4`, `skrub 0.12.0`, `pandera 0.37.1`, `numpy 2.5.5`). **Results must NOT be ranked across different dataset sizes, different workloads, or different groups below.**
+All timed runs share the same machine (`Windows 10`, host CPU `<redacted>`), Python `3.14.4`, and Table 2 package versions (`bynat 0.7.0 @ 1ee28aa`, `pandas 3.1.2`, `polars 2.2.0`, `feature-engine 1.9.4`, `skrub 0.12.0`, `pandera 0.37.1`, `numpy 2.5.5`). **Results must NOT be ranked across different dataset sizes, different workloads, or different groups below.**
 
 ### Group A — Directly Comparable Measurements (`Eq = OK`, Equivalent Workload, Same Host)
 

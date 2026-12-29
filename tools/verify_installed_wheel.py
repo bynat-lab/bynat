@@ -17,7 +17,8 @@ script makes that check reproducible and offline:
    exact ordered root ``__all__`` and explicit ``bynat.validation`` /
    ``validate`` imports;
 4. copy the complete ``tests/`` tree and the development tooling
-   ``benchmarks/reference_impls.py`` into a scratch test root, then run the
+   ``benchmarks/reference_impls.py`` and ``benchmarks/compare/`` into a scratch
+   test root, then run the
    full suite, the four target verification files, and an installed-
    distribution smoke test against the installed wheel.
 
@@ -622,6 +623,13 @@ def _prepare_test_root(scratch: Path, source_root: Path) -> Path:
         if Path(relative).parent != Path("."):
             (testroot / Path(relative).parent).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source_root / relative, testroot / relative)
+    compare_src = source_root / "benchmarks" / "compare"
+    if compare_src.is_dir():
+        shutil.copytree(
+            compare_src,
+            testroot / "benchmarks" / "compare",
+            ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"),
+        )
     smoke_dir = testroot / "smoke"
     smoke_dir.mkdir()
     (smoke_dir / "test_installed_distribution_smoke.py").write_text(SMOKE_TEST, encoding="utf-8")

@@ -22,6 +22,7 @@
   [Quick start](#quick-start) ·
   [Usage](#using-bynat) ·
   [Advanced](#advanced-features) ·
+  [Performance](#performance) ·
   [Reference](#cleaning-method-reference) ·
   [Notes](#limitations-and-operational-notes) ·
   [Development](#development-and-verification)
@@ -1103,6 +1104,24 @@ The four cached enrichment methods and `extract_entities_nlp` all run through on
 
 ---
 
+## Performance
+
+Prebuilt wheels include native code written in C++20 for the hot paths, the parts of bynat that run most often on big tables. You can check it's active: `NATIVE_AVAILABLE` is `True`. The output is identical to the pure Python version.
+
+bynat is not faster than `pandas` everywhere. Before we call a speedup an established claim, it has to be at least 1.5x faster, give the same output as the `pandas` version, and hold up across repeated runs (the interquartile ranges of the two timings must not overlap).
+
+### Established performance claim
+
+- **Keyword extraction with removal (`extract_keywords(..., remove_extracted=True)`):** **12.89x** faster at 100,000 rows (`n=25`) and **12.15x** faster at 500,000 rows (`n=9`) than an equivalent single-pass union-regex `pandas` implementation (`pandas_single_pass`). This holds on the test corpus (3–8 word cells, 15 keywords, 5,000 distinct texts) with the native code active. It does not hold below 100,000 rows, when `remove_extracted=False`, or on the pure Python fallback.
+
+### Observed performance advantage (below the 1.5x bar)
+
+- **Hierarchical IQR outlier handling (`handle_outliers(..., hierarchy_cols=...)`):** **1.35x** faster at 10,000 rows, **1.12x** faster at 100,000 rows, and **1.12x** faster at 500,000 rows (`n=25` each) than an equivalent vectorized `pandas` (`groupby.transform`) implementation. Outputs match and the interquartile ranges don't overlap. These ratios are below the 1.5x bar, so we report this as an advantage we observed on a 3-level workload, not as an established claim.
+
+Results come from a single Windows 11 machine (`bynat 0.7.0` native wheel, `pandas 3.1.2`, `pyperf`), and they will vary with your hardware, OS, and data. See [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for the full tables, methodology, exploratory results, caveats, and how to reproduce them.
+
+---
+
 ## Cleaning method reference
 
 The accessor and the supported classes expose the same cleaning methods, and both accept `inplace` for the same transformations; `inplace` works as described in [Cleaning](#cleaning). `get_hierarchical_stats`, `profile`, `validate`, `save_to_json`, `save_to_sql`, `clear_cache_for_column`, and `with_cache` do not transform the frame, so they do not accept `inplace`.
@@ -1423,7 +1442,7 @@ To bring a module into scope:
 
 ### Benchmarks
 
-`benchmarks/` holds timing scripts that compare the current implementations with the `0.3.0` algorithms. See [`benchmarks/README.md`](https://github.com/bynat-lab/bynat/blob/main/benchmarks/README.md).
+For comparative `pyperf` benchmarks, methodology, caveats, and reproduction steps, see [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) and [`benchmarks/compare/README.md`](benchmarks/compare/README.md). Legacy internal scripts comparing current implementations against `0.3.0` algorithms live in `benchmarks/`; see [`benchmarks/README.md`](benchmarks/README.md).
 
 ### Building packages
 

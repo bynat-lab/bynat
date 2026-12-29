@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Any, Literal, NotRequired, TypedDict, cast
+from typing import Any, Literal, NotRequired, cast
+
+try:
+    from typing_extensions import TypedDict
+except ImportError:  # pragma: no cover - fallback when typing_extensions is absent
+    from typing import TypedDict
 
 import numpy as np
 import pandas as pd

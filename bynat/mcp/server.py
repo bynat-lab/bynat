@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from typing import Annotated, Any, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, cast
 
 from ._operations import (
     MAX_COLUMNS,
@@ -58,7 +58,14 @@ _SERVER_INSTRUCTIONS = (
     "For tables larger than 500 rows, use the Python bynat library directly."
 )
 
-if _MCP_AVAILABLE:
+if TYPE_CHECKING:
+    Cell: TypeAlias = str | int | float | bool | None
+    Rows: TypeAlias = list[dict[str, Any]]
+    GroupCols: TypeAlias = str | list[str]
+    AggFunc: TypeAlias = Literal[
+        "count", "nunique", "sum", "mean", "median", "min", "max"
+    ]
+elif _MCP_AVAILABLE:
     Cell = (
         StrictStr
         | StrictInt

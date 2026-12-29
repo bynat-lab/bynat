@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -109,7 +110,7 @@ def test_rename_dots_supports_separator_and_rejects_collisions() -> None:
 
 
 def test_fill_missing_supports_hierarchy_strategies_and_mode() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"region": "N", "team": "A", "pay": 10},
         {"region": "N", "team": "A", "pay": 20},
         {"region": "N", "team": "A", "pay": None},
@@ -124,7 +125,7 @@ def test_fill_missing_supports_hierarchy_strategies_and_mode() -> None:
     assert [r["pay"] for r in res["rows"]] == [10, 20, 15.0, 15.0, 100]
 
     # Mode imputation on strings
-    cat_rows = [
+    cat_rows: list[dict[str, Any]] = [
         {"team": "A", "role": "eng"},
         {"team": "A", "role": "eng"},
         {"team": "A", "role": "pm"},
@@ -143,7 +144,10 @@ def test_fill_missing_supports_hierarchy_strategies_and_mode() -> None:
 
 
 def test_fill_missing_error_messages_are_actionable() -> None:
-    rows = [{"team": "A", "pay": 10}, {"team": "A", "pay": None}]
+    rows: list[dict[str, Any]] = [
+        {"team": "A", "pay": 10},
+        {"team": "A", "pay": None},
+    ]
     with pytest.raises(ValueError, match="Available columns"):
         fill_missing_rows(rows, target="salary", group="team")
     with pytest.raises(ValueError, match="cannot also be used"):
@@ -318,7 +322,7 @@ def test_reorder_move_stats_and_fill_missing_from() -> None:
 
 
 def test_pipeline_rows_chains_steps_and_validates_inputs() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {"user.id": "01", "team": "A", "pay": 10},
         {"user.id": "02", "team": "A", "pay": 20},
         {"user.id": "03", "team": "A", "pay": None},

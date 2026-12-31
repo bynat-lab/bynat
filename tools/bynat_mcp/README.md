@@ -17,7 +17,7 @@ Check out the `dev` branch of this repository and install [uv](https://docs.astr
 }
 ```
 
-The first launch downloads bynat 0.7.0 and the MCP SDK into an isolated environment. Restart the client and check that it lists the four tools below. The server works independently of the agent skill.
+The first launch downloads bynat 0.8.0 and the MCP SDK into an isolated environment. Restart the client and check that it lists the four tools below. The server works independently of the agent skill.
 
 ## Try it
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.0]
 
 ### Breaking changes
 - `fill_missing` and `fill_missing_from` now raise `ValueError` when no imputation source is configured (`hierarchy_cols` is `None` or empty and `fallback_global=False`).
@@ -71,6 +71,13 @@
 - **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
 - **Different values no longer share a cache entry.** The cache key format now tags non-string types so values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key and can't return another's result. Old entries stored under the legacy `str(value)` key format are read once on lookup while newly written entries use the new tagged format.
 - **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.
+- **Hierarchical `mode` preserves `NaN`/`None` group keys on pandas 2.x (BRK-001).** `fill_missing`, `fill_missing_from`, and `get_hierarchical_stats` now pass an explicit dtype-appropriate `fill_value` to `Index.take`, preventing `-1` missing-group codes from wrapping to the last valid label and causing duplicate logical keys.
+- **`NumericRange` guards large integer precision against float bounds (BRK-002).** Columns with `int64`/`uint64` values of magnitude `>= 2^53` now fall back to exact Python comparisons when checked against float bounds instead of losing precision through `float64` casting.
+- **`extract_keywords` collapses whitespace between removal groups (BRK-003).** With `remove_extracted=True`, both the native C++20 and pure-Python paths now collapse whitespace between sequential target removal groups so multi-word keywords spanning removed tokens still match.
+- **`profile()` preserves exact odd-length medians with infinities (BRK-004).** `compute_numeric_stats` no longer returns `None` from `0 * inf` quantile interpolation when an odd-length column contains `±inf`.
+- **`NumericRange` fallback matches native `float32` comparisons (BRK-005).** The pure-Python fallback now upcasts `float32` columns to `float64` when comparing against float bounds, matching the native kernel and Python semantics under NumPy 2.x (NEP 50).
+- **Validation details preserve distinct scalar examples past row 64 (BRK-006).** `sample_cell_values` now skips pandas `drop_duplicates` on `object` and `float` tail slices so distinct representations (`1`, `1.0`, `True`, `-0.0`, `0.0`) are preserved.
+- **Native `NumericRange` matches Python bound precedence on equal exclusive bounds (BRK-009).** `validation_scan.hpp` now uses `else if` for the upper-bound flag so equal exclusive bounds consistently report `"below minimum ..."` in violation details.
 
 ## [0.7.0]
 

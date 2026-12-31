@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bynat==0.7.0", "mcp>=1.12,<2"]
+# dependencies = ["bynat==0.8.0", "mcp>=1.12,<2"]
 # ///
 """Local bynat tools for small tables passed directly by an MCP client."""
 

@@ -22,7 +22,7 @@ This roadmap is written against the code as it is, not as it might be. Every ite
 4. **Minimal footprint.** Core dependencies stay `numpy` and `pandas`. Heavy integrations stay optional and are imported lazily with `_import_optional`. Prefer the standard library (`sqlite3`, `logging`, `tempfile`) over new dependencies.
 5. **Tests do not touch the network.** External services are replaced with fake modules (`tests/integration/enrichment/`). Light extras with offline behavior (`pyahocorasick`, SQLAlchemy with SQLite) are also tested for real when installed.
 
-## 3. Current state (`0.7.0`)
+## 3. Current state (`0.8.0`)
 
 - **Python:** `>=3.11`. CI runs Ubuntu and Windows on 3.11 and 3.13, a Ruff lint job, an extras job, and scheduled quality/mutation runs.
 - **Tests:** Test suite is structured by test type (`tests/unit/` and `tests/integration/` by responsibility, plus `tests/contracts/`, `tests/parity/`, `tests/properties/`, `tests/equivalence/`, and `tests/regression/`) adhering to `docs/TESTING_STANDARDS.md`. Equivalence tests for the optimized methods live in `tests/equivalence/` (`test_keywords.py`, `test_outliers.py`, `test_enrichment.py`).

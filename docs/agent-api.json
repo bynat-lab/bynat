@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "checkout",
-  "project_version": "0.7.0",
+  "project_version": "0.8.0",
   "requires_python": ">=3.11",
   "exports": {
     "bynat": [

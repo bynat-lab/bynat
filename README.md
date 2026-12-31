@@ -15,7 +15,7 @@
 </p>
 
 <div align="center">
-  Python <code>&gt;=3.11</code> &nbsp;·&nbsp; MIT license &nbsp;·&nbsp; version <code>0.7.0</code>
+  Python <code>&gt;=3.11</code> &nbsp;·&nbsp; MIT license &nbsp;·&nbsp; version <code>0.8.0</code>
 
   [Overview](#what-is-bynat) ·
   [Installation](#installation) ·
@@ -60,7 +60,7 @@ New here? [Install bynat](#installation), then go to the [Quick start](#quick-st
 
 ### Project status
 
-`0.7.0` is the version declared in `pyproject.toml`. See [CHANGELOG.md](https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md) for behavior changes since `0.1.1`, and [ROADMAP.md](https://github.com/bynat-lab/bynat/blob/main/docs/ROADMAP.md) for planned work.
+`0.8.0` is the version declared in `pyproject.toml`. See [CHANGELOG.md](https://github.com/bynat-lab/bynat/blob/main/CHANGELOG.md) for behavior changes since `0.1.1`, and [ROADMAP.md](https://github.com/bynat-lab/bynat/blob/main/docs/ROADMAP.md) for planned work.
 
 ---
 
@@ -194,7 +194,7 @@ For an MCP client, you can also run the [local bynat server](tools/bynat_mcp/REA
 
 #### Look up a call before generating code
 
-The [JSON API reference](docs/agent-api.json) describes this checkout. Check the installed method with `inspect.signature` when working with a released wheel. For example, the published 0.7.0 wheel lacks `df.bynat.validate` even though this checkout has the same project version.
+The [JSON API reference](docs/agent-api.json) describes this `0.8.0` checkout. Check the installed method with `inspect.signature` when working with an earlier released wheel (for example, `0.7.0` lacks `df.bynat.validate`).
 
 Use `exports` to find public import names and `functions` to look up a function by its full path. For a pandas call such as `df.bynat.fill_missing("salary", hierarchy_cols=["department"])`, look up `accessor.fill_missing`. Each entry lists parameters in call order, with Python parameter kinds, defaults and literal choices where available. A missing `default` differs from a default of `null` (Python `None`). The `required` flag reflects the Python signature. Check the [method reference](#cleaning-method-reference) for constraints such as the grouping or fallback needed for imputation.
 

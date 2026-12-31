@@ -1,4 +1,4 @@
-# Examples for bynat 0.7.0
+# Examples for bynat 0.8.0
 
 ## Profile a CSV and fill missing salaries within each department
 

@@ -444,6 +444,8 @@ def _discover_layout(
             continue
         if child.name == "_internal":
             continue
+        if child.name == "_mcp":
+            continue
         if child.name.startswith("_"):
             adapter_packages.add(f"{pkg_root}.{child.name}")
             continue
@@ -461,6 +463,18 @@ def _discover_layout(
             nested_owners[nested_mod] = nested_mod.rsplit(".", 1)[0]
 
     return frozenset(subpackages), nested_owners, frozenset(adapter_packages)
+
+
+def _discover_consumer_packages(
+    package_parent: Path,
+    config: ArchitectureConfig,
+) -> frozenset[str]:
+    """Discover private external-consumer packages (currently ``bynat._mcp``)."""
+    pkg_root = config.package_root
+    mcp_dir = package_parent / pkg_root / "_mcp"
+    if (mcp_dir / "__init__.py").is_file():
+        return frozenset({f"{pkg_root}._mcp"})
+    return frozenset()
 
 
 def _is_in_roots(module: str, roots: frozenset[str]) -> bool:
@@ -1090,6 +1104,7 @@ def check_paths(
     subpackages, nested_owners, adapter_packages = _discover_layout(
         package_parent, config
     )
+    consumer_packages = _discover_consumer_packages(package_parent, config)
     shared_root = _shared_internal_root(config)
     shared_roots = frozenset({shared_root})
 
@@ -1159,6 +1174,11 @@ def check_paths(
         imp_scope = _subpackage_scope(
             module, config, subpackages, nested_owners, adapter_packages
         )
+        if _is_in_roots(module, consumer_packages):
+            for root in sorted(consumer_packages, key=len, reverse=True):
+                if module == root or module.startswith(root + "."):
+                    imp_scope = root
+                    break
 
         # [NAMING] 1: name collisions from check_name_collisions.
         for item in check_name_collisions.check_file(rec.path):
@@ -1327,11 +1347,89 @@ def check_paths(
                     ):
                         runtime_graph[module].add(imp.target)
 
+            # [R2-MCP]: external-consumer boundary for bynat._mcp.
+            in_consumer = _is_in_roots(module, consumer_packages)
+            if in_consumer:
+                # 1. Server module must not import pandas; operation modules must not import mcp/pydantic.
+                mcp_root = f"{pkg_root}._mcp"
+                is_server = module == f"{mcp_root}.server"
+                if is_server and (
+                    imp.target == "pandas" or imp.target.startswith("pandas.")
+                ):
+                    findings.append(
+                        f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                        f"{module} must not import pandas ({imp.target}). "
+                        f"Fix: move DataFrame logic into an operation module or _internal helper."
+                    )
+                if not is_server and not rec.is_package and (
+                    imp.target == "mcp"
+                    or imp.target.startswith("mcp.")
+                    or imp.target == "pydantic"
+                    or imp.target.startswith("pydantic.")
+                ):
+                    findings.append(
+                        f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                        f"{module} must not import {imp.target}. "
+                        f"Fix: keep MCP SDK and Pydantic imports confined to {mcp_root}.server."
+                    )
+            elif _is_in_roots(imp.target, consumer_packages):
+                # 2. Domain packages, _internal, and adapters must never import bynat._mcp.
+                if (
+                    _top_subpackage(module, pkg_root, subpackages) is not None
+                    or _is_in_roots(module, shared_roots)
+                    or _is_in_roots(module, adapter_packages)
+                ):
+                    findings.append(
+                        f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                        f"{module} must not import external-consumer package {imp.target}. "
+                        f"Fix: keep {pkg_root}._mcp strictly downstream of public package exports."
+                    )
+
             # Only package-internal imports govern Rules 1-4 below.
             if not (imp.target == pkg_root or imp.target.startswith(pkg_prefix)):
                 continue
 
             orig_names = [orig for orig, _ in imp.names]
+
+            if in_consumer:
+                # 3. Consumer packages must not import shared _internal or adapter packages.
+                if _is_in_roots(imp.target, shared_roots) or _is_in_roots(
+                    imp.target, adapter_packages
+                ):
+                    findings.append(
+                        f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                        f"{module} must not import {imp.target}. "
+                        f"Fix: consume public package exports from domain __init__.py __all__ instead."
+                    )
+                # 4. Consumer packages may import domain subpackages ONLY via __init__.py __all__.
+                tgt_top = _top_subpackage(imp.target, pkg_root, subpackages)
+                if tgt_top is not None:
+                    domain_pkg = f"{pkg_root}.{tgt_top}"
+                    if imp.target == domain_pkg:
+                        exports = public_exports(domain_pkg)
+                        if exports is None:
+                            findings.append(
+                                f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                                f"{module} imports from {domain_pkg}, which has no __all__ in __init__.py. "
+                                f"Fix: declare __all__ in {domain_pkg}.__init__."
+                            )
+                        elif (
+                            imp.is_import_stmt
+                            or not orig_names
+                            or "*" in orig_names
+                            or not set(orig_names) <= exports
+                        ):
+                            findings.append(
+                                f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                                f"{module} imports non-exported or bare {imp.target} ({orig_names}). "
+                                f"Fix: import only __all__-exported symbols from {domain_pkg}."
+                            )
+                    else:
+                        findings.append(
+                            f"[R2-MCP] {rec.rel_path}:{imp.lineno}: "
+                            f"{module} bypasses {domain_pkg}.__init__ via {imp.target}. "
+                            f"Fix: import the public symbol from {domain_pkg} (__init__.py)."
+                        )
 
             # [R1]: Sibling subpackages import only via sibling __init__.py __all__.
             if owner_top is not None:
@@ -1511,6 +1609,11 @@ def check_paths(
                     tgt_scope = _subpackage_scope(
                         tgt, config, subpackages, nested_owners, adapter_packages
                     )
+                    if _is_in_roots(tgt, consumer_packages):
+                        for root in sorted(consumer_packages, key=len, reverse=True):
+                            if tgt == root or tgt.startswith(root + "."):
+                                tgt_scope = root
+                                break
                     if imp_scope == tgt_scope and imp_scope != pkg_root:
                         if tgt_layer != "package_init":
                             if imp_layer == "internal" and tgt_layer == "internal":
@@ -2709,6 +2812,140 @@ def run_self_tests() -> int:
     print(
         "SELF-TEST PASS: consumer contraction (parent+nested -> 0, nested only -> [R3-MISPLACED])"
     )
+
+    # [R2-MCP] positive and negative self-tests.
+    with tempfile.TemporaryDirectory() as tmp:
+        base_dir = Path(tmp)
+        mcp_base = {
+            "pyproject.toml": '[tool.bynat_architecture]\npackage_root = "bynat"\n',
+            "bynat/__init__.py": "__all__ = []\n",
+            "bynat/_internal/__init__.py": "def helper():\n    return 1\n__all__ = ['helper']\n",
+            "bynat/_accessors/__init__.py": "class Acc:\n    pass\n__all__ = ['Acc']\n",
+            "bynat/cleaning/__init__.py": "from .base import BaseData\n__all__ = ['BaseData']\n",
+            "bynat/cleaning/base.py": "class BaseData:\n    pass\n__all__ = ['BaseData']\n",
+            "bynat/cleaning/_stats.py": "def fill():\n    return 1\n__all__ = ['fill']\n",
+            "bynat/_mcp/__init__.py": "from .server import main\n__all__ = ['main']\n",
+            "bynat/_mcp/_types.py": "MAX_ROWS = 500\n__all__ = ['MAX_ROWS']\n",
+            "bynat/_mcp/_cleaning.py": (
+                "from bynat.cleaning import BaseData\n"
+                "from ._types import MAX_ROWS\n"
+                "__all__ = ['run']\n"
+                "def run():\n"
+                "    return BaseData, MAX_ROWS\n"
+            ),
+            "bynat/_mcp/server.py": (
+                "from ._cleaning import run\n"
+                "__all__ = ['main']\n"
+                "def main():\n"
+                "    return run()\n"
+            ),
+        }
+        root = _write_tree(base_dir / "clean", mcp_base)
+        clean_mcp = check_paths([root])
+        if clean_mcp:
+            print(f"SELF-TEST FAILED: R2-MCP clean baseline expected 0, got {clean_mcp}")
+            return 1
+
+        bad_cases = [
+            (
+                "private domain import",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "from bynat.cleaning._stats import fill\n"
+                        "__all__ = ['run']\n"
+                        "def run():\n    return fill()\n"
+                    ),
+                },
+            ),
+            (
+                "relative private domain import",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "from ..cleaning._stats import fill\n"
+                        "__all__ = ['run']\n"
+                        "def run():\n    return fill()\n"
+                    ),
+                },
+            ),
+            (
+                "function-level private domain import",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "__all__ = ['run']\n"
+                        "def run():\n"
+                        "    from bynat.cleaning._stats import fill\n"
+                        "    return fill()\n"
+                    ),
+                },
+            ),
+            (
+                "internal helper import",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "from bynat._internal import helper\n"
+                        "__all__ = ['run']\n"
+                        "def run():\n    return helper()\n"
+                    ),
+                },
+            ),
+            (
+                "accessor import",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "from bynat._accessors import Acc\n"
+                        "__all__ = ['run']\n"
+                        "def run():\n    return Acc\n"
+                    ),
+                },
+            ),
+            (
+                "server imports pandas",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/server.py": (
+                        "import pandas as pd\n"
+                        "from ._cleaning import run\n"
+                        "__all__ = ['main']\n"
+                        "def main():\n    return pd, run()\n"
+                    ),
+                },
+            ),
+            (
+                "operation imports mcp/pydantic",
+                {
+                    **mcp_base,
+                    "bynat/_mcp/_cleaning.py": (
+                        "from pydantic import Field\n"
+                        "from bynat.cleaning import BaseData\n"
+                        "__all__ = ['run']\n"
+                        "def run():\n    return Field, BaseData\n"
+                    ),
+                },
+            ),
+            (
+                "domain imports _mcp",
+                {
+                    **mcp_base,
+                    "bynat/cleaning/base.py": (
+                        "from bynat._mcp import main\n"
+                        "class BaseData:\n    pass\n"
+                        "__all__ = ['BaseData']\n"
+                    ),
+                },
+            ),
+        ]
+        for label, files in bad_cases:
+            bad_root = _write_tree(base_dir / label.replace(" ", "_").replace("/", "_"), files)
+            bad_findings = check_paths([bad_root])
+            if not any(f.startswith("[R2-MCP]") for f in bad_findings):
+                print(f"SELF-TEST FAILED: R2-MCP ({label}) expected [R2-MCP], got {bad_findings}")
+                return 1
+    print("SELF-TEST PASS: R2-MCP external-consumer boundary (clean + 8 negative cases)")
 
     print("All architecture self-tests passed.")
     return 0

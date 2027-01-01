@@ -11,6 +11,7 @@
 
 ### Added
 
+- **Local MCP server (`bynat[mcp]` and `bynat-mcp`).** Added an optional `bynat._mcp` adapter package exposing 21 stateless, read-only, idempotent local tools over stdio or Streamable HTTP (`--transport streamable-http`) across profiling, validation (`bynat_suggest_rules`, `bynat_validate` with optional `composite_unique`), hierarchical cleaning (`bynat_rename_dots`, `bynat_fill_missing`, `bynat_fill_missing_from`, `bynat_find_outliers`, `bynat_hierarchical_stats`, `bynat_reorder_columns`, `bynat_move_column`, `bynat_rename_by_substring`, `bynat_drop_by_substring`, `bynat_extract_keywords`, `bynat_truncate_text`, `bynat_categorize_by_reference`), batch execution (`bynat_pipeline` with analytics and reference chaining), and analytics (`bynat_distribution`, `bynat_aggregate`, `bynat_kpi`, `bynat_bins`, `bynat_time_series`), plus the `bynat://validation-schema-guide` resource and `clean_table`/`audit_table` prompts (#84, #85). Multi-target support is enabled on `bynat_fill_missing` and `bynat_find_outliers`.
 - **New validation API.** `bynat.validation` is now available, with `validate(df, rules)` checking a `pandas.DataFrame` against rules you write and telling you what fails. It reads your data and never changes it.
   - Five rules ship with it: `RequiredColumns`, `NotNull`, `Unique`, `NumericRange` and `AllowedValues`.
   - Rules run in the order you give them, and you get back a `ValidationReport` with one check per rule.

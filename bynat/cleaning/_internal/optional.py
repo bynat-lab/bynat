@@ -14,6 +14,7 @@ _DISTRIBUTION_TO_EXTRA = {
     "deep-translator": "translation",
     "geopy": "geocoding",
     "langdetect": "translation",
+    "mcp": "mcp",
     "pyahocorasick": "categorization",
     "pycountry": "currency",
     "spacy": "nlp",

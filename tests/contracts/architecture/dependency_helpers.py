@@ -72,6 +72,17 @@ PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
         "bynat._internal.scalars",
     }),
     "_internal": frozenset(),
+    "_mcp": frozenset({
+        "bynat.analytics",
+        "bynat.analytics.analyzer",
+        "bynat.cleaning",
+        "bynat.cleaning.base",
+        "bynat.profiling",
+        "bynat.profiling.profile",
+        "bynat.validation",
+        "bynat.validation.suggest",
+        "bynat.validation.validate",
+    }),
 }
 
 PRIVATE_IMPORT_EXCEPTIONS: dict[tuple[str, str], frozenset[str]] = {

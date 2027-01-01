@@ -306,3 +306,79 @@ def test_future_subpackage_governed_by_general_rules_without_module_config(
         f.startswith("[R4-LAYER]")
         for f in check_architecture.check_paths([leaf_types_root])
     )
+
+
+def test_mcp_external_consumer_boundary(tmp_path: Path) -> None:
+    base_files = {
+        "pyproject.toml": '[tool.bynat_architecture]\npackage_root = "bynat"\n',
+        "bynat/__init__.py": "__all__ = []\n",
+        "bynat/_internal/__init__.py": "def helper():\n    return 1\n__all__ = ['helper']\n",
+        "bynat/_accessors/__init__.py": "class Acc:\n    pass\n__all__ = ['Acc']\n",
+        "bynat/cleaning/__init__.py": "from .base import BaseData\n__all__ = ['BaseData']\n",
+        "bynat/cleaning/base.py": "class BaseData:\n    pass\n__all__ = ['BaseData']\n",
+        "bynat/cleaning/_stats.py": "def fill():\n    return 1\n__all__ = ['fill']\n",
+        "bynat/_mcp/__init__.py": "from .server import main\n__all__ = ['main']\n",
+        "bynat/_mcp/_types.py": "MAX_ROWS = 500\n__all__ = ['MAX_ROWS']\n",
+        "bynat/_mcp/_cleaning.py": (
+            "from bynat.cleaning import BaseData\n"
+            "from ._types import MAX_ROWS\n"
+            "__all__ = ['run']\n"
+            "def run():\n    return BaseData, MAX_ROWS\n"
+        ),
+        "bynat/_mcp/server.py": (
+            "from ._cleaning import run\n"
+            "__all__ = ['main']\n"
+            "def main():\n    return run()\n"
+        ),
+    }
+    clean_root = _write_tree(tmp_path / "mcp_clean", base_files)
+    assert check_architecture.check_paths([clean_root]) == []
+
+    private_root = _write_tree(
+        tmp_path / "mcp_private",
+        {
+            **base_files,
+            "bynat/_mcp/_cleaning.py": (
+                "from bynat.cleaning._stats import fill\n"
+                "__all__ = ['run']\n"
+                "def run():\n    return fill()\n"
+            ),
+        },
+    )
+    assert any(
+        f.startswith("[R2-MCP]")
+        for f in check_architecture.check_paths([private_root])
+    )
+
+    server_pd_root = _write_tree(
+        tmp_path / "mcp_server_pd",
+        {
+            **base_files,
+            "bynat/_mcp/server.py": (
+                "import pandas as pd\n"
+                "from ._cleaning import run\n"
+                "__all__ = ['main']\n"
+                "def main():\n    return pd, run()\n"
+            ),
+        },
+    )
+    assert any(
+        f.startswith("[R2-MCP]")
+        for f in check_architecture.check_paths([server_pd_root])
+    )
+
+    reverse_root = _write_tree(
+        tmp_path / "mcp_reverse",
+        {
+            **base_files,
+            "bynat/cleaning/base.py": (
+                "from bynat._mcp import main\n"
+                "class BaseData:\n    pass\n"
+                "__all__ = ['BaseData']\n"
+            ),
+        },
+    )
+    assert any(
+        f.startswith("[R2-MCP]")
+        for f in check_architecture.check_paths([reverse_root])
+    )

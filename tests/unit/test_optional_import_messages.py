@@ -1,6 +1,7 @@
 """Tests for the install-command contract of the lazy optional-import helper."""
 
 import os
+import re
 import tomllib
 from pathlib import Path
 
@@ -18,7 +19,9 @@ DISTRIBUTIONS = {
     for extra, requirements in EXTRAS.items()
     if extra not in {"dev", "all"}
     for requirement in requirements
-    for distribution in [requirement.split(";")[0].strip().lower()]
+    for distribution in [
+        re.split(r"[<>=!~;\s\[]", requirement, maxsplit=1)[0].strip().lower()
+    ]
 }
 
 
@@ -29,6 +32,7 @@ def test_every_lazy_distribution_maps_to_exactly_one_declared_extra():
         "deep-translator": "translation",
         "geopy": "geocoding",
         "langdetect": "translation",
+        "mcp": "mcp",
         "pyahocorasick": "categorization",
         "pycountry": "currency",
         "spacy": "nlp",

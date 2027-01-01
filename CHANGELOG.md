@@ -3,11 +3,14 @@
 ## [0.8.0]
 
 ### Breaking changes
-- `fill_missing` and `fill_missing_from` now raise `ValueError` when no imputation source is configured (`hierarchy_cols` is `None` or empty and `fallback_global=False`).
-- `fill_missing` now raises `ValueError` when any column in `hierarchy_cols` is missing from the DataFrame or when target and hierarchy columns overlap, matching `fill_missing_from`.
-- `fill_missing_from` no longer accepts `targets=`. Pass the target columns positionally or with `*target_cols` instead.
-- Missing targets no longer abort the call when at least one target is valid: `fill_missing` and `fill_missing_from` warn once with closest-column suggestions and continue. They raise `ValueError` naming the missing columns only when no target is valid.
-- `handle_outliers` and `drop_outliers` now validate `min_samples` (int >= 1; booleans, strings and floats rejected) and raise when the hierarchy is empty unless `fallback_global=True`.
+
+- **`fill_missing` and `fill_missing_from` now stop early when they have nothing to fill from.**
+  - They raise `ValueError` if no source is set: `hierarchy_cols` is `None` or empty, and `fallback_global=False`.
+  - `fill_missing` also raises `ValueError` if a `hierarchy_cols` column is missing from the DataFrame, or if a target is also a hierarchy column. `fill_missing_from` already worked this way.
+- **`fill_missing_from` no longer accepts `targets=`.** Pass the target columns as positional arguments instead.
+- **`handle_outliers` and `drop_outliers` check their inputs more strictly.**
+  - `min_samples` must be an integer `>= 1`. Booleans, strings, and floats are rejected.
+  - An empty hierarchy raises an error unless you pass `fallback_global=True`.
 
 ### Added
 
@@ -57,27 +60,33 @@
 - **Configurable mode tie-breaking.** Added `tie_breaker` (`"sorted"` default matching pandas' sorted mode output, or `"first"` selecting the earliest occurring tied value in the original data) to `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from` across the shared functions, `BaseData`, and `df.bynat`.
 - **Native C++20 accelerator kernels (`bynat._internal._native_ext`).** Switched packaging to `scikit-build-core` + `nanobind` (keeping runtime dependencies at `numpy` and `pandas` only) with automatic pure-Python fallback for numeric profiling statistics, grouped IQR outlier detection, ASCII Aho-Corasick literal keyword extraction/removal, bottom-up hierarchical mode rollups, and single-pass `NumericRange` validation scans. See `docs/PERFORMANCE_REPORT.md` for Release benchmarks and head-to-head comparisons against pandas.
 - **Prebuilt wheels.** bynat now ships native wheels for Linux (`manylinux_2_28` and `musllinux`, x86_64 and aarch64), macOS (arm64 and x86_64) and Windows (x86_64 and ARM64) for CPython 3.11 through 3.14. Any other platform installs from the source distribution: with a C++20 compiler the native kernels are built, without one bynat falls back to pure Python and produces the same results.
+- **`fallback_global` for outlier functions.** `handle_outliers` and `drop_outliers` accept `fallback_global`.
+  - With an empty hierarchy, leftover rows are checked against each target's global 1.5 IQR instead of raising an error.
 
 ### Changed
 
-- **Unified validation.** `fill_missing`, `fill_missing_from`, `handle_outliers` and `drop_outliers` share one validation helper in `bynat/cleaning/_stats.py` (`_resolve_and_validate`). It flattens and deduplicates targets, validates `min_samples`, resolves the hierarchy, enforces the overlap/source rules, warns once about missing targets, and raises when none are valid. The numeric rule stays per function: outliers always require numeric targets, while `fill_missing`/`fill_missing_from` require them only for `median`/`mean`, so `mode` still works on text columns.
-- **`fallback_global` on the outlier functions.** `handle_outliers` and `drop_outliers` now accept `fallback_global`; with an empty hierarchy it evaluates leftover rows against each target's global 1.5 IQR instead of raising.
-- **Faster profiling and saving.** `profile()` is quicker on text columns, and `save_to_json` is quicker at noticing that a file hasn't changed. The results are the same as before.
-- **Broad Phase 1 & Phase 2 performance improvements.** Added `Violation._from_position_array`, per-validation `ValidationFrameCache`, `O(1)` mixed-object `AllowedValues` probing, and a boolean fast path for `Custom` rules; replaced full-cache `deepcopy` checkpoints in `CacheManager` with incremental `O(delta)` baseline updates; fused numeric quantiles and reused `value_counts()` for `distinct_count` in `profile()` while scoping unhashable duplicate fallbacks to `object` columns; replaced repeated raw-row mode sorts with bottom-up count rollups and sparse missing-row merges in `get_hierarchical_stats`, `fill_missing`, and `fill_missing_from`; deduplicated `truncate_after_substring`, combined `extract_keywords` removal passes, switched `split_list_objects` to single-pass extraction, and combined `apply_filters` predicates into a single mask.
+- **Missing targets only stop the call when none of them exist.** If at least one target is valid, `fill_missing` and `fill_missing_from` warn once, suggest the closest column names, and carry on.
+  - If no target is valid, they raise `ValueError` and name the missing columns.
+  - Outlier functions still need numeric targets. `fill_missing` and `fill_missing_from` need them only for `median` and `mean`, so `mode` still works on text columns.
+- **Faster cleaning, profiling, and caching.** The results are the same as before.
+  - `fill_missing`, `fill_missing_from` and `get_hierarchical_stats` are quicker on large tables.
+  - `profile()` is quicker, especially on text columns.
+  - `extract_keywords`, `split_list_objects` and `apply_filters` do less work per call.
+  - `save_to_json` notices faster that a file hasn't changed.
+  - The cache saves checkpoints without copying everything each time.
 
 ### Fixed
 
-- **Duplicate-row counts follow cell values.** Profiling now treats all missing values as equal, including inside containers. Lists, tuples, dictionaries, and ndarrays remain distinct kinds; ndarray shape matters, while sets and frozensets count as the same kind.
-- **`extract_keywords` keeps the values you already have.** If the target column already had values, such as `"USA HQ"` or mixed-case text, they are left as they were instead of being title-cased.
-- **Different values no longer share a cache entry.** The cache key format now tags non-string types so values like `1`, `1.0`, `"1"`, `True`, the missing-value types (`None`, `NaN`, `pd.NA`, `pd.NaT`), and containers each get their own cache key and can't return another's result. Old entries stored under the legacy `str(value)` key format are read once on lookup while newly written entries use the new tagged format.
-- **`split_list_objects` handles nested values.** Extracting or exploding lists that contain nested lists (including `[]` and `[None]`), dictionaries, or NumPy arrays no longer raises an error or drops items.
-- **Hierarchical `mode` preserves `NaN`/`None` group keys on pandas 2.x (BRK-001).** `fill_missing`, `fill_missing_from`, and `get_hierarchical_stats` now pass an explicit dtype-appropriate `fill_value` to `Index.take`, preventing `-1` missing-group codes from wrapping to the last valid label and causing duplicate logical keys.
-- **`NumericRange` guards large integer precision against float bounds (BRK-002).** Columns with `int64`/`uint64` values of magnitude `>= 2^53` now fall back to exact Python comparisons when checked against float bounds instead of losing precision through `float64` casting.
-- **`extract_keywords` collapses whitespace between removal groups (BRK-003).** With `remove_extracted=True`, both the native C++20 and pure-Python paths now collapse whitespace between sequential target removal groups so multi-word keywords spanning removed tokens still match.
-- **`profile()` preserves exact odd-length medians with infinities (BRK-004).** `compute_numeric_stats` no longer returns `None` from `0 * inf` quantile interpolation when an odd-length column contains `±inf`.
-- **`NumericRange` fallback matches native `float32` comparisons (BRK-005).** The pure-Python fallback now upcasts `float32` columns to `float64` when comparing against float bounds, matching the native kernel and Python semantics under NumPy 2.x (NEP 50).
-- **Validation details preserve distinct scalar examples past row 64 (BRK-006).** `sample_cell_values` now skips pandas `drop_duplicates` on `object` and `float` tail slices so distinct representations (`1`, `1.0`, `True`, `-0.0`, `0.0`) are preserved.
-- **Native `NumericRange` matches Python bound precedence on equal exclusive bounds (BRK-009).** `validation_scan.hpp` now uses `else if` for the upper-bound flag so equal exclusive bounds consistently report `"below minimum ..."` in violation details.
+- **Duplicate-row counts follow cell values.** Profiling now treats all missing values as equal, including inside containers.
+  - Lists, tuples, dictionaries, and arrays stay distinct kinds.
+  - Array shape matters. Sets and frozensets count as the same kind.
+- **`extract_keywords` keeps the values you already have.** Existing values, such as `"USA HQ"` or mixed-case text, are no longer title-cased.
+- **`extract_keywords` matches keywords split by removed words.** With `remove_extracted=True`, extra spaces left between removed groups are collapsed, so multi-word keywords are still found.
+- **Different values no longer share a cache entry.** Values like `1`, `1.0`, `"1"`, `True`, missing values, and containers each get their own cache key.
+  - Entries saved by older versions are still read, so existing caches keep working.
+- **`split_list_objects` handles nested values.** Lists that contain nested lists (including `[]` and `[None]`), dictionaries, or arrays no longer raise an error or drop items.
+- **Hierarchical `mode` keeps `NaN` and `None` groups on pandas 2.x.** `fill_missing`, `fill_missing_from`, and `get_hierarchical_stats` no longer mix a missing group into the last valid one.
+- **`profile()` returns the right median when a column has infinities.** Odd-length columns with `inf` or `-inf` no longer give `None`.
 
 ## [0.7.0]
 

@@ -4,7 +4,7 @@
 
 Import `bynat` to register `df.bynat` on pandas DataFrames. For the class interface, import `BaseData`, `CsvFile` or `JsonFile` from `bynat.cleaning`. Assign the returned frame when cleaning with the accessor. When chaining calls, repeat `.bynat` on each returned frame.
 
-These links describe the repository checkout. Check the installed signatures before generating code for a released wheel. The published 0.7.0 accessor lacks `validate` and `suggest_rules`.
+These links describe the repository checkout. Check the installed signatures before generating code for a released wheel. A wheel published before 0.8.0, such as 0.7.0, lacks `validate` and `suggest_rules`.
 
 ## Start here
 

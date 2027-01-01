@@ -232,11 +232,10 @@ def build_time_series(
 ) -> dict[str, Any]:
     """Build a time-series aggregation from a date/datetime column.
 
-    The date column is parsed with `pd.to_datetime(errors="coerce")` and rows
-    whose date is missing or unparseable are dropped. Timezone-aware values are
-    converted to naive local time before bucketing. The result is reindexed
-    onto a complete date range between the first and last bucket, so gaps
-    appear as rows with `y=0`, and the `x` labels are sorted ascending.
+    Rows whose date is missing or unparseable are dropped. Timezone-aware
+    values are converted to naive local time before bucketing. Missing periods
+    between the first and last bucket are filled with `y=0`, and `x` labels
+    are sorted ascending.
 
     `time_period` is matched case-insensitively: `M` monthly (`YYYY-MM`),
     `Y` yearly (`YYYY`), `H` hourly (`YYYY-MM-DD HH:00`), and any other value

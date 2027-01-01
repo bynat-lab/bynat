@@ -34,6 +34,23 @@ def test_fill_missing_strategy_is_literal_on_every_surface():
     assert "Literal['median', 'mean', 'mode', 'mod']" in STUB.read_text(encoding="utf-8")
 
 
+def test_mode_tie_breaker_is_literal_on_every_surface():
+    expected = ("sorted", "first")
+    for callable_ in (
+        _stats.fill_missing,
+        _stats.fill_missing_from,
+        _stats.get_hierarchical_stats,
+        BaseData.fill_missing,
+        BaseData.fill_missing_from,
+        BaseData.get_hierarchical_stats,
+        BynatAccessor.fill_missing,
+        BynatAccessor.fill_missing_from,
+        BynatAccessor.get_hierarchical_stats,
+    ):
+        assert get_args(_annotation(callable_, "tie_breaker")) == expected
+    assert "Literal['sorted', 'first']" in STUB.read_text(encoding="utf-8")
+
+
 def test_move_column_position_is_literal_on_every_surface():
     expected = ("before", "after")
     for callable_ in (BaseData.move_column, BynatAccessor.move_column):

@@ -31,5 +31,18 @@ def test_readme_extras_table_matches_pyproject():
     assert all(name == installed for name, installed in rows)
 
 
-def test_readme_does_not_invent_an_all_extra():
-    assert "bynat[all]" not in README.read_text(encoding="utf-8")
+def test_all_extra_combines_every_optional_integration_and_is_documented():
+    extras = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"][
+        "optional-dependencies"
+    ]
+    assert "all" in extras
+    all_deps = extras["all"]
+    assert len(all_deps) == len(set(all_deps))
+    expected_deps = [
+        dep
+        for name, deps in extras.items()
+        if name not in {"dev", "all"}
+        for dep in deps
+    ]
+    assert set(all_deps) == set(expected_deps)
+    assert "bynat[all]" in README.read_text(encoding="utf-8")

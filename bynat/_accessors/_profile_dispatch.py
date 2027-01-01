@@ -10,15 +10,16 @@ from typing import TYPE_CHECKING, Any, cast, get_type_hints
 import pandas as pd
 
 from bynat._internal import is_named_type_from_module
-from bynat.profiling._builders import ProfileReport, build_report
+from bynat.profiling._builders import build_report
 
 if TYPE_CHECKING:
-    from bynat.profiling.report import ProfileReportDict
+    from bynat.profiling.report import ProfileReport, ProfileReportDict
 else:
-    # Bind the public TypedDict without importing a forbidden public module.
+    # Bind the public models without importing a forbidden public module.
+    ProfileReport = get_type_hints(build_report)["return"]
     ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
-__all__: list[str] = []
+__all__ = ["profile"]
 
 
 def profile(

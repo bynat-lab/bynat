@@ -1,4 +1,4 @@
-"""Accessor-side export glue: inline validation, no shared helper layer."""
+"""Accessor-side export adapters delegating to :mod:`bynat.cleaning._writers`."""
 
 import os
 
@@ -6,10 +6,10 @@ import pandas as pd
 
 from bynat.cleaning._writers import IfExists, JsonOrient, write_json, write_sql
 
-__all__: list[str] = []
+__all__ = ["export_frame_json", "export_frame_sql"]
 
 
-def _save_to_json(
+def export_frame_json(
     df: pd.DataFrame,
     file_path: str | os.PathLike,
     orient: JsonOrient = 'records',
@@ -28,8 +28,8 @@ def _save_to_json(
         Paths without a directory component, such as `output.json`, are
         written to the current working directory.
 
-        The input `df` is never modified; datetime values are reformatted on
-        an internal copy. An existing file that cannot be read for comparison
+        Datetime values are reformatted for serialization without modifying
+        the input `df`. An existing file that cannot be read for comparison
         is overwritten, except with `append=True`, where an unreadable file
         raises instead of being destroyed. Missing parent directories are
         created.
@@ -53,11 +53,6 @@ def _save_to_json(
             existing file cannot be read with the given `orient`.
 
     """
-    file_path = os.fspath(file_path).strip() if file_path is not None else ""
-
-    if not file_path:
-        raise ValueError("file_path cannot be empty.")
-
     write_json(
         df,
         file_path,
@@ -68,7 +63,7 @@ def _save_to_json(
     )
 
 
-def _save_to_sql(
+def export_frame_sql(
     df: pd.DataFrame,
     table_name: str,
     database_type: str,
@@ -94,7 +89,7 @@ def _save_to_sql(
 
         Credentials are URL-encoded before being placed in the connection
         URL. Timezone-aware datetime columns are converted to naive datetimes
-        on an internal copy, so the input `df` is never modified. The engine
+        without modifying the input `df`. The engine
         is disposed of after the write, whether it succeeds or fails.
 
     Args:
@@ -147,34 +142,16 @@ def _save_to_sql(
     ```
 
     """
-    db_type = str(database_type or '').strip().lower()
-    db_user = str(database_user or '').strip()
-    db_pass = str(database_password or '').strip()
-    db_host = str(database_host or '').strip()
-    db_port = str(database_port or '').strip()
-    db_name = str(database_name or '').strip()
-    db_driver = str(database_driver or '').strip() or None
-    table_name = str(table_name or '').strip()
-
-    if not table_name:
-        raise ValueError("table_name cannot be empty.")
-
-    if if_exists not in ['fail', 'replace', 'append']:
-        raise ValueError(f"Invalid if_exists value '{if_exists}'. Use 'fail', 'replace', or 'append'.")
-
-    if not db_type:
-        raise ValueError("database_type cannot be empty.")
-
     write_sql(
         df,
         table_name,
-        db_type,
-        db_user,
-        db_pass,
-        db_host,
-        db_port,
-        db_name,
-        db_driver,
+        database_type,
+        database_user,
+        database_password,
+        database_host,
+        database_port,
+        database_name,
+        database_driver,
         columns_types,
         chunk_size,
         fast_executemany,

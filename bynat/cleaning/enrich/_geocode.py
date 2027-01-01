@@ -3,10 +3,13 @@
 import logging
 from typing import Any
 
+import pandas as pd
+
 from bynat.caching import CacheManager
 
-from .._internal import FrameT, require_positive_int
+from .._internal import FrameT
 from ._engine import cached_map
+from ._internal import require_positive_int
 from .providers import Geocoder, NominatimGeocoder
 
 __all__ = [
@@ -46,8 +49,7 @@ def fill_missing_coordinates(
         retried until it resolves or runs out of parts.
 
         The standalone function never modifies `df`. A missing coordinate column or no
-        usable fallback column returns an unchanged copy; an internal helper
-        query column is always removed before returning.
+        usable fallback column returns an unchanged copy.
 
     Args:
         df: The source dataframe. The standalone function never modifies it.
@@ -96,37 +98,40 @@ def fill_missing_coordinates(
         return result
 
     mask_missing = result[lat_col].isna() | result[long_col].isna()
-    temp_query_col = "__temp_geocode_query__"
-
-    result[temp_query_col] = None
-    result.loc[mask_missing, temp_query_col] = ""
+    query_series = pd.Series(index=result.index, dtype=str)
+    if mask_missing.any():
+        query_series.loc[mask_missing] = ""
 
     for col in valid_fallbacks:
         col_str = result[col].astype(str).str.strip()
 
         col_lower = col_str.str.lower()
         mask_valid_col = (
-            result[col].notna() &
-            (col_str != "") &
-            (col_lower != "nan") &
-            (col_lower != "none") &
-            (~col_str.str.isnumeric())
+            result[col].notna()
+            & (col_str != "")
+            & (col_lower != "nan")
+            & (col_lower != "none")
+            & (~col_str.str.isnumeric().fillna(False))
         )
 
         update_mask = mask_missing & mask_valid_col
 
-        empty_mask = update_mask & (result[temp_query_col] == "")
-        result.loc[empty_mask, temp_query_col] = col_str[empty_mask]
+        empty_mask = update_mask & (query_series == "")
+        if empty_mask.any():
+            query_series.loc[empty_mask] = col_str[empty_mask]
 
-        append_mask = update_mask & (result[temp_query_col] != "") & (~empty_mask)
-        result.loc[append_mask, temp_query_col] += ", " + col_str[append_mask]
+        append_mask = update_mask & (query_series != "") & (~empty_mask)
+        if append_mask.any():
+            query_series.loc[append_mask] = (
+                query_series.loc[append_mask] + ", " + col_str[append_mask]
+            )
 
-    result.loc[result[temp_query_col] == "", temp_query_col] = None
+    query_series = query_series.mask(query_series == "")
 
-    queries = result.loc[mask_missing, temp_query_col].dropna()
+    queries = query_series.loc[mask_missing].dropna()
 
     if queries.empty:
-        return result.drop(columns = [temp_query_col])
+        return result
 
     active: dict[str, Any] = {}
 
@@ -190,7 +195,7 @@ def fill_missing_coordinates(
         label = "locations",
     )
 
-    mapped_coords = result[temp_query_col].map(current_cache)
+    mapped_coords = query_series.map(current_cache)
 
     valid_mapped = mapped_coords.notna()
     lat_update_mask = result[lat_col].isna() & valid_mapped
@@ -202,4 +207,4 @@ def fill_missing_coordinates(
     if long_update_mask.any():
         result.loc[long_update_mask, long_col] = mapped_coords[long_update_mask].str[1]
 
-    return result.drop(columns = [temp_query_col])
+    return result

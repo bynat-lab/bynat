@@ -111,7 +111,11 @@ def test_handle_and_drop_outliers_match_legacy(seed, min_samples):
 
     pd.testing.assert_frame_equal(
         _stats.handle_outliers(frame, "salary", "bonus", "salary", hierarchy_cols=hierarchy, min_samples=min_samples),
-        _legacy_handle_outliers(frame, "salary", "bonus", "salary", hierarchy_cols=hierarchy, min_samples=min_samples),
+        _stats.handle_outliers(frame, "salary", "bonus", hierarchy_cols=hierarchy, min_samples=min_samples),
+    )
+    pd.testing.assert_frame_equal(
+        _stats.handle_outliers(frame, "salary", "bonus", hierarchy_cols=hierarchy, min_samples=min_samples),
+        _legacy_handle_outliers(frame, "salary", "bonus", hierarchy_cols=hierarchy, min_samples=min_samples),
     )
     pd.testing.assert_frame_equal(
         _stats.drop_outliers(frame, "salary", "bonus", hierarchy_cols=hierarchy, min_samples=min_samples),

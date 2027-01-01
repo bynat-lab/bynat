@@ -8,9 +8,14 @@ from typing import Any
 
 from bynat.caching import CacheManager
 
-from .._internal import FrameT, import_optional, require_positive_int
+from .._internal import FrameT, import_optional
 from ._engine import cached_map
-from ._internal import lexicon_terms, nlp_cache_bucket, normalize_nlp_disable
+from ._internal import (
+    lexicon_terms,
+    nlp_cache_bucket,
+    normalize_nlp_disable,
+    require_positive_int,
+)
 
 __all__ = [
     "extract_entities_nlp",

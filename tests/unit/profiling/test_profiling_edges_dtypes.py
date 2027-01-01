@@ -17,7 +17,7 @@ def test_clean_scalar_bool_before_int():
     assert type(col.stats["top"]) is bool
     assert col.stats["top_frequency"] == 2
 
-    from bynat.profiling._internal.processing import clean_scalar
+    from bynat._internal.scalars import clean_scalar
 
     assert clean_scalar(True) is True
     assert type(clean_scalar(True)) is bool
@@ -44,7 +44,7 @@ def test_timedelta_columns_and_clean_scalar():
 
     import datetime
 
-    from bynat.profiling._internal.processing import clean_scalar
+    from bynat._internal.scalars import clean_scalar
 
     assert clean_scalar(pd.Timedelta(days=1)) == "P1DT0H0M0S"
     assert clean_scalar(np.timedelta64(10, "s")) == "P0DT0H0M10S"

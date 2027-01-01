@@ -22,6 +22,7 @@ those as patterns and substitute your own harness's equivalent.
 
 | Skill | Entry point | Purpose |
 | --- | --- | --- |
+| bynat-cleaning | [SKILL.md](bynat-cleaning/SKILL.md) | Clean and profile tabular data in projects that use bynat. |
 | bynat-documentation-conventions | [SKILL.md](bynat-documentation-conventions/SKILL.md) | Repository conventions for `docs/ROADMAP.md`, `CHANGELOG.md`, and `README.md`; Python and test conventions; documentation change procedures; docstring audit; test-suite quality and architecture-migration workflows; graph refresh. |
 | bynat-readme-writing | [SKILL.md](bynat-readme-writing/SKILL.md) | README voice, section structure, where new content belongs, repetition rules, code accuracy, and minimal-change maintenance. |
 
@@ -81,7 +82,7 @@ references exist, and every one resolves inside `.agents/skills/`:
 | requesting-code-review | `test-driven-development` | Named reference |
 | simplify-code | `requesting-code-review` | Named reference |
 | systematic-debugging | `test-driven-development` | Named reference |
-| bynat-documentation-conventions | `references/accessor-inplace.md`, `references/docstring-audit.md`, `references/graphify-refresh.md`, `references/work-completion-audit.md`, `scripts/verify_docs_only.py` | Own files |
+| bynat-documentation-conventions | `references/accessor-inplace.md`, `references/docstring-audit.md`, `references/work-completion-audit.md`, `scripts/verify_docs_only.py` | Own files |
 | reviewing-python-libraries | `references/mutation-contract-audit.md`, `references/test-suite-integrity-audit.md`, `scripts/reconcile_pytest_counts.py` | Own files |
 
 When several apply, load upstream first: `setting-up-python-libraries`, then

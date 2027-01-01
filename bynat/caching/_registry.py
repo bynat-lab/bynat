@@ -4,7 +4,7 @@ import threading
 from os import PathLike
 from typing import Any
 
-__all__ = ['register_manager_type', 'resolve_cache_manager', 'shared_manager_for']
+__all__ = ['CacheManager', 'register_manager_type', 'resolve_cache_manager', 'shared_manager_for']
 
 _shared_managers: dict[str, Any] = {}
 _shared_managers_lock = threading.Lock()

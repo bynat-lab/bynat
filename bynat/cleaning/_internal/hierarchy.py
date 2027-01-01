@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from bynat._internal import native_grouped_iqr_outliers
+
 __all__ = [
     "HIERARCHICAL_STATS_COLUMNS",
     "hierarchical_outlier_masks",
@@ -56,6 +58,7 @@ def hierarchical_outlier_masks(
     target_cols: Sequence[Any],
     hierarchy_cols: Sequence[Any],
     min_samples: int,
+    fallback_global: bool = False,
 ) -> Iterator[tuple[Any, np.ndarray]]:
     """Yield `(target_col, outlier_mask)` for every target and hierarchy level.
 
@@ -65,6 +68,9 @@ def hierarchical_outlier_masks(
     group's 1.5 IQR bounds are flagged. Quartiles come from one grouped
     `quantile([0.25, 0.75])` call per level and are mapped back to rows by
     group number, with no merge.
+
+    When ``fallback_global`` is true, rows not processed by any hierarchy
+    level are evaluated against the target column's global IQR last.
 
     `frame` is re-read at every level, so a caller that blanks the yielded
     outliers before resuming excludes them from later levels
@@ -94,7 +100,24 @@ def hierarchical_outlier_masks(
                 sort = False,
             )
 
-            group_ids = grouped.ngroup().to_numpy()
+            group_ids = grouped.ngroup().to_numpy(dtype = np.int64, copy = False)
+            numeric = values.to_numpy(dtype = float, na_value = np.nan)
+            num_groups = int(group_ids.max()) + 1 if group_ids.size > 0 else 0
+            native_result = native_grouped_iqr_outliers(
+                group_ids,
+                numeric,
+                unprocessed,
+                num_groups,
+                min_samples,
+            )
+            if native_result is not None:
+                valid, outliers = native_result
+                if valid.any():
+                    yield target_col, outliers
+                processed |= valid
+                current_hierarchy.pop()
+                continue
+
             valid = grouped.count().to_numpy()[group_ids] >= min_samples
 
             if valid.any():
@@ -105,7 +128,6 @@ def hierarchical_outlier_masks(
 
                 lower_bound = q1 - 1.5 * iqr
                 upper_bound = q3 + 1.5 * iqr
-                numeric = values.to_numpy(dtype = float, na_value = np.nan)
 
                 with np.errstate(invalid = 'ignore'):
                     outliers = (
@@ -117,3 +139,20 @@ def hierarchical_outlier_masks(
 
             processed |= valid
             current_hierarchy.pop()
+
+        if fallback_global:
+            values = frame[target_col]
+            remaining = ~processed & values.notna().to_numpy()
+            if remaining.any() and int(values.count()) >= min_samples:
+                quartiles = values.quantile([0.25, 0.75]).to_numpy(dtype = float)
+                q1, q3 = quartiles
+                iqr = q3 - q1
+                numeric = values.to_numpy(dtype = float, na_value = np.nan)
+                lower_bound = q1 - 1.5 * iqr
+                upper_bound = q3 + 1.5 * iqr
+                with np.errstate(invalid = 'ignore'):
+                    outliers = remaining & ~np.isnan(numeric) & (
+                        (numeric < lower_bound) | (numeric > upper_bound)
+                    )
+                if outliers.any():
+                    yield target_col, outliers

@@ -39,7 +39,7 @@ def test_fill_missing_from_match_cols():
 
     res_targets = test.bynat.fill_missing_from(
         train,
-        targets=["salary"],
+        "salary",
         match_cols=mapping,
         strategy="mean",
         hierarchy_cols=["country"],

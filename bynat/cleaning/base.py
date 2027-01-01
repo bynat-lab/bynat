@@ -1,9 +1,9 @@
-"""`pandas.DataFrame` subclasses: `BaseData`, `JsonFile`, and `CsvFile`.
+"""Data-cleaning `pandas.DataFrame` subclass and file loaders: `BaseData`, `JsonFile`, and `CsvFile`.
 
-They are thin wrappers over the private `_columns`, `_text`, and `_stats`
-modules and the `enrich` and `io` packages, whose functions the `df.bynat`
-accessor shares. Both APIs accept `inplace=True` for the transformations that
-support it, and `JsonFile` / `CsvFile` load data directly from disk.
+`BaseData` extends `pandas.DataFrame` with cleaning, enrichment, profiling,
+validation, and export methods (also available through the `df.bynat`
+accessor), supporting `inplace=True` on transformations. `JsonFile` and
+`CsvFile` load JSON and CSV data directly from disk into `BaseData` frames.
 """
 
 import os
@@ -15,18 +15,24 @@ import pandas as pd
 
 from bynat.caching import CacheManager
 from bynat.profiling import ProfileReport, profile
+from bynat.validation import (
+    Rule,
+    Schema,
+    SuggestionSchema,
+    ValidationReport,
+    suggest_rules,
+    validate,
+)
 
 if TYPE_CHECKING:
     from bynat.profiling.report import ProfileReportDict
 else:
-    # Keep the public profiling import above; bind the TypedDict from its
-    # owner model so annotations resolve at runtime without a deep import.
     ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 from . import _columns, _stats, _text, io
 from ._columns import ColumnPosition
 from ._internal import is_basedata_type
-from ._stats import FillStrategy
+from ._stats import FillStrategy, ModeTieBreaker
 from ._writers import IfExists, JsonOrient
 from .enrich import _currency, _geocode, _nlp, _translate
 from .enrich.providers import Geocoder, RateSource, Translator
@@ -35,26 +41,10 @@ __all__ = ['BaseData', 'JsonFile', 'CsvFile']
 
 
 class BaseData(pd.DataFrame):
-    """Extend `pandas.DataFrame` with cleaning and enrichment helpers.
+    """A pandas DataFrame with extra cleaning and enrichment methods.
 
-    Every transformation returns a new object by default and leaves the
-    receiver untouched. The transformations that support in-place behavior
-    accept `inplace=True`, which mutates the receiver and returns `None`
-    (or the hierarchical statistics DataFrame for `handle_outliers`,
-    `drop_outliers`, `fill_missing`, and `fill_missing_from` when
-    `get_hierarchical_stats=True`). `inplace` is positional-or-keyword on
-    most methods and keyword-only where the wrapped function takes variadic
-    positional arguments.
-
-    `df.bynat` is the equivalent accessor API for plain `pandas.DataFrame`
-    objects; `BaseData` is a `DataFrame` subclass and keeps its subclass
-    through pandas operations.
-
-    Notes:
-        Instances keep a `CacheManager` in metadata so cached helper methods can
-        reuse translation, geocoding, and currency results across runs. It is
-        created on first use and shared with the frames pandas derives from
-        this one, so pandas operations do not build new managers.
+    By default, methods return a new frame and leave this one unchanged.
+    Pass `inplace=True` to modify this frame instead.
     """
 
     _metadata = ['cache_manager']
@@ -99,7 +89,7 @@ class BaseData(pd.DataFrame):
 
     @property
     def cache_manager(self) -> CacheManager:
-        """The `CacheManager` used by cached helper methods, created on first use.
+        """The `CacheManager` used by cached enrichment methods, created on first use.
 
         The manager is stored on the instance, so it is shared with every
         frame pandas derives from this one and is not rebuilt by pandas
@@ -172,10 +162,10 @@ class BaseData(pd.DataFrame):
 
 
     def clear_cache_for_column(self, func_name: str, target_col: str) -> None:
-        """Delete a cached column bucket for one of the helper methods.
+        """Delete a cached column bucket for one of the cached enrichment methods.
 
         Args:
-            func_name (str): Name of the cached helper function.
+            func_name (str): Name of the cached method.
             target_col (str): Nested cache key to remove, usually a column name.
 
         """
@@ -222,14 +212,12 @@ class BaseData(pd.DataFrame):
         Args:
             substring (str): The text to search for; any column containing this
                 string will be removed.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe without the matching columns;
-            the input is not modified. With `inplace=True`, the receiver is mutated in place
+            the input is not modified. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Example:
@@ -259,14 +247,12 @@ class BaseData(pd.DataFrame):
         literally.
 
         Args:
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe without the matching columns;
-            the input is not modified. With `inplace=True`, the receiver is mutated in place
+            the input is not modified. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Example:
@@ -296,16 +282,14 @@ class BaseData(pd.DataFrame):
             old_substring (str): The text to search for within the column names.
                 Matched literally and replaced everywhere it occurs.
             new_substring (str): The text to replace the old substring with.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with renamed columns;
             the input is not modified. Columns without the substring are kept
             unchanged, and when no column name contains `old_substring` a copy of
-            the input is returned. With `inplace=True`, the receiver is mutated in
+            the input is returned. With `inplace=True`, this frame is mutated in
             place and None is returned.
 
         Example:
@@ -334,15 +318,13 @@ class BaseData(pd.DataFrame):
         Args:
             unified_separator (str): The new string to replace dots with.
                 Defaults to "_".
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with renamed columns;
             the input is not modified. Column names without a dot are kept
-            unchanged. With `inplace=True`, the receiver is mutated in place and
+            unchanged. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -374,16 +356,14 @@ class BaseData(pd.DataFrame):
         Args:
             first_cols (tuple): Column names that should appear first. Names that
                 are not present in `df.columns` are ignored.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with reordered columns;
             the input is not modified. Unlisted columns keep their relative order
             at the end, and when none of `first_cols` exist a copy of the input is
-            returned. With `inplace=True`, the receiver is mutated in place and None
+            returned. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Example:
@@ -458,16 +438,16 @@ class BaseData(pd.DataFrame):
         """Reshape, transform, and pivot selected columns back to wide form.
 
         Notes:
-            This helper is useful when the same vectorized operation should be
-            applied to several value columns through one temporary long-form
-            series. Duplicate identifier/value-column pairs are resolved with
+            Useful when applying the same transformation across several value
+            columns through one temporary long-form series. Duplicate
+            identifier/value-column pairs are resolved with
             `aggfunc`, so the output can have fewer rows than the input and has a
             fresh RangeIndex. By default, the method pivots back using `id_vars`
             as rows and the melted variable column (`var_name`) as output columns.
             Use `pivot_index` and `pivot_columns` only when you want a different
             pivot layout from the melted dataframe.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             id_vars (list | str): Column(s) to use as identifier variables.
@@ -489,14 +469,12 @@ class BaseData(pd.DataFrame):
                 dataframe to use as pivot columns. Allowed columns are `id_vars`
                 and `var_name`. Defaults to `var_name`.
             **kwargs: Additional keyword arguments to pass to `transform_func`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new, reshaped dataframe; the input is
-            not modified. With `inplace=True`, the receiver is mutated in place and
+            not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -549,15 +527,13 @@ class BaseData(pd.DataFrame):
             col_target (str): The reference column where the move will happen.
             position (str): Whether to place the column "after" or "before" the
                 target column. Defaults to "after".
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the column moved;
             the input is not modified. If either column is absent, an unchanged
-            copy is returned. With `inplace=True`, the receiver is mutated in place
+            copy is returned. With `inplace=True`, this frame is mutated in place
             and None is returned.
 
         Raises:
@@ -594,15 +570,13 @@ class BaseData(pd.DataFrame):
         (e.g., 'lat' or 'LONG'), the alignment will not occur.
 
         Args:
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with aligned coordinate
             columns; the input is not modified, and when either column is absent an
-            unchanged copy is returned. With `inplace=True`, the receiver is
+            unchanged copy is returned. With `inplace=True`, this frame is
             mutated in place and None is returned.
 
         Example:
@@ -676,7 +650,7 @@ class BaseData(pd.DataFrame):
               neither raises when the dependency is missing.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols: Variable number of column names to search within. Column
@@ -688,14 +662,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_keywords: Keyword arguments where the key is the new
                 column name and the value is a list of strings to search for. A
                 single string is treated as a one-item list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the extracted columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -782,7 +754,7 @@ class BaseData(pd.DataFrame):
             - **Sentinel Values**: An index of `None` or `'all'` copies the whole
               source list into the target column.
             - Exploding rows changes the row count and resets the index.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `source_col` returns an
               unchanged copy.
 
         Args:
@@ -797,14 +769,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_indices: Keyword arguments where the key is the new
                 column name and the value is the index (int), the sentinel `None` or
                 `'all'`, or a list of indices (list) to extract from the source list.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the extracted columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -884,7 +854,7 @@ class BaseData(pd.DataFrame):
                 3. Auto-Generation: If no valid translation is found, it generates a fallback name by title-casing the reference column.
             - **Deterministic Output**:
                 The `langdetect` seed is fixed to 0 to ensure consistent results across multiple runs.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `reference_col` or a
                 target column that is not present in `df` is skipped, and a frame
                 with no valid target column is returned unchanged.
 
@@ -893,14 +863,12 @@ class BaseData(pd.DataFrame):
             *target_cols: One or more columns to be updated/imputed (e.g., 'category_name').
                 Names that do not exist in `df` are skipped.
             target_lang (str): The ISO 639-1 language code to prefer. Defaults to 'en'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with imputed columns; the input
-            is not modified. With `inplace=True`, the receiver is mutated in place and None
+            is not modified. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Raises:
@@ -996,7 +964,7 @@ class BaseData(pd.DataFrame):
         A partition is skipped when it has no detectable text, and its rows keep
         their original values. A translated value is Title-Cased, and a value
         that came back empty or as an error string is left untranslated and
-        uncached. With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. When any of the three
+        uncached. With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. When any of the three
         required columns is missing an unchanged copy is returned.
 
         Args:
@@ -1018,14 +986,12 @@ class BaseData(pd.DataFrame):
                 unseeded sampling. Defaults to 0.
             provider (Translator | None): Translation provider. Defaults to
                 Google Translate through `deep-translator`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with translated values; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1113,7 +1079,7 @@ class BaseData(pd.DataFrame):
         Notes:
             Cache keys are stored as strings so non-string categories remain
             reusable after the cache is saved and loaded again.
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing `target_col` or a column
             with no non-null values returns an unchanged copy, and a translation
             that came back empty is left untranslated and uncached.
 
@@ -1125,14 +1091,12 @@ class BaseData(pd.DataFrame):
                 Defaults to 1000.
             provider (Translator | None): Translation provider. Defaults to
                 Google Translate through `deep-translator`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with translated values; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1186,14 +1150,12 @@ class BaseData(pd.DataFrame):
                 Defaults to True.
             **target_cols_and_substrings: Keyword arguments where the key is the column
                 name and the value is a string or a list of strings at which to cut off the text.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with truncated columns; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Example:
@@ -1281,9 +1243,8 @@ class BaseData(pd.DataFrame):
             values. A failed query drops its leftmost comma-separated part and is
             retried until it resolves or runs out of parts.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
-            usable fallback column returns an unchanged copy; an internal helper
-            query column is always removed before returning.
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. A missing coordinate column or no
+            usable fallback column returns an unchanged copy.
 
         Args:
             *fallback_cols: Ordered columns used to build the geocoding query.
@@ -1300,15 +1261,13 @@ class BaseData(pd.DataFrame):
             provider (Geocoder | None): Geocoding provider. Defaults to
                 Nominatim through `geopy`, rate-limited to one request per
                 second.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with completed
             coordinates; the input is not modified and existing valid coordinates
-            are preserved. With `inplace=True`, the receiver is mutated in place and
+            are preserved. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -1390,7 +1349,7 @@ class BaseData(pd.DataFrame):
             value. Conversion divides the value by the rate, so the rate is the
             amount of local currency per one USD.
 
-            With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
+            With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. Missing `country_col` or `year_col`,
             no valid target column, or an empty frame returns an unchanged copy
             (a warning is logged for the first two).
 
@@ -1407,14 +1366,12 @@ class BaseData(pd.DataFrame):
                 round the converted values to. Defaults to None.
             provider (RateSource | None): Exchange-rate provider. Defaults to
                 Yahoo Finance through `yfinance`.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with converted values; the input
-            is not modified. With `inplace=True`, the receiver is mutated in place and None
+            is not modified. With `inplace=True`, this frame is mutated in place and None
             is returned.
 
         Raises:
@@ -1441,6 +1398,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[False] = False
     ) -> Self: ...
@@ -1450,6 +1408,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[True]
     ) -> tuple[Self, pd.DataFrame]: ...
@@ -1459,6 +1418,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[True],
         get_hierarchical_stats: Literal[False] = False
     ) -> None: ...
@@ -1468,6 +1428,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[True],
         get_hierarchical_stats: Literal[True]
     ) -> pd.DataFrame: ...
@@ -1477,6 +1438,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
@@ -1485,6 +1447,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
@@ -1499,40 +1462,46 @@ class BaseData(pd.DataFrame):
             - A row is judged only at the most specific level where its group has
                 at least `min_samples` non-null values. Groups that are too small
                 fall through to the next coarser level.
-            - Target columns that are not present in `df` are ignored.
-            - `min_samples` is not validated; it is compared against group sizes
-                as given. When `hierarchy_cols` is empty a warning is logged and
-                the values are returned unchanged.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - Missing targets warn once with closest-column suggestions; valid
+                targets continue, but at least one target must exist.
+            - `min_samples` must be an integer >= 1; booleans and strings are
+                rejected. Every hierarchy column must exist, and targets cannot overlap it.
+            - Empty hierarchy raises unless `fallback_global=True`. The fallback
+                tests leftover rows last using values remaining after hierarchy outliers
+                are blanked; returned statistics cover hierarchy levels only.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            *target_cols: Numeric columns to evaluate for outliers. Names that do
-                not exist in `df` are ignored.
+            *target_cols: Numeric columns to evaluate. Missing names warn with
+                suggestions and are skipped when valid targets remain.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
-            min_samples (int): Minimum number of non-null rows required for a group
-                to be considered valid. Defaults to 5.
-            get_hierarchical_stats (bool): If True, also return the hierarchical
-                statistics computed from the original data before outliers are
-                replaced. The default `median` strategy is used. Defaults to
-                False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            min_samples (int): Minimum number of non-null rows required for a group to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, test leftover rows against each target's global 1.5 IQR as the final level. Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the hierarchical statistics computed from the original data before outliers are replaced. The default `median` strategy is used. Defaults to False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new cleaned dataframe, or
             `(cleaned_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
+
+        Raises:
+            ValueError: If `min_samples` is invalid, a hierarchy column is missing,
+                no target exists, targets overlap the hierarchy, or the hierarchy
+                is empty while `fallback_global=False`.
+            TypeError: If a target column name is not a string or a valid target
+                column does not have a numeric dtype.
         """
         outcome = _stats.handle_outliers(
             self,
             *target_cols,
             hierarchy_cols = hierarchy_cols,
             min_samples = min_samples,
+            fallback_global = fallback_global,
             get_hierarchical_stats = get_hierarchical_stats,
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
@@ -1544,6 +1513,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[False] = False
     ) -> Self: ...
@@ -1553,6 +1523,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[True]
     ) -> tuple[Self, pd.DataFrame]: ...
@@ -1562,6 +1533,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[True],
         get_hierarchical_stats: Literal[False] = False
     ) -> None: ...
@@ -1571,6 +1543,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: Literal[True],
         get_hierarchical_stats: Literal[True]
     ) -> pd.DataFrame: ...
@@ -1580,6 +1553,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
@@ -1588,6 +1562,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         hierarchy_cols: list,
         min_samples: int = 5,
+        fallback_global: bool = False,
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
@@ -1601,40 +1576,46 @@ class BaseData(pd.DataFrame):
                 twin row.
             - Outliers are accumulated across every target column, so a row is
                 dropped when any requested column flags it.
-            - Target columns that are not present in `df` are ignored.
-            - `min_samples` is not validated; it is compared against group sizes
-                as given. When `hierarchy_cols` is empty a warning is logged and
-                no rows are dropped.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - Missing targets warn once with closest-column suggestions; valid
+                targets continue, but at least one target must exist.
+            - `min_samples` must be an integer >= 1; booleans and strings are
+                rejected. Every hierarchy column must exist, and targets cannot overlap it.
+            - Empty hierarchy raises unless `fallback_global=True`; the global
+                IQR is the last level for leftover rows. Returned statistics cover
+                hierarchy levels only.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
-            *target_cols: Numeric columns to inspect for outliers. Names that do
-                not exist in `df` are ignored.
+            *target_cols: Numeric columns to inspect. Missing names warn with
+                suggestions and are skipped when valid targets remain.
             hierarchy_cols (list): Ordered grouping columns used to define peer
                 groups. A single string is treated as a one-item list.
-            min_samples (int): Minimum number of non-null rows required for a group
-                to be considered valid. Defaults to 5.
-            get_hierarchical_stats (bool): If True, also return the hierarchical
-                statistics computed from the original data before outlier rows are
-                dropped. The default `median` strategy is used. Defaults to
-                False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            min_samples (int): Minimum number of non-null rows required for a group to be considered valid. Defaults to 5.
+            fallback_global (bool): If True, test leftover rows against each target's global 1.5 IQR as the final level. Defaults to False.
+            get_hierarchical_stats (bool): If True, also return the hierarchical statistics computed from the original data before outlier rows are dropped. The default `median` strategy is used. Defaults to False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new filtered dataframe, or
             `(filtered_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
+
+        Raises:
+            ValueError: If `min_samples` is invalid, a hierarchy column is missing,
+                no target exists, targets overlap the hierarchy, or the hierarchy
+                is empty while `fallback_global=False`.
+            TypeError: If a target column name is not a string or a valid target
+                column does not have a numeric dtype.
         """
         outcome = _stats.drop_outliers(
             self,
             *target_cols,
             hierarchy_cols = hierarchy_cols,
             min_samples = min_samples,
+            fallback_global = fallback_global,
             get_hierarchical_stats = get_hierarchical_stats,
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
@@ -1648,6 +1629,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[False] = False
     ) -> Self: ...
@@ -1659,6 +1641,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[True]
     ) -> tuple[Self, pd.DataFrame]: ...
@@ -1670,6 +1653,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[True],
         get_hierarchical_stats: Literal[False] = False
     ) -> None: ...
@@ -1681,6 +1665,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[True],
         get_hierarchical_stats: Literal[True]
     ) -> pd.DataFrame: ...
@@ -1692,6 +1677,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
@@ -1702,6 +1688,7 @@ class BaseData(pd.DataFrame):
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
@@ -1713,26 +1700,31 @@ class BaseData(pd.DataFrame):
                 last grouping column one level at a time until no grouping columns
                 remain or the column is fully imputed. The `mod` alias is
                 normalized to `mode`.
+            - For `mode` (and `mod`), `tie_breaker='sorted'` (default) selects the
+                first value according to pandas' sorted mode output, while
+                `tie_breaker='first'` selects the tied mode that appears earliest
+                in the original data.
             - Unfilled values remain `NaN` by default unless `fallback_global=True`
                 is set, in which case any remaining `NaN` values after exhausting the
                 hierarchy are filled using the column-wide statistic.
             - A single string `hierarchy_cols` is treated as a one-item list.
-                Hierarchy columns that are not present in `df` are ignored.
-            - Target columns that are not present in `df` are ignored; when none are
-                valid a warning is logged and an unchanged copy is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
+                Every column listed in `hierarchy_cols` must exist in `df`.
+            - At least one imputation source must be configured: either specify
+                one or more columns in `hierarchy_cols` or set `fallback_global=True`.
+            - Missing target columns warn once with closest-column suggestions;
+                valid targets continue. At least one target must exist in `df`.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. Statistics always come from `df`
                 itself, so this method does not prevent leakage from a test set.
 
         Args:
-            *target_cols: Columns whose missing values should be filled. Names that
-                do not exist in `df` are ignored.
+            *target_cols: Columns whose missing values should be filled. Missing
+                names warn with suggestions and are skipped when valid targets remain.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
                 validation. Defaults to `median`.
             hierarchy_cols (list | str, optional): Grouping columns that define
                 the imputation hierarchy. A single string is treated as a
-                one-item list, and missing columns are ignored. Defaults to None,
-                which skips the hierarchy and only imputes when
+                one-item list. Defaults to None, which only imputes when
                 `fallback_global=True`.
             min_samples (int): Minimum number of non-null observations required
                 for a group to supply an imputation statistic. Groups with fewer
@@ -1742,26 +1734,35 @@ class BaseData(pd.DataFrame):
                 the column-wide statistic after the hierarchy is exhausted, or
                 perform column-wide imputation when `hierarchy_cols=None`.
                 Defaults to False.
+            tie_breaker (str): Tie-breaking strategy for `mode` (and `mod`). Use
+                `'sorted'` (default) to match pandas' sorted mode output, or
+                `'first'` to select the earliest occurring tied value in the
+                original data.
             get_hierarchical_stats (bool): If True, also return the existing
                 hierarchical statistics computed from the original data before
                 imputation. The requested `strategy` is used. Defaults to
                 False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new imputed dataframe, or
             `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            the input is not modified. With `inplace=True`, the receiver is mutated
+            the input is not modified. With `inplace=True`, this frame is mutated
             in place and the statistics dataframe is returned when
             `get_hierarchical_stats=True`, otherwise None.
 
         Raises:
-            ValueError: If `strategy` is not one of the supported values, or if
-                `min_samples` is not an integer greater than or equal to 1
-                (booleans are rejected).
+            TypeError: If `tie_breaker` is not a string, or if a target column has
+                a non-numeric dtype with non-null values when `strategy` is
+                `median` or `mean`.
+            ValueError: If `strategy` is not one of the supported values, if
+                `tie_breaker` is not `'sorted'` or `'first'`, if `min_samples`
+                is not an integer greater than or equal to 1 (booleans are
+                rejected), if any column in `hierarchy_cols` does not exist in
+                `df`, if neither `hierarchy_cols` nor `fallback_global=True` is
+                configured, if no valid target column exists, or if target and
+                hierarchy columns overlap.
 
         Example:
         ```
@@ -1780,6 +1781,7 @@ class BaseData(pd.DataFrame):
             hierarchy_cols = hierarchy_cols,
             min_samples = min_samples,
             fallback_global = fallback_global,
+            tie_breaker = tie_breaker,
             get_hierarchical_stats = get_hierarchical_stats,
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
@@ -1792,11 +1794,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[False] = False
     ) -> Self: ...
@@ -1806,11 +1808,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[False] = False,
         get_hierarchical_stats: Literal[True]
     ) -> tuple[Self, pd.DataFrame]: ...
@@ -1820,11 +1822,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[True],
         get_hierarchical_stats: Literal[False] = False
     ) -> None: ...
@@ -1834,11 +1836,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: Literal[True],
         get_hierarchical_stats: Literal[True]
     ) -> pd.DataFrame: ...
@@ -1848,11 +1850,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: bool = False,
         get_hierarchical_stats: bool = False
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None: ...
@@ -1861,11 +1863,11 @@ class BaseData(pd.DataFrame):
         dataset: Any,
         *target_cols: Any,
         match_cols: dict[str, str] | None = None,
-        targets: Any = None,
         strategy: FillStrategy = 'median',
         hierarchy_cols: list | str | None = None,
         min_samples: int = 1,
         fallback_global: bool = False,
+        tie_breaker: ModeTieBreaker = 'sorted',
         inplace: bool = False,
         get_hierarchical_stats: bool = False,
     ) -> Self | tuple[Self, pd.DataFrame] | pd.DataFrame | None:
@@ -1881,6 +1883,10 @@ class BaseData(pd.DataFrame):
                 When `hierarchy_cols` are specified, imputation evaluates the most
                 specific grouping level first, then progressively drops grouping columns
                 until the column is fully imputed or the hierarchy is exhausted.
+            - For `mode` (and `mod`), `tie_breaker='sorted'` (default) selects the
+                first value according to pandas' sorted mode output, while
+                `tie_breaker='first'` selects the tied mode that appears earliest
+                in `dataset`.
             - Groups in `dataset` with fewer than `min_samples` non-null observations
                 do not supply an imputation statistic, falling through to coarser levels.
                 If a group exists in `df` but has no matching rows (or insufficient samples)
@@ -1891,31 +1897,30 @@ class BaseData(pd.DataFrame):
                 When `hierarchy_cols=None` and `fallback_global=True`, plain column-wide
                 imputation is performed using reference statistics.
             - `target_cols` accepts individual names and nested lists/tuples/sets,
-                which are flattened. Duplicates are removed in first-seen order. The
-                `targets` keyword accepts a single name or an iterable and is combined
-                with `*target_cols`.
+                which are flattened. Duplicates are removed in first-seen order.
             - `match_cols` maps target column names to reference column names and
                 applies to both target and hierarchy columns. When omitted, identical
                 column names are used. When `get_hierarchical_stats=True`, the
                 returned statistics report target and hierarchy column names in the
                 target `df` spelling.
-            - Target columns that are not present in `df` are ignored; when none are
-                valid a warning is logged and an unchanged copy is returned. Hierarchy
-                columns must exist in both `df` and `dataset`.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
+            - Missing targets warn once with closest-column suggestions and are
+                skipped when valid targets remain; at least one target must exist.
+                Hierarchy columns must exist in both frames (respecting `match_cols`).
+            - At least one imputation source must be configured: either specify
+                one or more columns in `hierarchy_cols` or set `fallback_global=True`.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place. The reference `dataset` is never modified.
 
         Args:
             dataset (pd.DataFrame | BaseData): Reference dataset used to compute
                 imputation statistics. Must not be empty and is never modified.
             *target_cols: Columns in `df` whose missing values should be filled.
-                May also be supplied via the `targets` keyword argument.
+                Missing names warn with suggestions and are skipped when valid
+                targets remain.
             match_cols (dict[str, str] | None, optional): Mapping of column names
                 from target `df` to reference `dataset` in the format
                 `{target_col: reference_col}`. Applied to both target columns
                 and hierarchy columns. When omitted, identical column names are used.
                 Defaults to None.
-            targets (Any, optional): Alternative way to specify target columns
-                (e.g., a single column name or iterable of column names). Defaults to None.
             strategy (str): Aggregation strategy to use. Supported values are
                 `median`, `mean`, `mode`, and `mod`. The value is lowercased before
                 validation. Defaults to `median`.
@@ -1929,29 +1934,33 @@ class BaseData(pd.DataFrame):
                 the column-wide reference statistic after the hierarchy is
                 exhausted, or perform column-wide imputation when `hierarchy_cols=None`.
                 Defaults to False.
+            tie_breaker (str): Tie-breaking strategy for `mode` (and `mod`). Use
+                `'sorted'` (default) to match pandas' sorted mode output, or
+                `'first'` to select the earliest occurring tied value in the
+                reference dataset.
             get_hierarchical_stats (bool): If True, also return the hierarchical
                 statistics computed from `dataset`. Defaults to False.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new imputed dataframe, or
             `(imputed_dataframe, statistics)` when `get_hierarchical_stats=True`;
-            neither `df` nor `dataset` is modified. With `inplace=True`, the
-            receiver is mutated in place, `dataset` is still not modified, and the
+            neither `df` nor `dataset` is modified. With `inplace=True`, this
+            frame is mutated in place, `dataset` is still not modified, and the
             statistics dataframe is returned when `get_hierarchical_stats=True`,
             otherwise None.
 
         Raises:
             ValueError: If `dataset` is missing or empty, contains duplicate column
                 names, if `df` contains duplicate column names, if specified
-                columns are missing from either dataset, if target and hierarchy
-                columns overlap, or if `min_samples < 1`.
+                columns are missing from either dataset, if neither
+                `hierarchy_cols` nor `fallback_global=True` is configured, if no
+                valid target column exists, or if target and hierarchy columns overlap.
             TypeError: If `dataset` is not a DataFrame, if `match_cols` is not a
-                dict or contains non-string keys/values, or if columns have
-                incompatible data types for numeric strategies.
+                dict or contains non-string keys/values, if `tie_breaker` is not a
+                string, or if columns have incompatible data types for numeric
+                strategies.
 
         Examples:
         ```
@@ -1979,11 +1988,11 @@ class BaseData(pd.DataFrame):
             dataset,
             *target_cols,
             match_cols = match_cols,
-            targets = targets,
             strategy = strategy,
             hierarchy_cols = hierarchy_cols,
             min_samples = min_samples,
             fallback_global = fallback_global,
+            tie_breaker = tie_breaker,
             get_hierarchical_stats = get_hierarchical_stats,
         )
         return self._finish_with_stats(outcome, inplace, get_hierarchical_stats)
@@ -1994,6 +2003,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
+        tie_breaker: ModeTieBreaker = 'sorted',
         output_type: type[pd.DataFrame] | None = None
     ) -> pd.DataFrame: ...
     @overload
@@ -2002,6 +2012,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
+        tie_breaker: ModeTieBreaker = 'sorted',
         output_type: type[dict]
     ) -> _stats.HierarchicalStatsDict: ...
     @overload
@@ -2010,6 +2021,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
+        tie_breaker: ModeTieBreaker = 'sorted',
         output_type: type | None = None
     ) -> _stats.HierarchicalStatsDict | pd.DataFrame: ...
     def get_hierarchical_stats(
@@ -2017,6 +2029,7 @@ class BaseData(pd.DataFrame):
         *target_cols,
         strategy: str | Iterable[str] = 'median',
         hierarchy_cols: list | str | None = None,
+        tie_breaker: ModeTieBreaker = 'sorted',
         output_type = None,
     ) -> _stats.HierarchicalStatsDict | pd.DataFrame:
         """Extract statistics for each progressively relaxed hierarchy level.
@@ -2048,8 +2061,10 @@ class BaseData(pd.DataFrame):
         ``mode`` excludes null target values and performs one grouped count per
         target and hierarchy level, avoiding an N*T melt intermediate at the
         cost of additional groupby operations. Groups without a non-null target
-        have no mode row, and ties use deterministic group-count ordering.
-        Null hierarchy values remain valid grouping keys.
+        have no mode row, and ties use pandas-compatible sorted mode ordering
+        by default (``tie_breaker="sorted"``) or first-occurrence ordering in
+        the original data when ``tie_breaker="first"``. Null hierarchy values
+        remain valid grouping keys.
 
         Args:
             *target_cols: Target columns from which statistics are extracted.
@@ -2064,6 +2079,10 @@ class BaseData(pd.DataFrame):
                 are removed while preserving their first-seen order. Each
                 successive level removes the last remaining grouping column.
                 Target columns may not overlap the valid hierarchy columns.
+            tie_breaker (str): Tie-breaking strategy for ``mode`` (and ``mod``).
+                Use ``'sorted'`` (default) to match pandas' sorted mode output,
+                or ``'first'`` to select the earliest occurring tied value in
+                the original data.
             output_type (type | None, optional): Result type. ``None`` uses
                 the type of ``df`` when supported, with a plain DataFrame
                 fallback. ``pandas.DataFrame``, ``dict``, and BaseData-family
@@ -2076,11 +2095,13 @@ class BaseData(pd.DataFrame):
 
         Raises:
             TypeError: If `strategy` is neither a string nor an iterable of
-                strings, or if `output_type` is not a supported type.
+                strings, if `tie_breaker` is not a string, or if `output_type` is
+                not a supported type.
             ValueError: If a requested strategy is not supported, if a strategy
-                iterable is empty, or if a target column overlaps a valid
-                hierarchy column. Construction errors from an explicitly
-                requested `output_type` propagate unchanged.
+                iterable is empty, if `tie_breaker` is not `'sorted'` or
+                `'first'`, or if a target column overlaps a valid hierarchy
+                column. Construction errors from an explicitly requested
+                `output_type` propagate unchanged.
 
         Examples:
         ```
@@ -2099,6 +2120,12 @@ class BaseData(pd.DataFrame):
                 hierarchy_cols="country",
                 output_type=dict,
             )
+            first_mode_stats = df.get_hierarchical_stats(
+                "title",
+                strategy="mode",
+                hierarchy_cols="country",
+                tie_breaker="first",
+            )
         ```
         """
         return _stats.get_hierarchical_stats(
@@ -2106,6 +2133,7 @@ class BaseData(pd.DataFrame):
             *target_cols,
             strategy = strategy,
             hierarchy_cols = hierarchy_cols,
+            tie_breaker = tie_breaker,
             output_type = output_type,
         )
 
@@ -2149,7 +2177,7 @@ class BaseData(pd.DataFrame):
         count/proportion, uniqueness flag, and kind-specific descriptive statistics).
 
         Notes:
-            - This method never mutates the receiver.
+            - This method never modifies the frame.
             - Duplicate rows are counted using ``keep='first'`` semantics: the first
               occurrence of a unique row is not counted, and each subsequent identical
               row is counted as a duplicate.
@@ -2167,7 +2195,7 @@ class BaseData(pd.DataFrame):
                 columns. Can be passed as positional arguments
                 (``df.profile('col1', 'col2')``) or as a single collection
                 (``df.profile(['col1', 'col2'])``). When omitted, all columns in
-                the receiver are profiled.
+                this frame are profiled.
             output_type (type | None, optional): Desired return type for the report:
                 - ``None`` (default) or :class:`ProfileReport`: returns a
                   :class:`ProfileReport` instance.
@@ -2183,8 +2211,8 @@ class BaseData(pd.DataFrame):
 
         Raises:
             TypeError: If ``output_type`` is not one of the supported types.
-            KeyError: If any column specified in ``*columns`` does not exist in the
-                receiver.
+            KeyError: If any column specified in ``*columns`` does not exist in this
+                frame.
 
         Example:
         ```
@@ -2220,6 +2248,109 @@ class BaseData(pd.DataFrame):
             output_type=output_type,
         )
 
+
+    def validate(
+        self,
+        rules: Iterable[Rule] | Schema | SuggestionSchema,
+        *,
+        unique_examples: bool = True,
+        max_examples: int = 3,
+    ) -> ValidationReport:
+        """Validate this frame against declarative rules without modifying it.
+
+        Validation is read-only: rules are evaluated in the order supplied and
+        findings are returned, but no value is filled, dropped, renamed, or
+        corrected. A data-dependent failure does not stop the remaining rules,
+        and ``report.passed`` is ``True`` only when every check passes. This
+        frame is left unchanged, including when it has duplicate index
+        labels; findings always use zero-based row positions rather than index
+        labels.
+
+        Args:
+            rules: A non-empty iterable of rule objects, or a non-empty
+                column-first schema mapping. A schema maps column labels to a
+                rule key, a mapping of rule keys to arguments, or a list mixing
+                those forms; composite ``Unique`` keys are not expressible in
+                the shorthand and must use the class directly.
+            unique_examples: Whether to select distinct examples by their
+                original repr before applying ``max_examples``. Defaults to
+                True.
+            max_examples: Maximum number of examples per violation. Defaults
+                to 3.
+
+        Returns:
+            ValidationReport: One :class:`~bynat.validation.CheckResult` per
+                rule, in the order supplied. Each check exposes ``rule_index``,
+                ``rule_type``, ``columns``, ``passed``, and ``violations``.
+
+        Raises:
+            TypeError: If ``rules`` is a string or bytes, a single rule object,
+                or otherwise not iterable, or if any element is not a rule
+                object. DataFrame column labels or schema arguments with
+                unsupported types also raise ``TypeError``. ``unique_examples``
+                must be a bool.
+            ValueError: If ``rules`` or a schema column is empty, or a schema
+                rule key is unknown or its arguments are invalid, or
+                ``max_examples`` is not a non-bool integer greater than or
+                equal to 1.
+
+        Example:
+        ```
+            import pandas as pd
+            from bynat.cleaning import BaseData
+            from bynat.validation import NotNull, RequiredColumns, Unique
+
+            df = pd.DataFrame({"id": [1, 1, 2], "status": ["active", "paused", "unknown"]})
+
+            report = BaseData(df).validate(
+                [RequiredColumns("id"), NotNull("status"), Unique("id")]
+            )
+            print(report.passed)  # False
+            print(report.checks[2].violations[0].reason)  # duplicate_value
+        ```
+        """
+        return validate(
+            self,
+            rules,
+            unique_examples=unique_examples,
+            max_examples=max_examples,
+        )
+
+
+    def suggest_rules(
+        self, *, max_allowed_values: int = 20
+    ) -> SuggestionSchema:
+        """Suggest a starter validation schema from this frame.
+
+        The suggestions are heuristics over the current data and should be
+        reviewed before use; observed minima and maxima are starting points,
+        not business rules. The frame is not modified.
+
+        Args:
+            max_allowed_values: Maximum distinct values before an ``allowed``
+                rule is omitted. Defaults to 20.
+
+        Returns:
+            A column-first schema mapping suitable for ``validate``. Column
+            order follows the frame and rule order is fixed.
+
+        Raises:
+            TypeError: If ``max_allowed_values`` is not an integer or a column
+                label is not a supported string/integer.
+            ValueError: If the frame contains duplicate column labels or
+                ``max_allowed_values`` is negative.
+
+        Example:
+        ```
+            import pandas as pd
+            from bynat.cleaning import BaseData
+
+            df = BaseData(pd.DataFrame({"id": [1, 2], "age": [20, 30]}))
+            schema = df.suggest_rules()
+            print(df.validate(schema).passed)  # True
+        ```
+        """
+        return suggest_rules(self, max_allowed_values=max_allowed_values)
 
     @overload
     def categorize_by_reference(
@@ -2266,8 +2397,6 @@ class BaseData(pd.DataFrame):
             - Matching is case-insensitive and restricted to whole words, so
               'React' does not trigger on 'Reactor' and 'score' does not trigger
               on 'under_score'.
-            - The implementation builds an Aho-Corasick automaton and evaluates
-              each unique combined text once, then maps results back to all rows.
             - Longer keywords take precedence over shorter ones (e.g., "Data Analyst"
               matches before "Data"). On an equal-length tie the category listed
               later in `reference` wins.
@@ -2278,7 +2407,7 @@ class BaseData(pd.DataFrame):
               every row.
             - Source columns that are absent from `df` are ignored. When none of
               them are present, an unchanged copy of `df` is returned.
-            - With `inplace=False` (default), the receiver is not modified; with `inplace=True` it is mutated in place.
+            - With `inplace=False` (default), this frame is not modified; with `inplace=True` it is mutated in place.
 
         Args:
             *source_cols (str): Source columns containing the raw text to search.
@@ -2289,14 +2418,12 @@ class BaseData(pd.DataFrame):
                 a one-item list, and a non-dictionary value is treated as empty.
             default_category (str): The fallback value if no keywords are matched.
                 Defaults to 'Other'.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with the category column; the
-            input is not modified. With `inplace=True`, the receiver is mutated in place and
+            input is not modified. With `inplace=True`, this frame is mutated in place and
             None is returned.
 
         Raises:
@@ -2438,14 +2565,12 @@ class BaseData(pd.DataFrame):
             **target_cols_and_json_keys: Mapping where each key is an output
                 column name and each value is a lexicon key or list of keys to
                 collect terms from.
-            inplace (bool): `BaseData` methods and the `df.bynat` accessor only; the
-                standalone function has no such parameter and always returns a new
-                frame. When True, the receiver is mutated in place. Defaults to
-                False.
+            inplace (bool): If True, change this frame in place. If False
+                (default), return a new frame and leave this one unchanged.
 
         Returns:
             With `inplace=False` (default), a new dataframe with extracted entity-list
-            columns; the input is not modified. With `inplace=True`, the receiver is mutated
+            columns; the input is not modified. With `inplace=True`, this frame is mutated
             in place and None is returned.
 
         Raises:
@@ -2508,8 +2633,8 @@ class BaseData(pd.DataFrame):
             Paths without a directory component, such as `output.json`, are
             written to the current working directory.
 
-            The input `df` is never modified; datetime values are reformatted on
-            an internal copy. An existing file that cannot be read for comparison
+            Datetime values are reformatted for serialization without modifying
+            the input `df`. An existing file that cannot be read for comparison
             is overwritten, except with `append=True`, where an unreadable file
             raises instead of being destroyed. Missing parent directories are
             created.
@@ -2564,7 +2689,7 @@ class BaseData(pd.DataFrame):
 
             Credentials are URL-encoded before being placed in the connection
             URL. Timezone-aware datetime columns are converted to naive datetimes
-            on an internal copy, so the input `df` is never modified. The engine
+            without modifying the input `df`. The engine
             is disposed of after the write, whether it succeeds or fails.
 
         Args:
@@ -2675,7 +2800,7 @@ class JsonFile(BaseData):
         *args,
         **kwargs
     ) -> None:
-        """Load the JSON payload and delegate to `BaseData`.
+        """Load a JSON file into a `BaseData` instance.
 
         Args:
             data: See the class docstring.
@@ -2711,9 +2836,8 @@ class JsonFile(BaseData):
 class CsvFile(BaseData):
     """Load a CSV file into a `BaseData` frame.
 
-    Parsing is delegated to `pandas.read_csv` through
-    `bynat.cleaning.io.read_csv`, so every `pandas.read_csv` keyword is
-    accepted.
+    Reads CSV files with `pandas.read_csv` via `bynat.cleaning.io.read_csv`,
+    so every `pandas.read_csv` keyword is accepted.
 
     Args:
         data: Tabular data passed to `pandas.DataFrame`, or a path to a CSV
@@ -2744,7 +2868,7 @@ class CsvFile(BaseData):
         *args,
         **kwargs
     ) -> None:
-        """Load the CSV payload and delegate to `BaseData`.
+        """Load a CSV file into a `BaseData` instance.
 
         Args:
             data: See the class docstring.

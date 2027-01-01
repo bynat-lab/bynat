@@ -16,7 +16,7 @@ EXTRAS = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["option
 DISTRIBUTIONS = {
     distribution: extra
     for extra, requirements in EXTRAS.items()
-    if extra != "dev"
+    if extra not in {"dev", "all"}
     for requirement in requirements
     for distribution in [requirement.split(";")[0].strip().lower()]
 }

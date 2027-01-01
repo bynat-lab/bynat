@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from bynat._accessors.dataframe import BynatAccessor
 
-__all__: list[str] = []
+__all__ = ["bind_analytics_method", "bind_cached_method", "bind_frame_method"]
 
 
 def _method_signature(func: Callable) -> inspect.Signature:
@@ -97,7 +97,7 @@ def _with_inplace(
     return signature.replace(parameters = parameters), kind is inspect.Parameter.KEYWORD_ONLY, position
 
 
-def _frame_method(
+def bind_frame_method(
     func: Callable, *, inplace: bool = False, stats: bool = False,
     inplace_before: str | None = None, doc: str | None = None
 ) -> Callable:
@@ -192,11 +192,11 @@ def _frame_method(
     return method
 
 
-def _cached_frame_method(
+def bind_cached_method(
     func: Callable, *, inplace: bool = False, inplace_before: str | None = None,
     doc: str | None = None
 ) -> Callable:
-    """Like `_frame_method`, also passing the accessor's `CacheManager`.
+    """Like `bind_frame_method`, also passing the accessor's `CacheManager`.
 
     Args:
         func (Callable): Shared cached implementation whose first parameter is
@@ -241,7 +241,7 @@ def _cached_frame_method(
             if keyword_only:
                 flag = kwargs.pop('inplace', False)
             elif position >= 0 and len(args) > position:
-                # See `_frame_method`: keep the arguments that follow `inplace`.
+                # See `bind_frame_method`: keep the arguments that follow `inplace`.
                 flag = args[position]
                 args = args[:position] + args[position + 1 :]
             else:
@@ -289,7 +289,7 @@ def _reject_inplace(method_name: str, kwargs: dict[str, Any]) -> None:
     if "inplace" in kwargs:
         raise TypeError(f"{method_name}() got an unexpected keyword argument 'inplace'")
 
-def _analytics_frame_method(
+def bind_analytics_method(
     func: Callable, *, name: str, frame_type: type, doc: str | None = None
 ) -> Callable:
     """Bind a non-mutating analytics core function to the accessor surface.

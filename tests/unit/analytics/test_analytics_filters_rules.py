@@ -138,3 +138,27 @@ def test_missing_requested_columns_warn_and_return_empty_payloads(caplog):
         "Column 'missing' not found",
         "Column 'missing' not found",
     ]
+
+
+def test_analytics_rules_scalar_where_logs_warning(caplog: pytest.LogCaptureFixture) -> None:
+    df = pd.DataFrame({"a": [1, 2], "b": [10, 20]})
+    analyzer = Analyzer(df)
+
+    with caplog.at_level(logging.WARNING, logger="bynat.analytics._internal.appliers"):
+        res_scalar = analyzer.get_numerical_aggregation(
+            "a",
+            "b",
+            rules=[{"where": "1 + 1", "set_col": "y", "set_value": 99}],
+            agg_func="sum",
+        )
+
+    assert {row["x"]: row["y"] for row in res_scalar["data"]} == {1: 10, 2: 20}
+    assert any("where expression must evaluate to a Series" in record.getMessage() for record in caplog.records)
+
+    res_valid = analyzer.get_numerical_aggregation(
+        "a",
+        "b",
+        rules=[{"where": "x == 1", "set_col": "y", "set_value": 99}],
+        agg_func="sum",
+    )
+    assert {row["x"]: row["y"] for row in res_valid["data"]} == {1: 99, 2: 20}

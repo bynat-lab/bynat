@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from bynat.cleaning import _stats
 
@@ -65,9 +66,8 @@ def test_fill_missing_min_samples_and_fallback_global_reproduction():
     assert res_min2_fallback.loc[1, "salary"] == 505.0
     assert res_min2_fallback.loc[3, "salary"] == 505.0
 
-    res_none_default = _stats.fill_missing(df1, "salary", strategy="median")
-    assert pd.isna(res_none_default.loc[2, "salary"])
-    assert pd.isna(res_none_default.loc[5, "salary"])
+    with pytest.raises(ValueError, match="No imputation source configured"):
+        _stats.fill_missing(df1, "salary", strategy="median")
 
     res_none_global = _stats.fill_missing(df1, "salary", strategy="median", fallback_global=True)
     assert res_none_global.loc[2, "salary"] == 42.0

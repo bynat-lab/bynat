@@ -1,0 +1,171 @@
+{
+  "equivalence_gate": {
+    "counts": {
+      "failed": 0,
+      "missing_dependency": 0,
+      "passed": 2,
+      "unsupported": 0
+    },
+    "failed_cells": [],
+    "passed": true
+  },
+  "machine": {
+    "cpu_model": "<redacted>",
+    "logical_cores": null,
+    "machine_arch": "AMD64",
+    "omp_num_threads": null,
+    "os_platform": "Windows-11",
+    "os_release": "11",
+    "os_system": "Windows",
+    "os_version": null,
+    "physical_cores": null,
+    "polars_max_threads": null,
+    "power_plan_or_governor": "Balanced",
+    "ram_bytes": null,
+    "ram_gb": null
+  },
+  "results": [
+    {
+      "caveats": [],
+      "claim_status": "claim",
+      "dataset_hash": "709ea072f992d68027031de824e97805c5b4442bd751f65a1022343d31571754",
+      "equivalence_status": "reference",
+      "iqr_seconds": 0.03034109999998691,
+      "library": "bynat",
+      "median_seconds": 1.5754058999996232,
+      "min_seconds": 1.5571666000000732,
+      "p25_seconds": 1.5654628000002049,
+      "p75_seconds": 1.5958039000001918,
+      "raw_pyperf_file": "raw/keyword_extraction_500000_bynat.pyperf.json",
+      "reason": null,
+      "replicate_count": 9,
+      "replicates_seconds": [
+        1.5754058999996232,
+        1.5571666000000732,
+        1.5958039000001918,
+        1.6545475000002625,
+        1.5741502000000764,
+        1.5654628000002049,
+        1.5902541999998903,
+        1.5965136999998322,
+        1.5594877999997152
+      ],
+      "rows": 500000,
+      "timing_status": "recorded",
+      "workload": "keyword_extraction"
+    },
+    {
+      "caveats": [],
+      "claim_status": "claim",
+      "dataset_hash": "709ea072f992d68027031de824e97805c5b4442bd751f65a1022343d31571754",
+      "equivalence_status": "passed",
+      "iqr_seconds": 0.41140790000008565,
+      "library": "pandas",
+      "median_seconds": 27.014065599999867,
+      "min_seconds": 25.437839300000178,
+      "p25_seconds": 26.725379900000007,
+      "p75_seconds": 27.136787800000093,
+      "raw_pyperf_file": "raw/keyword_extraction_500000_pandas.pyperf.json",
+      "reason": null,
+      "replicate_count": 9,
+      "replicates_seconds": [
+        27.064599799999996,
+        27.603040399999827,
+        34.32760069999995,
+        27.014065599999867,
+        26.725379900000007,
+        26.7969764999998,
+        27.136787800000093,
+        26.644284099999823,
+        25.437839300000178
+      ],
+      "rows": 500000,
+      "timing_status": "recorded",
+      "workload": "keyword_extraction"
+    },
+    {
+      "caveats": [],
+      "claim_status": "claim",
+      "dataset_hash": "709ea072f992d68027031de824e97805c5b4442bd751f65a1022343d31571754",
+      "equivalence_status": "passed",
+      "iqr_seconds": 0.35790380000025834,
+      "library": "pandas_single_pass",
+      "median_seconds": 19.140467499999886,
+      "min_seconds": 18.878861099999995,
+      "p25_seconds": 19.078040299999884,
+      "p75_seconds": 19.435944100000142,
+      "raw_pyperf_file": "raw/keyword_extraction_500000_pandas_single_pass.pyperf.json",
+      "reason": null,
+      "replicate_count": 9,
+      "replicates_seconds": [
+        19.078040299999884,
+        19.140467499999886,
+        20.282864400000108,
+        19.435944100000142,
+        19.465122900000097,
+        19.393921399999726,
+        18.878861099999995,
+        19.108685499999865,
+        18.935955599999943
+      ],
+      "rows": 500000,
+      "timing_status": "recorded",
+      "workload": "keyword_extraction"
+    }
+  ],
+  "run": {
+    "bynat_file": "Lib/site-packages/bynat/__init__.py",
+    "bynat_native_available": true,
+    "bynat_native_ext_file": "Lib/site-packages/bynat/_internal/_native_ext.cp314-win_amd64.pyd",
+    "bynat_native_status": "loaded",
+    "bynat_version": "0.7.0",
+    "environment_tag": "windows-11-amd64-local",
+    "harness_git_dirty": true,
+    "harness_git_sha": "4a125440169ac505ad73fb90a06859f6808d1b52",
+    "harness_modified_paths": [
+      "benchmarks/compare/__init__.py",
+      "benchmarks/compare/adapters.py",
+      "benchmarks/compare/check_docs.py",
+      "benchmarks/compare/datasets.py",
+      "benchmarks/compare/guard.py",
+      "benchmarks/compare/record.py",
+      "benchmarks/compare/redact.py",
+      "benchmarks/compare/results/claim1_attribution_v2/",
+      "benchmarks/compare/results/claim2_attribution/",
+      "benchmarks/compare/workloads.py",
+      "benchmarks/results/baseline.json",
+      "github/workflows/bench.yml",
+      "tests/unit/benchmarks/test_compare_attribution.py",
+      "tests/unit/benchmarks/test_compare_equivalence.py",
+      "tests/unit/benchmarks/test_compare_guard.py",
+      "tests/unit/benchmarks/test_compare_guard_env.py",
+      "tests/unit/benchmarks/test_compare_redact.py",
+      "tests/unit/benchmarks/test_compare_workloads.py",
+      "tests/unit/benchmarks/test_docs_consistency.py"
+    ],
+    "harness_source_hash": "7e247e1f1d6310302d3f98ce1796fed864626b0c155f0184a995996242629480",
+    "pyperf_config": {
+      "affinity": "0",
+      "affinity_applied": true,
+      "loops": 1,
+      "processes": 3,
+      "require_native": true,
+      "values": 3,
+      "warmups": 1
+    }
+  },
+  "schema_version": 1,
+  "software": {
+    "numpy_version": "2.5.5",
+    "pandas_version": "3.1.2",
+    "polars_version": "2.2.0",
+    "pyperf_version": "2.11.0",
+    "python_version": "3.14.5"
+  },
+  "timing_counts": {
+    "recorded": 3,
+    "skipped_equivalence_failed": 0,
+    "skipped_missing_dependency": 0,
+    "skipped_unsupported": 0
+  }
+}

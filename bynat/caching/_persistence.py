@@ -17,7 +17,7 @@ from ._internal.sqlite_guard import sqlite3
 from ._migration import migrate_legacy_json_cache
 from ._storage import SQLiteStorage
 
-__all__ = ["load_cache", "persist_cache"]
+__all__ = ["load_cache", "persist_cache", "persist_cache_with_diff"]
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,46 @@ def load_cache(storage: SQLiteStorage, func_name: str) -> dict:
     return storage.rebuild_function_cache(func_name)
 
 
+def persist_cache_with_diff(
+    storage: SQLiteStorage,
+    func_name: str,
+    live_cache: dict,
+    baseline: dict | None,
+) -> tuple[bool, list[tuple[str, str, str, str, str]], list[tuple[str, str, str]]]:
+    """Persist cache changes and return the committed diff metadata.
+
+    Args:
+        storage (SQLiteStorage): Storage bound to the cache directory.
+        func_name (str): Validated function identifier whose cache is saved.
+        live_cache (dict): Current in-memory `{bucket: {key: value}}` cache.
+        baseline (dict | None): Snapshot taken at load or last successful
+            save. A non-dict value is treated as an empty baseline.
+
+    Returns:
+        tuple: ``(committed, prepared_entries, removal_identities)`` so the
+        caller can advance its baseline incrementally on success.
+    """
+    if not isinstance(baseline, dict):
+        baseline = {}
+
+    try:
+        prepared_entries, removal_identities = compute_cache_diff(func_name, live_cache, baseline)
+    except (TypeError, ValueError) as error:
+        logger.error("Could not save cache for '%s'. Details: %s", func_name, error)
+        return False, [], []
+
+    if not prepared_entries and not removal_identities:
+        return False, [], []
+
+    try:
+        storage.initialize()
+        committed = storage.save_diff(func_name, prepared_entries, removal_identities)
+        return committed, prepared_entries, removal_identities
+    except (sqlite3.Error, OSError) as error:
+        logger.error("Could not save cache for '%s'. Details: %s", func_name, error)
+        return False, [], []
+
+
 def persist_cache(
     storage: SQLiteStorage,
     func_name: str,
@@ -81,21 +121,5 @@ def persist_cache(
         its baseline. False when there was nothing to write or the save
         failed.
     """
-    if not isinstance(baseline, dict):
-        baseline = {}
-
-    try:
-        prepared_entries, removal_identities = compute_cache_diff(func_name, live_cache, baseline)
-    except (TypeError, ValueError) as error:
-        logger.error("Could not save cache for '%s'. Details: %s", func_name, error)
-        return False
-
-    if not prepared_entries and not removal_identities:
-        return False
-
-    try:
-        storage.initialize()
-        return storage.save_diff(func_name, prepared_entries, removal_identities)
-    except (sqlite3.Error, OSError) as error:
-        logger.error("Could not save cache for '%s'. Details: %s", func_name, error)
-        return False
+    committed, _, _ = persist_cache_with_diff(storage, func_name, live_cache, baseline)
+    return committed

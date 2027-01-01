@@ -1,0 +1,26 @@
+{
+  "columns": [
+    {
+      "dtype": "object",
+      "name": "title"
+    },
+    {
+      "dtype": "object",
+      "name": "body"
+    }
+  ],
+  "data_file": "keyword_extraction_10000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 10000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 10000,
+  "seed": 42,
+  "sha256": "4a6d5d8ff37f85ed638cae8e77164dd08564c148ec35267eb134ed74e5f8d3ec",
+  "workload": "keyword_extraction"
+}

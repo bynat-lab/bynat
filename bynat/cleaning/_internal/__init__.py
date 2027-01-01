@@ -8,6 +8,7 @@ from .hierarchy import (
     normalize_hierarchy,
 )
 from .matching import (
+    apply_literal_removals,
     apply_removal_patterns,
     first_literal_matches,
     first_regex_matches,
@@ -21,11 +22,11 @@ from .outputs import (
     validate_output_type,
 )
 from .sql import build_engine_url
-from .validation import require_positive_int
 
 __all__ = [
     "HIERARCHICAL_STATS_COLUMNS",
     "FrameT",
+    "apply_literal_removals",
     "apply_removal_patterns",
     "build_engine_url",
     "constructor_accepts_data",
@@ -39,7 +40,6 @@ __all__ = [
     "left_merge_aligned",
     "like",
     "normalize_hierarchy",
-    "require_positive_int",
     "try_import",
     "validate_output_type",
 ]

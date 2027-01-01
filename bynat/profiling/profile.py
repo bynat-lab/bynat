@@ -1,16 +1,21 @@
-"""Public entry point for DataFrame data quality profiling.
+"""DataFrame data quality profiling entry point.
 
-This module exposes :func:`profile`, which validates its inputs, delegates the
-computation to :mod:`bynat.profiling._builders`, and returns the report models
-defined in :mod:`bynat.profiling.report` in the requested output type.
+Provides :func:`profile` to compute dataset and column summary profiles and
+return the report models defined in :mod:`bynat.profiling.report` in the
+requested output type.
 """
 
-from typing import Any, overload
+from typing import TYPE_CHECKING, Any, get_type_hints, overload
 
 import pandas as pd
 
 from ._builders import build_report
-from .report import ProfileReport, ProfileReportDict
+from .report import ProfileReport
+
+if TYPE_CHECKING:
+    from .report import ProfileReportDict
+else:
+    ProfileReportDict = get_type_hints(ProfileReport.to_dict)["return"]
 
 __all__ = ["profile"]
 

@@ -7,8 +7,12 @@ from os import PathLike
 from typing import Any
 
 from . import _registry as _cache_registry
-from ._internal import normalize_cache_dir, validate_cache_key
-from ._persistence import load_cache, persist_cache
+from ._internal import (
+    apply_cache_diff_to_baseline,
+    normalize_cache_dir,
+    validate_cache_key,
+)
+from ._persistence import load_cache, persist_cache_with_diff
 from ._registry import register_manager_type, shared_manager_for
 from ._storage import SQLiteStorage
 
@@ -97,16 +101,11 @@ class CacheManager:
     def load_function_cache(self, func_name: str) -> dict[str, dict[str, Any]]:
         """Load a function cache from SQLite into memory on first access.
 
-        The SQLite backend is created on first public access for any function.
-        Before reading, any legacy JSON cache for the function is migrated into
-        SQLite through the accepted migration helper, then the function's cache
-        is rebuilt from its SQLite rows via
-        ``SQLiteStorage.rebuild_function_cache``. On first load the reconstructed
-        state is deep-copied into a private per-function baseline
-        (``_baselines[func_name]``) so the snapshot never shares nested mutable
-        references with the live cache. The returned dict is memoized, so
-        repeated lookups and in-place mutations stay consistent for the lifetime
-        of the manager.
+        Creates the SQLite backend on first access and automatically migrates
+        any legacy JSON cache for the function before reading. Returns the
+        in-memory dictionary for ``func_name`` (an empty dictionary if no
+        entries exist) and reuses the same dictionary for the lifetime of the
+        manager so in-place updates persist on save.
 
         Args:
             func_name (str): Function identifier whose cache should be loaded.
@@ -157,26 +156,13 @@ class CacheManager:
     def save_function_cache(self, func_name: str) -> None:
         """Persist newly added, changed, or removed entries of a function cache to SQLite.
 
-        The live in-memory cache is diffed against the deep baseline snapshot
-        captured at load time (``_baselines[func_name]``). Entries that were
-        newly added or whose value changed are written, and every baseline
-        ``(bucket, key)`` identity no longer present in the live cache — including
-        the keys of an entirely removed bucket — is deleted. This detects nested
-        JSON-compatible mutations and explicit ``None`` because each changed
-        value is compared as a whole and then re-serialized. Serialization
-        happens first; additions, changes, and removals are then applied
-        together, in one explicit ``BEGIN IMMEDIATE`` transaction: added and
-        changed rows use ``INSERT OR REPLACE`` conflict semantics so that writes
-        to the same key resolve to the last committed writer while disjoint keys
-        merge, and each removed identity is deleted with an exact
-        ``(func_name, bucket, key)`` ``DELETE`` so no broad bucket delete is ever
-        issued.
+        Persists only entries added, modified (including nested JSON-compatible
+        edits and explicit ``None``), or removed (including deleted buckets)
+        since the last load or commit. Concurrent writes to disjoint keys merge,
+        while same-key conflicts resolve to the last committed writer.
 
-        The deep baseline is advanced to a copy of the live cache only after the
-        transaction commits. Serialization, locking, transaction, or commit
-        failures are logged and swallowed: the transaction is rolled back, the
-        baseline is left unchanged, and the pending in-memory changes are
-        preserved so the next save re-diffs against the same baseline and retries.
+        Serialization, locking, or commit failures are logged and rolled back
+        while preserving pending in-memory changes for a later retry.
 
         Args:
             func_name (str): Function identifier whose cache should be written.
@@ -194,9 +180,16 @@ class CacheManager:
             self.caches[func_name] = {}
 
         live_cache = self.caches[func_name]
+        baseline = self._baselines.get(func_name)
 
-        if persist_cache(self._storage, func_name, live_cache, self._baselines.get(func_name)):
-            self._baselines[func_name] = copy.deepcopy(live_cache)
+        committed, prepared_entries, removal_identities = persist_cache_with_diff(
+            self._storage, func_name, live_cache, baseline
+        )
+        if committed:
+            target_baseline = dict(baseline) if isinstance(baseline, dict) else {}
+            self._baselines[func_name] = apply_cache_diff_to_baseline(
+                target_baseline, live_cache, prepared_entries, removal_identities
+            )
 
     def delete_column_cache(self, func_name: str, col_name: str) -> None:
         """Remove a nested cache bucket from a function cache and save the result.
@@ -248,7 +241,5 @@ def shared_cache_manager(cache_dir: str | PathLike | None = None) -> CacheManage
     return shared_manager_for(cache_dir, CacheManager)
 
 
-# Make the class reachable through the private registry path (no module-level
-# import of manager.py there, so the import order stays acyclic).
 _cache_registry.CacheManager = CacheManager
 register_manager_type(CacheManager)

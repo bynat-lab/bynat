@@ -16,6 +16,22 @@ from bynat.profiling.report import (
     DatasetProfileDict,
     ProfileReportDict,
 )
+from bynat.validation import (
+    AllowedValues,
+    CheckResult,
+    Custom,
+    DType,
+    Matches,
+    NotNull,
+    NumericRange,
+    RequiredColumns,
+    Unique,
+    ValidationError,
+    ValidationReport,
+    Violation,
+    suggest_rules,
+    validate,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -86,6 +102,9 @@ def _public_by_callables() -> list[tuple[str, object]]:
     classes = (
         BynatAccessor, BaseData, JsonFile, CsvFile,
         ProfileReport, DatasetProfile, ColumnProfile, CacheManager,
+        RequiredColumns, NotNull, Unique, NumericRange, AllowedValues,
+        Matches, DType, Custom, Violation, CheckResult, ValidationReport,
+        ValidationError,
     )
     callables: list[tuple[str, object]] = []
     for cls in classes:
@@ -96,6 +115,8 @@ def _public_by_callables() -> list[tuple[str, object]]:
             if callable(target) and getattr(target, '__module__', '').startswith('bynat'):
                 callables.append((f'{cls.__name__}.{name}', target))
     callables.append(('profile', profile))
+    callables.append(('validate', validate))
+    callables.append(('suggest_rules', suggest_rules))
     return callables
 
 

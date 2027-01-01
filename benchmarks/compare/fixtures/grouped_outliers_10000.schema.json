@@ -1,0 +1,38 @@
+{
+  "columns": [
+    {
+      "dtype": "object",
+      "name": "country"
+    },
+    {
+      "dtype": "object",
+      "name": "title"
+    },
+    {
+      "dtype": "object",
+      "name": "company"
+    },
+    {
+      "dtype": "float64",
+      "name": "salary"
+    },
+    {
+      "dtype": "float64",
+      "name": "bonus"
+    }
+  ],
+  "data_file": "grouped_outliers_10000.csv.gz",
+  "format_version": 1,
+  "index": {
+    "kind": "range",
+    "name": null,
+    "start": 0,
+    "step": 1,
+    "stop": 10000
+  },
+  "na_rep": "__BYNAT_NA__",
+  "rows": 10000,
+  "seed": 42,
+  "sha256": "022de492dbe624f6ea9860035621dc74659c38c39be901d5337ec870363ba97a",
+  "workload": "grouped_outliers"
+}

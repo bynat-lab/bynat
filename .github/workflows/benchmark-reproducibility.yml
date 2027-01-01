@@ -1,0 +1,92 @@
+name: Benchmark Dataset Reproducibility
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "benchmarks/compare/**"
+      - "tests/unit/benchmarks/**"
+      - ".github/workflows/benchmark-reproducibility.yml"
+  pull_request:
+    paths:
+      - "benchmarks/compare/**"
+      - "tests/unit/benchmarks/**"
+      - ".github/workflows/benchmark-reproducibility.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fingerprint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+        pandas_version: ["2.2.3", "3.1.2"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pandas==${{ matrix.pandas_version }}" numpy pytest
+
+      - name: Run benchmark dataset and fixture unit tests
+        run: python -m pytest -q tests/unit/benchmarks/
+
+      - name: Verify committed fixtures
+        run: python -m benchmarks.compare.datasets --verify-fixtures
+
+      - name: Export reproducibility fingerprint
+        run: >-
+          python -m benchmarks.compare.datasets
+          --export-fingerprint "fingerprint-${{ matrix.os }}-pd${{ matrix.pandas_version }}.json"
+
+      - name: Upload fingerprint artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-${{ matrix.os }}-pd${{ matrix.pandas_version }}
+          path: fingerprint-${{ matrix.os }}-pd${{ matrix.pandas_version }}.json
+
+  compare:
+    needs: fingerprint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: python -m pip install pandas numpy
+
+      - name: Download fingerprint artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: fingerprints
+          merge-multiple: true
+
+      - name: Compare cross-runner fingerprints
+        run: |
+          shopt -s nullglob
+          files=(fingerprints/fingerprint-*.json)
+          if [ "${#files[@]}" -ne 6 ]; then
+            echo "Expected 6 fingerprint files, found ${#files[@]}: ${files[*]}" >&2
+            exit 1
+          fi
+          python -m benchmarks.compare.datasets --compare-fingerprints "${files[@]}"

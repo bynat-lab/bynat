@@ -1,0 +1,104 @@
+{
+  "baseline_release": "0.7.0",
+  "cells": [
+    {
+      "claim_verdict": "NOT_ESTABLISHED",
+      "comparator_library": "pandas",
+      "comparator_median_seconds": 0.11493329999939306,
+      "dataset_hash": "aa2c43baf2b5c01c8820d4405d1747fc05612f13042e8c13779a8bf3e40fbaa5",
+      "equivalence_status": "reference",
+      "iqr_seconds": 0.006321099997876445,
+      "library": "bynat",
+      "median_seconds": 0.1102787999989232,
+      "min_seconds": 0.10218560000066645,
+      "ratio": 0.9595025984593287,
+      "raw_pyperf_file": "raw/grouped_outliers_100000_bynat.pyperf.json",
+      "replicate_count": 25,
+      "rows": 100000,
+      "timing_status": "recorded",
+      "workload": "grouped_outliers"
+    },
+    {
+      "claim_verdict": "ESTABLISHED",
+      "comparator_library": "pandas",
+      "comparator_median_seconds": 3.178508900000452,
+      "dataset_hash": "7886239496f22a73b86bd2df2a5689fdf28236c06e6b952f63da7901f81dbfd6",
+      "equivalence_status": "reference",
+      "iqr_seconds": 0.0033621999973547645,
+      "library": "bynat",
+      "median_seconds": 0.16762179999932414,
+      "min_seconds": 0.16392119999727583,
+      "ratio": 0.05273598573195762,
+      "raw_pyperf_file": "raw/keyword_extraction_100000_bynat.pyperf.json",
+      "replicate_count": 25,
+      "rows": 100000,
+      "timing_status": "recorded",
+      "workload": "keyword_extraction"
+    }
+  ],
+  "claim_verdicts": {
+    "grouped_outliers": "NOT_ESTABLISHED",
+    "keyword_extraction": "ESTABLISHED"
+  },
+  "cross_environment_threshold": 0.5,
+  "environment_type": "windows-11-amd64-local",
+  "fingerprint": {
+    "cpu_model": "<redacted>",
+    "environment_tag": "windows-11-amd64-local",
+    "os_system": "Windows",
+    "pandas_version": "3.1.2",
+    "pyperf_config": {
+      "affinity": "0",
+      "loops": 1,
+      "processes": 5,
+      "values": 5,
+      "warmups": 2
+    },
+    "python_version": "3.14.5"
+  },
+  "machine": {
+    "cpu_model": "<redacted>",
+    "logical_cores": null,
+    "machine_arch": "AMD64",
+    "omp_num_threads": null,
+    "os_platform": "Windows-11",
+    "os_release": "11",
+    "os_system": "Windows",
+    "os_version": null,
+    "physical_cores": null,
+    "polars_max_threads": null,
+    "power_plan_or_governor": "Balanced",
+    "ram_bytes": null,
+    "ram_gb": null
+  },
+  "max_release_age": 2,
+  "provenance_note": "Seeded from verified Phase 4 native_claims/results.json (bynat 0.7.0, NATIVE_AVAILABLE=True, 100k rows, Windows 11). Refresh via manual bench.yml workflow_dispatch on ubuntu-24.04 once registered.",
+  "regression_threshold": 0.15,
+  "run": {
+    "bynat_file": "Lib/site-packages/bynat/__init__.py",
+    "bynat_native_available": true,
+    "bynat_native_ext_file": "Lib/site-packages/bynat/_internal/_native_ext.cp314-win_amd64.pyd",
+    "bynat_native_status": "loaded",
+    "bynat_version": "0.7.0",
+    "harness_git_dirty": true,
+    "harness_git_sha": "9b9a6c0589f1e75a3c7e6b42c67572b390f35920",
+    "pyperf_config": {
+      "affinity": "0",
+      "affinity_applied": true,
+      "loops": 1,
+      "processes": 5,
+      "require_native": true,
+      "values": 5,
+      "warmups": 2
+    }
+  },
+  "schema_version": 1,
+  "software": {
+    "numpy_version": "2.5.5",
+    "pandas_version": "3.1.2",
+    "polars_version": null,
+    "pyperf_version": "2.11.0",
+    "python_version": "3.14.5"
+  },
+  "source_results_file": "benchmarks/compare/results/native_claims/results.json"
+}

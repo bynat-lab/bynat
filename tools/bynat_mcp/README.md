@@ -49,7 +49,7 @@ From a repository checkout, configure your client to run `tools/bynat_mcp/server
         "--no-project",
         "--with-editable", "/absolute/path/to/bynat",
         "--with", "mcp>=1.12,<2",
-        "python", "-m", "bynat.mcp"
+        "python", "-m", "bynat._mcp"
       ]
     }
   }
@@ -68,10 +68,10 @@ Each call is stateless and idempotent (`readOnlyHint=True`, `destructiveHint=Fal
 | --- | --- | --- |
 | `bynat_profile` | `rows` | Dataset summary and per-column statistics |
 | `bynat_rename_dots` | `rows`, `separator="_"` | Rows with dots replaced and a `renamed` mapping. Rejects collisions. |
-| `bynat_fill_missing` | `rows`, `target`, `group`, `strategy="median"`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"` | Imputed rows, `filled_count`, and `remaining_nulls`. `group` accepts a string or an ordered hierarchy list. `strategy="mode"` supports categorical columns. |
-| `bynat_find_outliers` | `rows`, `target`, `group`, `min_samples=5`, `fallback_global=False`, `action="flag"` | Zero-based IQR outlier `positions`, plus `rows` when `action` is `"mask"` or `"drop"`. |
+| `bynat_fill_missing` | `rows`, `target`, `group`, `strategy="median"`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"` | Imputed rows, `filled_count`, and `remaining_nulls`. `target` accepts one column name or a list; `group` accepts a string or an ordered hierarchy list. `strategy="mode"` supports categorical columns. |
+| `bynat_find_outliers` | `rows`, `target`, `group`, `min_samples=5`, `fallback_global=False`, `action="flag"` | Zero-based IQR outlier `positions`, plus `rows` when `action` is `"mask"` or `"drop"`. `target` accepts one column name or a list; `mask` clears only flagged cells and `drop` removes rows flagged in any target. |
 | `bynat_suggest_rules` | `rows`, `max_allowed_values=20` | Starter column-first JSON validation `schema`. |
-| `bynat_validate` | `rows`, `schema`, `max_examples=3` | Validation result with `passed`, `summary`, and per-rule `checks`. |
+| `bynat_validate` | `rows`, `schema=None`, `max_examples=3`, `composite_unique=None` | Validation result with `passed`, `summary`, and per-rule `checks`. Pass `composite_unique` for multi-column `Unique` checks. |
 
 ### Tier 2 — Text, columns & analytics
 
@@ -81,6 +81,7 @@ Each call is stateless and idempotent (`readOnlyHint=True`, `destructiveHint=Fal
 | `bynat_drop_by_substring` | `rows`, `substring` | Rows with matching columns removed and a `dropped` list. |
 | `bynat_extract_keywords` | `rows`, `source_cols`, `keywords_by_column`, `remove_extracted=False`, `use_regex=False` | Rows with extracted columns and `added_columns`. |
 | `bynat_truncate_text` | `rows`, `delimiters_by_column`, `regex=True` | Rows with text truncated after the first match. |
+| `bynat_categorize_by_reference` | `rows`, `source_cols`, `target_col`, `reference`, `default_category="Other"` | Rows with assigned category column, `target_col`, `categorized_count`, and `default_count` (requires `bynat[categorization]`). |
 | `bynat_distribution` | `rows`, `column`, `top_n=None`, `show_others=False`, `filters=None` | Descending categorical value counts (`data`). |
 | `bynat_aggregate` | `rows`, `group_col`, `value_col`, `agg_func="mean"`, `round_value=2`, `top_n=None`, `show_others=False`, `filters=None` | Grouped numerical aggregation (`data`). |
 | `bynat_kpi` | `rows`, `column`, `agg_func="count"`, `round_value=2`, `filters=None` | Single KPI summary (`data`, `title`). |
@@ -90,7 +91,7 @@ Each call is stateless and idempotent (`readOnlyHint=True`, `destructiveHint=Fal
 | `bynat_move_column` | `rows`, `col_to_move`, `col_target`, `position="after"` | Rows with one column moved before or after another. |
 | `bynat_hierarchical_stats` | `rows`, `target`, `group`, `strategy="median"`, `tie_breaker="sorted"` | Hierarchical group summary `stats` for a column. |
 | `bynat_fill_missing_from` | `rows`, `reference_rows`, `target`, `group=None`, `match_cols=None`, `strategy="median"`, `min_samples=1`, `fallback_global=False`, `tie_breaker="sorted"` | Imputed rows, `filled_count`, and `remaining_nulls` using reference rows. |
-| `bynat_pipeline` | `rows`, `steps` | Execute 1–20 ordered cleaning/validation steps in one call; returns final `rows` and compact per-step `steps` summaries. |
+| `bynat_pipeline` | `rows`, `steps` | Execute 1–20 ordered cleaning, analytics, and validation steps in one call (including `fill_missing_from`, `categorize_by_reference`, `hierarchical_stats`, `distribution`, `aggregate`, `kpi`, `bins`, and `time_series`); returns final `rows` and compact per-step `steps` summaries. Summary steps leave current rows unchanged for chaining. |
 
 ### Transport options
 

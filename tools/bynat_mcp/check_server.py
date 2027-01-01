@@ -18,6 +18,7 @@ EXPECTED_TOOLS = {
     "bynat_drop_by_substring",
     "bynat_extract_keywords",
     "bynat_truncate_text",
+    "bynat_categorize_by_reference",
     "bynat_distribution",
     "bynat_aggregate",
     "bynat_kpi",
@@ -50,7 +51,7 @@ async def check(use_pypi: bool = False) -> None:
                 "mcp>=1.12,<2",
                 "python",
                 "-m",
-                "bynat.mcp",
+                "bynat._mcp",
             ],
         )
 

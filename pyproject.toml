@@ -98,7 +98,7 @@ dev = [
 ]
 
 [project.scripts]
-bynat-mcp = "bynat.mcp:main"
+bynat-mcp = "bynat._mcp:main"
 
 [project.urls]
 Homepage = "https://github.com/bynat-lab/bynat"
@@ -223,7 +223,7 @@ files = [
     "bynat/cleaning/io.py",
     "bynat/cleaning/_stats.py",
     "bynat/cleaning/_text.py",
-    "bynat/mcp",
+    "bynat/_mcp",
     "bynat/pandas_typing.py",
     "bynat/profiling/__init__.py",
     "bynat/profiling/profile.py",

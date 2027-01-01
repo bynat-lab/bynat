@@ -34,6 +34,7 @@ Every top-level domain subpackage (any non-underscore directory with `__init__.p
 | **Subpackage Helpers** | `bynat/<pkg>/_internal/<topic>.py` | Cohesive, single-responsibility private helpers scoped to one subpackage (or parent + nested child) | Leaf `_types`, sibling `_internal` modules in the same owner (acyclic), and shared `bynat._internal` (never core, models, or public facades) |
 | **Shared Library Helpers** | `bynat/_internal/<topic>.py` | Domain-independent normalization, keys, scalar coercion, column stats, similarity suggestions | Stdlib, NumPy/pandas where established, and `bynat._internal` siblings/leaf `types` acyclically (never any subpackage or `_accessors`) |
 | **Accessor Layer** | `bynat/_accessors/` | Pandas `df.bynat` registration, signature adaptation, `inplace` and `output_type` dispatch, accessor docstrings | Private core modules and `bynat._internal` (`TYPE_CHECKING` allowed for public type annotations only) |
+| **MCP External-Consumer Adapter** | `bynat/_mcp/` | Optional local MCP server (`bynat-mcp`): JSON validation, tool/resource/prompt registration, batch pipeline dispatch | Public domain `__init__.py` `__all__` exports only; no private cores, `_internal`, or `_accessors`. `server.py` avoids `pandas`; operation modules avoid `mcp`/`pydantic`. Enforced by `[R2-MCP]`. |
 
 ### Placement Decision Procedure
 

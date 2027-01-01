@@ -3,40 +3,49 @@
 from __future__ import annotations
 
 import argparse
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, cast
+from typing import TYPE_CHECKING, Annotated, Any, TypeAlias, cast
 
-from ._operations import (
-    MAX_COLUMNS,
-    MAX_PIPELINE_STEPS,
-    MAX_ROWS,
-    VALIDATION_SCHEMA_GUIDE,
-    DropColumnsResult,
-    ExtractKeywordsResult,
-    FillMissingResult,
-    PipelineResult,
-    RenameResult,
-    RowsResult,
-    ValidateResult,
+from ._analytics import (
     bins_rows,
     categorical_distribution_rows,
+    kpi_value_rows,
+    numerical_aggregation_rows,
+    time_series_rows,
+)
+from ._cleaning import (
+    categorize_by_reference_rows,
     drop_by_substring_rows,
     extract_keywords_rows,
     fill_missing_from_rows,
     fill_missing_rows,
     find_outliers_rows,
     hierarchical_stats_rows,
-    kpi_value_rows,
     move_column_rows,
-    numerical_aggregation_rows,
-    pipeline_rows,
-    profile_rows,
     rename_by_substring_rows,
     rename_dots_rows,
     reorder_columns_rows,
-    suggest_rules_rows,
-    time_series_rows,
     truncate_text_rows,
-    validate_rows,
+)
+from ._pipeline import pipeline_rows
+from ._quality import profile_rows, suggest_rules_rows, validate_rows
+from ._types import (
+    MAX_COLUMNS,
+    MAX_PIPELINE_STEPS,
+    MAX_ROWS,
+    VALIDATION_SCHEMA_GUIDE,
+    AggFunc,
+    CategorizeResult,
+    DropColumnsResult,
+    ExtractKeywordsResult,
+    FillMissingResult,
+    FillStrategy,
+    ModeTieBreaker,
+    MovePosition,
+    OutlierAction,
+    PipelineResult,
+    RenameResult,
+    RowsResult,
+    ValidateResult,
 )
 
 try:
@@ -61,10 +70,8 @@ _SERVER_INSTRUCTIONS = (
 if TYPE_CHECKING:
     Cell: TypeAlias = str | int | float | bool | None
     Rows: TypeAlias = list[dict[str, Any]]
+    TargetCols: TypeAlias = str | list[str]
     GroupCols: TypeAlias = str | list[str]
-    AggFunc: TypeAlias = Literal[
-        "count", "nunique", "sum", "mean", "median", "min", "max"
-    ]
 elif _MCP_AVAILABLE:
     Cell = (
         StrictStr
@@ -84,6 +91,15 @@ elif _MCP_AVAILABLE:
             ),
         ),
     ]
+    TargetCols = Annotated[
+        str | list[str],
+        Field(
+            description=(
+                "One target column name or a non-empty list of distinct target "
+                "column names."
+            ),
+        ),
+    ]
     GroupCols = Annotated[
         str | list[str],
         Field(
@@ -93,7 +109,6 @@ elif _MCP_AVAILABLE:
             ),
         ),
     ]
-    AggFunc = Literal["count", "nunique", "sum", "mean", "median", "min", "max"]
 
 
 def _tool_annotations(title: str) -> Any:
@@ -183,12 +198,10 @@ def build_server(
     @mcp_server.tool(annotations=_tool_annotations("Fill Missing Values"))
     def bynat_fill_missing(
         rows: Rows,
-        target: Annotated[
-            str, Field(description="Column whose nulls should be filled.")
-        ],
+        target: TargetCols,
         group: GroupCols,
         strategy: Annotated[
-            Literal["median", "mean", "mode"],
+            FillStrategy,
             Field(description="Imputation statistic: 'median', 'mean', or 'mode'."),
         ] = "median",
         min_samples: Annotated[
@@ -200,19 +213,20 @@ def build_server(
             Field(description="Fall back to global statistic when no group qualifies."),
         ] = False,
         tie_breaker: Annotated[
-            Literal["sorted", "first"],
+            ModeTieBreaker,
             Field(description="Tie-breaking rule for mode imputation."),
         ] = "sorted",
     ) -> FillMissingResult:
         """Fill null values using hierarchical group statistics.
 
-        Supports numeric imputation (``median``, ``mean``) and categorical/general
-        imputation (``mode``). Groups without enough observed values stay null unless
-        ``fallback_global`` is true.
+        Supports single or multiple target columns, numeric imputation
+        (``median``, ``mean``), and categorical/general imputation (``mode``).
+        Groups without enough observed values stay null unless ``fallback_global``
+        is true.
 
         Args:
             rows: Flat JSON records sharing the same column names.
-            target: Target column to impute.
+            target: Target column name or list of distinct target column names.
             group: Single grouping column or ordered hierarchy of grouping columns.
             strategy: Imputation statistic (``median``, ``mean``, or ``mode``).
             min_samples: Minimum observed rows required in a group.
@@ -235,9 +249,7 @@ def build_server(
     @mcp_server.tool(annotations=_tool_annotations("Find IQR Outliers"))
     def bynat_find_outliers(
         rows: Rows,
-        target: Annotated[
-            str, Field(description="Numeric column to inspect for outliers.")
-        ],
+        target: TargetCols,
         group: GroupCols,
         min_samples: Annotated[
             StrictInt,
@@ -248,10 +260,10 @@ def build_server(
             Field(description="Fall back to global IQR when no group qualifies."),
         ] = False,
         action: Annotated[
-            Literal["flag", "mask", "drop"],
+            OutlierAction,
             Field(
                 description=(
-                    "'flag' returns positions only; 'mask' sets outliers to null; "
+                    "'flag' returns positions only; 'mask' sets flagged cells to null; "
                     "'drop' removes outlier rows."
                 ),
             ),
@@ -259,9 +271,13 @@ def build_server(
     ) -> dict[str, Any]:
         """Return zero-based IQR outlier positions and optionally mask or drop them.
 
+        Supports single or multiple numeric target columns. For ``mask``, only
+        flagged cells are replaced with ``null``; for ``drop``, rows flagged in
+        any target column are removed.
+
         Args:
             rows: Flat JSON records sharing the same column names.
-            target: Numeric column to check for outliers.
+            target: Numeric column name or list of distinct numeric column names.
             group: Single grouping column or ordered hierarchy of grouping columns.
             min_samples: Minimum observed rows required in a group.
             fallback_global: Whether to fall back to global IQR.
@@ -311,31 +327,47 @@ def build_server(
     def bynat_validate(
         rows: Rows,
         schema: Annotated[
-            dict[str, Any],
+            dict[str, Any] | None,
             Field(
                 description=(
                     "Column-first validation schema mapping column names to rule "
                     "keys or mappings (required, not_null, unique, range, allowed, "
-                    "matches, dtype)."
+                    "matches, dtype). Required unless composite_unique is provided."
                 ),
             ),
-        ],
+        ] = None,
         max_examples: Annotated[
             StrictInt,
             Field(ge=1, description="Maximum example values shown per violation."),
         ] = 3,
+        composite_unique: Annotated[
+            list[list[str] | dict[str, Any]] | None,
+            Field(
+                description=(
+                    "Optional multi-column uniqueness checks, each a list of >= 2 "
+                    "column names or {'columns': [...], 'missing_policy': 'ignore'|'fail'}."
+                ),
+            ),
+        ] = None,
     ) -> ValidateResult:
-        """Validate JSON records against a declarative column-first schema.
+        """Validate JSON records against a declarative schema and/or composite keys.
 
         Args:
             rows: Flat JSON records sharing the same column names.
-            schema: Non-empty column-first validation schema.
+            schema: Column-first validation schema. Required when
+                ``composite_unique`` is omitted.
             max_examples: Maximum examples returned per violation.
+            composite_unique: Optional composite uniqueness specifications.
 
         Returns:
             Dictionary with ``passed``, ``summary``, and ``checks``.
         """
-        return validate_rows(rows, schema=schema, max_examples=max_examples)
+        return validate_rows(
+            rows,
+            schema=schema,
+            max_examples=max_examples,
+            composite_unique=composite_unique,
+        )
 
     @mcp_server.tool(annotations=_tool_annotations("Rename Columns by Substring"))
     def bynat_rename_by_substring(
@@ -447,6 +479,51 @@ def build_server(
         """
         return truncate_text_rows(
             rows, delimiters_by_column=delimiters_by_column, regex=regex
+        )
+
+    @mcp_server.tool(annotations=_tool_annotations("Categorize by Reference"))
+    def bynat_categorize_by_reference(
+        rows: Rows,
+        source_cols: Annotated[
+            list[str],
+            Field(min_length=1, description="Existing text columns to scan."),
+        ],
+        target_col: Annotated[
+            StrictStr,
+            Field(min_length=1, description="Output column for matched categories."),
+        ],
+        reference: Annotated[
+            dict[str, list[str]],
+            Field(
+                description="Mapping of category names to non-empty keyword lists."
+            ),
+        ],
+        default_category: Annotated[
+            StrictStr,
+            Field(description="Fallback category when no keyword matches."),
+        ] = "Other",
+    ) -> CategorizeResult:
+        """Categorize text rows using a reference keyword lexicon.
+
+        Requires the optional ``categorization`` extra (``pyahocorasick``).
+
+        Args:
+            rows: Flat JSON records sharing the same column names.
+            source_cols: Existing text columns to search.
+            target_col: Output column name for categories.
+            reference: Mapping of category names to keyword lists.
+            default_category: Fallback category when no keyword matches.
+
+        Returns:
+            Dictionary with ``rows``, ``target_col``, ``categorized_count``, and
+            ``default_count``.
+        """
+        return categorize_by_reference_rows(
+            rows,
+            source_cols=source_cols,
+            target_col=target_col,
+            reference=reference,
+            default_category=default_category,
         )
 
     @mcp_server.tool(annotations=_tool_annotations("Categorical Distribution"))
@@ -697,7 +774,7 @@ def build_server(
         col_to_move: Annotated[str, Field(description="Column name to reposition.")],
         col_target: Annotated[str, Field(description="Anchor column name.")],
         position: Annotated[
-            Literal["before", "after"],
+            MovePosition,
             Field(description="Place column 'before' or 'after' col_target."),
         ] = "after",
     ) -> RowsResult:
@@ -725,11 +802,11 @@ def build_server(
         target: Annotated[str, Field(description="Target column to summarize.")],
         group: GroupCols,
         strategy: Annotated[
-            Literal["median", "mean", "mode"],
+            FillStrategy,
             Field(description="Summary statistic: 'median', 'mean', or 'mode'."),
         ] = "median",
         tie_breaker: Annotated[
-            Literal["sorted", "first"],
+            ModeTieBreaker,
             Field(description="Tie-breaking rule for mode."),
         ] = "sorted",
     ) -> dict[str, Any]:
@@ -769,7 +846,7 @@ def build_server(
             ),
         ] = None,
         strategy: Annotated[
-            Literal["median", "mean", "mode"],
+            FillStrategy,
             Field(description="Imputation statistic: 'median', 'mean', or 'mode'."),
         ] = "median",
         min_samples: Annotated[
@@ -783,7 +860,7 @@ def build_server(
             Field(description="Fall back to reference global statistic."),
         ] = False,
         tie_breaker: Annotated[
-            Literal["sorted", "first"],
+            ModeTieBreaker,
             Field(description="Tie-breaking rule for mode imputation."),
         ] = "sorted",
     ) -> FillMissingResult:
@@ -826,12 +903,24 @@ def build_server(
                 description=(
                     f"1 to {MAX_PIPELINE_STEPS} ordered step objects "
                     "{'op': '<name>', 'args': {...}} executed without sending rows "
-                    "back between steps."
+                    "back between steps. Supported ops: rename_dots, "
+                    "rename_by_substring, drop_by_substring, reorder_columns, "
+                    "move_column, fill_missing, fill_missing_from, find_outliers, "
+                    "extract_keywords, truncate_text, categorize_by_reference, "
+                    "hierarchical_stats, distribution, aggregate, kpi, bins, "
+                    "time_series, profile, suggest_rules, validate. Summary steps "
+                    "record results without replacing current rows."
                 ),
             ),
         ],
     ) -> PipelineResult:
-        """Execute multiple cleaning and validation steps in a single call.
+        """Execute multiple cleaning, analytics, and validation steps in one call.
+
+        Steps returning ``rows`` replace the working table for subsequent steps.
+        Summary steps (``hierarchical_stats``, ``distribution``, ``aggregate``,
+        ``kpi``, ``bins``, ``time_series``, ``profile``, ``suggest_rules``,
+        ``validate``) leave the working table unchanged so chaining can continue.
+        If a step leaves zero rows and another step follows, an error is raised.
 
         Args:
             rows: Flat JSON records sharing the same column names.

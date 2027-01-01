@@ -4,39 +4,43 @@ from __future__ import annotations
 
 import asyncio
 import math
+import sys
+import types
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from bynat.mcp._operations import (
-    MAX_COLUMNS,
-    MAX_ROWS,
-    VALIDATION_SCHEMA_GUIDE,
+from bynat._mcp._analytics import (
     bins_rows,
     categorical_distribution_rows,
+    kpi_value_rows,
+    numerical_aggregation_rows,
+    time_series_rows,
+)
+from bynat._mcp._cleaning import (
+    categorize_by_reference_rows,
     drop_by_substring_rows,
     extract_keywords_rows,
     fill_missing_from_rows,
     fill_missing_rows,
     find_outliers_rows,
     hierarchical_stats_rows,
-    kpi_value_rows,
     move_column_rows,
-    numerical_aggregation_rows,
-    pipeline_rows,
-    profile_rows,
     rename_by_substring_rows,
     rename_dots_rows,
     reorder_columns_rows,
-    rows_to_frame,
-    suggest_rules_rows,
-    time_series_rows,
-    to_json_scalar,
     truncate_text_rows,
+)
+from bynat._mcp._internal import rows_to_frame, to_json_scalar
+from bynat._mcp._pipeline import pipeline_rows
+from bynat._mcp._quality import (
+    profile_rows,
+    suggest_rules_rows,
     validate_rows,
 )
+from bynat._mcp._types import MAX_COLUMNS, MAX_ROWS, VALIDATION_SCHEMA_GUIDE
 
 pytestmark = pytest.mark.unit
 
@@ -355,7 +359,7 @@ def test_pipeline_rows_chains_steps_and_validates_inputs() -> None:
 
 def test_fastmcp_registration_and_metadata() -> None:
     pytest.importorskip("mcp")
-    from bynat.mcp.server import build_server
+    from bynat._mcp.server import build_server
 
     app = build_server(host="127.0.0.1", port=8765, stateless_http=True)
     assert app.settings.port == 8765
@@ -373,6 +377,7 @@ def test_fastmcp_registration_and_metadata() -> None:
         "bynat_drop_by_substring",
         "bynat_extract_keywords",
         "bynat_truncate_text",
+        "bynat_categorize_by_reference",
         "bynat_distribution",
         "bynat_aggregate",
         "bynat_kpi",
@@ -384,6 +389,7 @@ def test_fastmcp_registration_and_metadata() -> None:
         "bynat_fill_missing_from",
         "bynat_pipeline",
     } <= names
+    assert len(names) == 21
     for tool in tools:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is True
@@ -410,3 +416,282 @@ def test_fastmcp_registration_and_metadata() -> None:
 
     prompts = asyncio.run(app.list_prompts())
     assert {"clean_table", "audit_table"} <= {p.name for p in prompts}
+
+
+def _install_fake_ahocorasick(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _FakeAutomaton:
+        def __init__(self) -> None:
+            self._words: list[tuple[str, Any]] = []
+
+        def add_word(self, word: str, value: Any) -> None:
+            self._words.append((word, value))
+
+        def make_automaton(self) -> None:
+            return None
+
+        def iter(self, text: str) -> list[tuple[int, Any]]:
+            matches: list[tuple[int, Any]] = []
+            for word, value in self._words:
+                start = 0
+                while True:
+                    pos = text.find(word, start)
+                    if pos == -1:
+                        break
+                    matches.append((pos + len(word) - 1, value))
+                    start = pos + 1
+            return matches
+
+    fake_mod = types.ModuleType("ahocorasick")
+    fake_mod.Automaton = _FakeAutomaton  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ahocorasick", fake_mod)
+
+
+def test_categorize_by_reference_valid_unmatched_and_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = [
+        {"title": "Senior Data Analyst", "desc": "SQL"},
+        {"title": "Python Developer", "desc": "APIs"},
+        {"title": "Office Manager", "desc": "Admin"},
+    ]
+    reference = {
+        "Data": ["data analyst"],
+        "Software": ["python developer"],
+    }
+
+    # Missing extra raises ImportError while unrelated tools still work.
+    monkeypatch.setitem(sys.modules, "ahocorasick", None)
+    with pytest.raises(ImportError, match="pyahocorasick"):
+        categorize_by_reference_rows(
+            rows,
+            source_cols=["title", "desc"],
+            target_col="field",
+            reference=reference,
+        )
+    assert profile_rows(rows)["dataset"]["row_count"] == 3
+
+    # Validation happens before optional dependency import.
+    with pytest.raises(ValueError, match="non-empty object"):
+        categorize_by_reference_rows(
+            rows, source_cols=["title"], target_col="field", reference={}
+        )
+    with pytest.raises(ValueError, match="Keywords for category"):
+        categorize_by_reference_rows(
+            rows, source_cols=["title"], target_col="field", reference={"Data": []}
+        )
+    with pytest.raises(ValueError, match="Available columns"):
+        categorize_by_reference_rows(
+            rows, source_cols=["missing"], target_col="field", reference=reference
+        )
+
+    _install_fake_ahocorasick(monkeypatch)
+    result = categorize_by_reference_rows(
+        rows,
+        source_cols=["title", "desc"],
+        target_col="field",
+        reference=reference,
+        default_category="Unmatched",
+    )
+    assert result["target_col"] == "field"
+    assert result["categorized_count"] == 2
+    assert result["default_count"] == 1
+    assert [r["field"] for r in result["rows"]] == ["Data", "Software", "Unmatched"]
+
+
+def test_fill_missing_and_find_outliers_multiple_targets() -> None:
+    rows: list[dict[str, Any]] = [
+        {"team": "A", "pay": 10, "bonus": 2},
+        {"team": "A", "pay": 20, "bonus": 4},
+        {"team": "A", "pay": None, "bonus": 6},
+        {"team": "A", "pay": 30, "bonus": None},
+    ]
+    single = fill_missing_rows(rows, target="pay", group="team", strategy="mean")
+    assert single["filled_count"] == 1
+    assert single["remaining_nulls"] == 0
+
+    multi = fill_missing_rows(
+        rows, target=["pay", "bonus"], group="team", strategy="mean"
+    )
+    assert multi["filled_count"] == 2
+    assert multi["remaining_nulls"] == 0
+    assert multi["rows"][2]["pay"] == 20.0
+    assert multi["rows"][3]["bonus"] == 4.0
+
+    with pytest.raises(ValueError, match="cannot also be used"):
+        fill_missing_rows(rows, target=["pay", "team"], group="team")
+    with pytest.raises(ValueError, match="Available columns"):
+        fill_missing_rows(rows, target=["pay", "missing"], group="team")
+    with pytest.raises(ValueError, match="distinct"):
+        fill_missing_rows(rows, target=["pay", "pay"], group="team")
+
+    outlier_rows = [
+        {"team": "A", "pay": 1, "bonus": 10},
+        {"team": "A", "pay": 2, "bonus": 11},
+        {"team": "A", "pay": 3, "bonus": 12},
+        {"team": "A", "pay": 4, "bonus": 13},
+        {"team": "A", "pay": 5, "bonus": 14},
+        {"team": "A", "pay": 100, "bonus": 15},
+        {"team": "A", "pay": 3, "bonus": 500},
+    ]
+    flagged = find_outliers_rows(
+        outlier_rows, target=["pay", "bonus"], group="team", action="flag"
+    )
+    assert flagged == {"positions": [5, 6]}
+
+    masked = find_outliers_rows(
+        outlier_rows, target=["pay", "bonus"], group="team", action="mask"
+    )
+    assert masked["positions"] == [5, 6]
+    assert masked["rows"][5]["pay"] is None
+    assert masked["rows"][5]["bonus"] == 15
+    assert masked["rows"][6]["pay"] == 3
+    assert masked["rows"][6]["bonus"] is None
+
+    dropped = find_outliers_rows(
+        outlier_rows, target=["pay", "bonus"], group="team", action="drop"
+    )
+    assert dropped["positions"] == [5, 6]
+    assert len(dropped["rows"]) == 5
+
+
+def test_validate_rows_composite_unique() -> None:
+    rows = [
+        {"customer_id": "c1", "day": "2025-01-01", "amount": 10},
+        {"customer_id": "c1", "day": "2025-01-02", "amount": 20},
+        {"customer_id": "c2", "day": "2025-01-01", "amount": 30},
+    ]
+    # Individual columns repeat, but (customer_id, day) is unique.
+    passed = validate_rows(
+        rows,
+        schema={"amount": {"range": [0, 100]}},
+        composite_unique=[["customer_id", "day"]],
+    )
+    assert passed["passed"] is True
+    assert len(passed["checks"]) == 2
+    assert passed["checks"][1]["rule_type"] == "Unique"
+    assert passed["checks"][1]["columns"] == ["customer_id", "day"]
+
+    # Repeated combination fails.
+    dup_rows = [*rows, {"customer_id": "c1", "day": "2025-01-02", "amount": 40}]
+    failed = validate_rows(
+        dup_rows,
+        composite_unique=[
+            {"columns": ["customer_id", "day"], "missing_policy": "fail"}
+        ],
+    )
+    assert failed["passed"] is False
+    assert failed["checks"][0]["violations"][0]["row_positions"] == [3]
+
+    with pytest.raises(ValueError, match="at least 2 distinct columns"):
+        validate_rows(rows, composite_unique=[["customer_id"]])
+    with pytest.raises(ValueError, match="missing_policy"):
+        validate_rows(
+            rows,
+            composite_unique=[
+                {"columns": ["customer_id", "day"], "missing_policy": "drop"}
+            ],
+        )
+
+
+def test_pipeline_chains_analytics_fill_missing_from_and_categorize(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fake_ahocorasick(monkeypatch)
+    rows: list[dict[str, Any]] = [
+        {"team": "A", "pay": 10, "date": "2025-01-05", "title": "Data Analyst"},
+        {"team": "A", "pay": None, "date": "2025-01-20", "title": "Python Developer"},
+        {"team": "B", "pay": 30, "date": "2025-02-10", "title": "Office Clerk"},
+    ]
+    ref_rows = [
+        {"team": "A", "pay": 20},
+        {"team": "A", "pay": 40},
+    ]
+    result = pipeline_rows(
+        rows,
+        steps=[
+            {
+                "op": "fill_missing_from",
+                "args": {
+                    "reference_rows": ref_rows,
+                    "target": "pay",
+                    "group": "team",
+                },
+            },
+            {
+                "op": "categorize_by_reference",
+                "args": {
+                    "source_cols": ["title"],
+                    "target_col": "role",
+                    "reference": {"Data": ["data analyst"]},
+                },
+            },
+            {
+                "op": "hierarchical_stats",
+                "args": {"target": "pay", "group": "team", "strategy": "mean"},
+            },
+            {"op": "distribution", "args": {"column": "role"}},
+            {
+                "op": "aggregate",
+                "args": {"group_col": "team", "value_col": "pay", "agg_func": "sum"},
+            },
+            {"op": "kpi", "args": {"column": "pay", "agg_func": "mean"}},
+            {"op": "bins", "args": {"column": "pay", "bins": 2}},
+            {
+                "op": "time_series",
+                "args": {
+                    "date_col": "date",
+                    "time_period": "M",
+                    "value_col": "pay",
+                    "agg_func": "sum",
+                },
+            },
+        ],
+    )
+    assert len(result["steps"]) == 8
+    filled_rows = result["rows"]
+    assert filled_rows[1]["pay"] == 30.0
+    assert [r["role"] for r in filled_rows] == ["Data", "Other", "Other"]
+
+    # Compare summary steps against direct calls.
+    assert result["steps"][2]["result"] == hierarchical_stats_rows(
+        filled_rows, target="pay", group="team", strategy="mean"
+    )
+    assert result["steps"][3]["result"] == categorical_distribution_rows(
+        filled_rows, column="role"
+    )
+    assert result["steps"][4]["result"] == numerical_aggregation_rows(
+        filled_rows, group_col="team", value_col="pay", agg_func="sum"
+    )
+    assert result["steps"][5]["result"] == kpi_value_rows(
+        filled_rows, column="pay", agg_func="mean"
+    )
+    assert result["steps"][6]["result"] == bins_rows(filled_rows, column="pay", bins=2)
+    assert result["steps"][7]["result"] == time_series_rows(
+        filled_rows,
+        date_col="date",
+        time_period="M",
+        value_col="pay",
+        agg_func="sum",
+    )
+
+    # Incompatible next step after dropping a required column fails cleanly.
+    with pytest.raises(ValueError, match="Available columns"):
+        pipeline_rows(
+            [{"team": "A", "pay": 1}, {"team": "A", "pay": 2}],
+            steps=[
+                {"op": "drop_by_substring", "args": {"substring": "pay"}},
+                {"op": "kpi", "args": {"column": "pay", "agg_func": "mean"}},
+            ],
+        )
+
+    # Empty intermediate rows block subsequent steps.
+    from bynat._mcp import _pipeline as mcp_pipeline
+
+    monkeypatch.setitem(
+        mcp_pipeline.PIPELINE_OPS, "empty_stub", lambda _rows: {"rows": []}
+    )
+    with pytest.raises(ValueError, match="left 0 rows"):
+        pipeline_rows(
+            [{"team": "A", "pay": 1}],
+            steps=[{"op": "empty_stub"}, {"op": "profile"}],
+        )

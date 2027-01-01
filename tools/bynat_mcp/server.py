@@ -4,7 +4,7 @@
 # ///
 """Standalone launcher for the local bynat MCP server."""
 
-from bynat.mcp.server import main, server
+from bynat._mcp.server import main, server
 
 __all__ = ["main", "server"]
 

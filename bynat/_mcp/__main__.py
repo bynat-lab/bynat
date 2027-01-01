@@ -1,4 +1,4 @@
-"""Module entry point for running ``python -m bynat.mcp``."""
+"""Module entry point for running ``python -m bynat._mcp``."""
 
 from . import main
 

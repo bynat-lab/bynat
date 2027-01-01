@@ -72,7 +72,7 @@ PERMITTED_CROSS_PACKAGE: dict[str, frozenset[str]] = {
         "bynat._internal.scalars",
     }),
     "_internal": frozenset(),
-    "mcp": frozenset({
+    "_mcp": frozenset({
         "bynat.analytics",
         "bynat.analytics.analyzer",
         "bynat.cleaning",
